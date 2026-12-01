@@ -166,6 +166,9 @@ An instruction is one opcode of the original function body. Precisely:
   they run. A call to a host function counts 1 and the host's work counts 0.
 - An instruction that traps has not completed. A trap "at step N" means N
   instructions completed and the next one trapped.
+- A `throw` or `throw_ref` that is caught counts 1 (control reached the
+  handler). One that nothing catches is a trap like any other: it has not
+  completed and nothing is unwound.
 - Constant expressions evaluated during instantiation count 0.
 
 So `(steps)` alone names a point in an execution, and "the state at step N" is
@@ -242,7 +245,10 @@ segments, the code section as byte ranges, and the name section if present.
   The decoder, validator, interpreter and disassembler are all driven by it.
 - A `Features` value selects the language level. The spec suites are run at
   the level they were written for: Tier A under 2.0 rules (where, for example,
-  two memories are invalid), Tier B under 3.0 rules.
+  two memories are invalid and `return_call` is not an opcode), Tier B under
+  3.0 rules with every proposal this build implements switched on: tail
+  calls, extended constants, multi-memory, memory64, exception handling and
+  table initialiser expressions.
 
 ## 6. Validator and code emission (M1)
 
@@ -263,8 +269,12 @@ one `Instr` per source instruction, in source order, with
 - every local resolved to a slot offset and width;
 - `drop` and `select` resolved to slot widths;
 - `max_slots`, the frame's maximum extent, so a call needs one stack check;
-- for exception handling, a per-function handler table (instruction range,
-  tag, target), so `throw` needs no run-time handler stack.
+- for exception handling, a per-function handler table (protected
+  instruction range, clauses, target), so `throw` needs no run-time handler
+  stack: it walks the frame stack looking each frame's current instruction up
+  in that table. The search is read-only and unwinding happens only once a
+  handler is found. A plain `catch` receives the values directly; only
+  `catch_ref`/`catch_all_ref` allocate an exception object in the store.
 
 Why emit from the validator rather than in a separate pass: the stack
 simulation is the hard part and should exist once. A second pass would need
@@ -409,11 +419,46 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
   forbids some optimisations (top-of-stack caching across branches). The M3
   ablation will measure what that costs; the design accepts it because it is
   what makes time travel exact.
-- **Exception objects** (3.0 exception handling) are heap objects referenced
-  from the stack. They are index-addressed in the store like everything else;
-  reclaiming them needs a small tracing collector over thread, globals and
-  tables.
+- **Exception objects** are the one kind of heap object referenced from
+  untyped stack slots. They are index-addressed in the store like everything
+  else, but today they are never reclaimed. Because slots carry no type tags,
+  a collector cannot tell an exception reference from an integer by looking;
+  it would need per-instruction stack maps from the validator. The practical
+  mitigation so far is that objects are only created by `catch_ref` and
+  `catch_all_ref`, not by every throw. A cap on live objects, defined on
+  canonical state like the other limits, is the planned stopgap for M2.
+- **Memory is a `realloc`ed block in M1.** The fast engine wants a base
+  pointer that never moves, and a hostile module must not be able to make the
+  host commit gigabytes. Both call for reserving address space up front and
+  committing on growth (`VirtualAlloc`/`mmap`), behind the existing `Memory`
+  interface. Planned for M2 together with the resource-limit gate.
 
-## 13. What would be done differently with more time
+## 13. Status and what would be done differently
 
-To be filled in honestly at the end of each milestone.
+Implemented at the end of milestone 1: sections 3.1, 4.1, 4.2, 5, 6, 7 (the
+limits in the table), 8 and 9.1. Everything marked "(planned)" is design only.
+Two properties the later milestones depend on are already tested on the
+reference engine: an execution can be paused at every step and resumed without
+ever overshooting the limit (`execution_can_pause_at_every_step_and_resume`),
+and the thread state at a step is plain data that can be copied out and
+restored (`thread_state_at_a_step_is_deterministic_and_restorable`).
+
+With more time, or done again:
+
+- **Typed function references were left out of the value-type model's
+  implementation.** `ValType` already carries nullability and a heap type and
+  the validator's `matches` already does nullable subtyping, but type indices
+  as heap types, non-defaultable locals and `call_ref` are not implemented,
+  which leaves 725 Tier B commands skipped. They need store-wide
+  canonicalisation of types that mention other types.
+- **Skip rules are mostly whole files.** That is what makes them easy to
+  audit, but it also skips commands in those files that would pass. A more
+  exact scheme would have the decoder report "uses unimplemented proposal X"
+  as its own outcome and skip only those modules and the commands that act on
+  them.
+- **The pre-decoded form is eager and 16 bytes per instruction.** Fine for the
+  spec suite; for 30 MB modules it should become lazy per function (the
+  validator API already validates one function at a time).
+- **The instruction table drives the decoder and validator but the
+  interpreter's `switch` is written by hand.** `-Wswitch` catches a missing
+  case, not a wrong one; the spec suite is what checks the semantics.

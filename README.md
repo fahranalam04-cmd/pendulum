@@ -54,7 +54,7 @@ What is skipped, and why (the committed list is `conformance/skips.json`):
 | Category | Tier A | Tier B | Reason |
 |---|---:|---:|---|
 | text format [3] | 1,091 | 1,229 | `assert_malformed` on modules that exist only as text; Pendulum has no text parser (a non-goal) |
-| typed function references [4] | 0 | 725 | proposal not implemented (17 files and 6 commands of one more) |
+| typed function references [4] | 0 | 725 | proposal not implemented (14 files and 6 commands of one more) |
 | garbage collection [4] | 0 | 841 | proposal not implemented, a stated non-goal (21 files and 4 commands of one more) |
 | relaxed SIMD [4] | 0 | 77 | proposal not implemented (7 files) |
 
