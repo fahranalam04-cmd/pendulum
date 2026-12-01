@@ -120,8 +120,11 @@ I trunc_sat(F x) {
 
 // ---- integers ----
 
-template <class S, class U = std::make_unsigned_t<S>>
-Trap div_s(U a, U b, U& out) {
+// S is given explicitly; the operands are its unsigned counterpart, written
+// so that they are not deduced (a `ull` literal is not `u64` on LP64 hosts).
+template <class S>
+Trap div_s(std::make_unsigned_t<S> a, std::make_unsigned_t<S> b, std::make_unsigned_t<S>& out) {
+  using U = std::make_unsigned_t<S>;
   if (b == 0) return Trap::IntegerDivideByZero;
   const S sa = static_cast<S>(a), sb = static_cast<S>(b);
   if (sa == std::numeric_limits<S>::min() && sb == -1) return Trap::IntegerOverflow;
@@ -136,8 +139,9 @@ Trap div_u(U a, U b, U& out) {
   return Trap::None;
 }
 
-template <class S, class U = std::make_unsigned_t<S>>
-Trap rem_s(U a, U b, U& out) {
+template <class S>
+Trap rem_s(std::make_unsigned_t<S> a, std::make_unsigned_t<S> b, std::make_unsigned_t<S>& out) {
+  using U = std::make_unsigned_t<S>;
   if (b == 0) return Trap::IntegerDivideByZero;
   const S sa = static_cast<S>(a), sb = static_cast<S>(b);
   // MIN % -1 overflows in C++ although the mathematical result is 0.

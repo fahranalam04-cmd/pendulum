@@ -54,7 +54,7 @@ class Parser {
         std::string key = string();
         skip_ws();
         expect(':');
-        v.object.emplace_back(std::move(key), value(depth + 1));
+        v.object.push_back(Member{std::move(key), value(depth + 1)});
         skip_ws();
         if (peek() == ',') {
           ++i_;
@@ -182,8 +182,8 @@ class Parser {
 }  // namespace
 
 const Value* Value::get(std::string_view key) const {
-  for (const auto& [k, v] : object)
-    if (k == key) return &v;
+  for (const Member& m : object)
+    if (m.key == key) return &m.value;
   return nullptr;
 }
 
