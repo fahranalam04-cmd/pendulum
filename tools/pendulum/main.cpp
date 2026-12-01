@@ -10,6 +10,7 @@
 
 #include "runtime/exec.h"
 #include "runtime/linker.h"
+#include "wasi/wasi.h"
 #include "wasm/module.h"
 
 using namespace pendulum;
@@ -21,7 +22,16 @@ int usage() {
                "usage:\n"
                "  pendulum validate [--wasm2] <file.wasm>\n"
                "  pendulum inspect  [--wasm2] [--code] <file.wasm>\n"
-               "  pendulum run      [--wasm2] [--fuel N] <file.wasm> --invoke <export> [args...]\n"
+               "  pendulum run      [options] <file.wasm> [program arguments...]\n"
+               "      --dir HOST[::GUEST]    give the program a directory (repeatable)\n"
+               "      --env NAME=VALUE       set an environment variable (repeatable)\n"
+               "      --invoke EXPORT        call this export instead of _start;\n"
+               "                             the arguments are then numbers\n"
+               "      --fuel N               stop after N instructions\n"
+               "      --max-memory-pages N   per-memory limit (64 KiB pages)\n"
+               "      --max-call-depth N     call stack limit in frames\n"
+               "      --trace-wasi           log every WASI call and its result to stderr\n"
+               "      --wasm2                accept WebAssembly 2.0 only\n"
                "  pendulum --version\n");
   return 2;
 }
@@ -112,10 +122,34 @@ int inspect(const Module& m, bool with_code) {
   return 0;
 }
 
-int run(std::shared_ptr<const Module> m, const std::string& export_name, const std::vector<std::string>& raw_args,
-        u64 fuel) {
-  Store store;
+struct RunOptions {
+  std::string file;
+  std::string invoke_export;        // empty: run the WASI command (_start)
+  std::vector<std::string> args;    // program arguments (after the file)
+  std::vector<std::string> env;
+  std::vector<WasiPreopen> dirs;
+  u64 fuel = kNoStepLimit;
+  StoreLimits limits;
+  bool trace_wasi = false;
+};
+
+int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
+  Store store(opt.limits);
   Linker linker;
+  WasiConfig config;
+  // argv[0] is the file's name without its directory, as wasmtime does it;
+  // programs derive paths from it and the host path means nothing to them.
+  const std::size_t slash = opt.file.find_last_of("/\\");
+  config.args.push_back(slash == std::string::npos ? opt.file : opt.file.substr(slash + 1));
+  if (opt.invoke_export.empty()) config.args.insert(config.args.end(), opt.args.begin(), opt.args.end());
+  config.env = opt.env;
+  config.preopens = opt.dirs;
+  std::vector<std::string> wasi_errors;
+  Wasi wasi(config, nullptr, &wasi_errors);
+  for (const std::string& e : wasi_errors) std::fprintf(stderr, "warning: --dir: %s\n", e.c_str());
+  wasi.trace = opt.trace_wasi;
+  wasi.define(store, linker);
+
   const Instantiation inst = linker.instantiate(store, m);
   if (inst.error) {
     std::fprintf(stderr, "link error: %s\n", inst.error->message.c_str());
@@ -123,42 +157,51 @@ int run(std::shared_ptr<const Module> m, const std::string& export_name, const s
   }
   if (inst.trap != Trap::None) {
     std::fprintf(stderr, "trap during instantiation: %s\n", trap_message(inst.trap));
-    return 1;
+    return 134;
   }
+  const std::string export_name = opt.invoke_export.empty() ? "_start" : opt.invoke_export;
   const std::optional<Extern> ext = inst.instance->find_export(export_name);
   if (!ext || ext->kind != ExternKind::Func) {
     std::fprintf(stderr, "error: no exported function named %s\n", export_name.c_str());
     return 1;
   }
   const FuncType& type = *store.funcs[ext->addr].type;
-  if (raw_args.size() != type.params.size()) {
-    std::fprintf(stderr, "error: %s takes %zu arguments\n", export_name.c_str(), type.params.size());
+  std::vector<Value> args;
+  if (!opt.invoke_export.empty()) {
+    if (opt.args.size() != type.params.size()) {
+      std::fprintf(stderr, "error: %s takes %zu arguments\n", export_name.c_str(), type.params.size());
+      return 1;
+    }
+    for (std::size_t i = 0; i < opt.args.size(); ++i) {
+      const char* s = opt.args[i].c_str();
+      switch (type.params[i].kind) {
+        case ValType::I32: args.push_back(Value::i32(static_cast<u32>(std::strtoll(s, nullptr, 0)))); break;
+        case ValType::I64: args.push_back(Value::i64(static_cast<u64>(std::strtoll(s, nullptr, 0)))); break;
+        case ValType::F32: args.push_back(Value::f32(std::strtof(s, nullptr))); break;
+        case ValType::F64: args.push_back(Value::f64(std::strtod(s, nullptr))); break;
+        default:
+          std::fprintf(stderr, "error: argument %zu has a type that cannot be given on the command line\n", i);
+          return 1;
+      }
+    }
+  } else if (!type.params.empty()) {
+    std::fprintf(stderr, "error: _start takes parameters; use --invoke\n");
     return 1;
   }
-  std::vector<Value> args;
-  for (std::size_t i = 0; i < raw_args.size(); ++i) {
-    const char* s = raw_args[i].c_str();
-    switch (type.params[i].kind) {
-      case ValType::I32: args.push_back(Value::i32(static_cast<u32>(std::strtoll(s, nullptr, 0)))); break;
-      case ValType::I64: args.push_back(Value::i64(static_cast<u64>(std::strtoll(s, nullptr, 0)))); break;
-      case ValType::F32: args.push_back(Value::f32(std::strtof(s, nullptr))); break;
-      case ValType::F64: args.push_back(Value::f64(std::strtod(s, nullptr))); break;
-      default:
-        std::fprintf(stderr, "error: argument %zu has a type that cannot be given on the command line\n", i);
-        return 1;
-    }
-  }
-  const InvokeResult r = invoke(store, ext->addr, args, fuel);
+  const InvokeResult r = invoke(store, ext->addr, args, opt.fuel);
+  if (r.exited) return static_cast<int>(r.exit_code);
   if (r.trap != Trap::None) {
     std::fprintf(stderr, "trap: %s (after %llu steps)\n", trap_message(r.trap),
                  static_cast<unsigned long long>(r.steps));
-    return 1;
+    return 134;
   }
-  for (std::size_t i = 0; i < r.values.size(); ++i) {
-    if (i) std::printf(" ");
-    print_value(r.values[i]);
+  if (!opt.invoke_export.empty()) {
+    for (std::size_t i = 0; i < r.values.size(); ++i) {
+      if (i) std::printf(" ");
+      print_value(r.values[i]);
+    }
+    if (!r.values.empty()) std::printf("\n");
   }
-  if (!r.values.empty()) std::printf("\n");
   return 0;
 }
 
@@ -168,35 +211,72 @@ int main(int argc, char** argv) {
   if (argc < 2) return usage();
   const std::string command = argv[1];
   if (command == "--version") {
-    std::printf("pendulum 0.1.0\n");
+    std::printf("pendulum 0.2.0\n");
     return 0;
   }
   Features features = Features::wasm3();
   bool with_code = false;
-  u64 fuel = kNoStepLimit;
-  std::string file, export_name;
-  std::vector<std::string> args;
-  for (int i = 2; i < argc; ++i) {
+  RunOptions opt;
+  // Options come before the file; everything after the file belongs to the
+  // program being run.
+  int i = 2;
+  for (; i < argc; ++i) {
     const std::string a = argv[i];
-    if (!export_name.empty()) args.push_back(a);
-    else if (a == "--wasm2") features = Features::wasm2();
-    else if (a == "--code") with_code = true;
-    else if (a == "--fuel" && i + 1 < argc) fuel = std::strtoull(argv[++i], nullptr, 0);
-    else if (a == "--invoke" && i + 1 < argc) export_name = argv[++i];
-    else if (file.empty()) file = a;
-    else return usage();
+    auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
+    if (a == "--wasm2") {
+      features = Features::wasm2();
+    } else if (a == "--trace-wasi") {
+      opt.trace_wasi = true;
+    } else if (a == "--code") {
+      with_code = true;
+    } else if (a == "--fuel") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.fuel = std::strtoull(v, nullptr, 0);
+    } else if (a == "--max-memory-pages") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.limits.max_memory_pages = std::strtoull(v, nullptr, 0);
+    } else if (a == "--max-call-depth") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.limits.max_frames = static_cast<u32>(std::strtoull(v, nullptr, 0));
+    } else if (a == "--invoke") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.invoke_export = v;
+    } else if (a == "--env") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.env.push_back(v);
+    } else if (a == "--dir") {
+      const char* v = value();
+      if (!v) return usage();
+      const std::string spec = v;
+      const std::size_t sep = spec.find("::");
+      if (sep == std::string::npos) opt.dirs.push_back(WasiPreopen{spec, spec});
+      else opt.dirs.push_back(WasiPreopen{spec.substr(0, sep), spec.substr(sep + 2)});
+    } else if (a == "--") {
+      ++i;
+      break;
+    } else if (a.size() > 1 && a[0] == '-') {
+      std::fprintf(stderr, "error: unknown option %s\n", a.c_str());
+      return usage();
+    } else {
+      break;
+    }
   }
-  if (file.empty()) return usage();
-  const std::shared_ptr<const Module> m = load(file, features);
+  if (i >= argc) return usage();
+  opt.file = argv[i++];
+  for (; i < argc; ++i) opt.args.push_back(argv[i]);
+
+  const std::shared_ptr<const Module> m = load(opt.file, features);
   if (!m) return 1;
   if (command == "validate") {
-    std::printf("%s: valid\n", file.c_str());
+    std::printf("%s: valid\n", opt.file.c_str());
     return 0;
   }
   if (command == "inspect") return inspect(*m, with_code);
-  if (command == "run") {
-    if (export_name.empty()) return usage();
-    return run(m, export_name, args, fuel);
-  }
+  if (command == "run") return run(m, opt);
   return usage();
 }

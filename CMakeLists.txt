@@ -61,6 +61,9 @@ add_library(pendulum STATIC
   src/runtime/linker.cpp
   src/runtime/interp.cpp
   src/runtime/exec.cpp
+  src/wasi/hostfs_win.cpp
+  src/wasi/hostfs_posix.cpp
+  src/wasi/wasi.cpp
 )
 target_include_directories(pendulum PUBLIC src)
 target_link_libraries(pendulum PUBLIC pendulum_options)

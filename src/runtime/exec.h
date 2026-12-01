@@ -13,7 +13,11 @@ namespace pendulum {
 
 struct InvokeResult {
   Trap trap = Trap::None;
-  std::vector<Value> values;  // the results, when trap == Trap::None
+  std::vector<Value> values;  // the results, when trap == Trap::None and !exited
+  // True if a host function ended the invocation (WASI proc_exit). Not a
+  // trap: the program chose to stop. `values` is empty.
+  bool exited = false;
+  u32 exit_code = 0;
   u64 steps = 0;              // instructions completed by this invocation
 };
 

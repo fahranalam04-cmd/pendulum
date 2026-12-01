@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <new>
+#include <optional>
 
 namespace pendulum {
 
@@ -29,13 +30,18 @@ void read_values(const u64* slots, const std::vector<ValType>& types, std::vecto
   }
 }
 
+// `exit`, if the host function asked to end the invocation, receives the code.
 Trap call_host(Store& store, const FuncInst& f, Instance* caller, std::span<const Value> args,
-               std::vector<Value>& results) {
+               std::vector<Value>& results, std::optional<u32>& exit) {
   results.clear();
   for (ValType t : f.type->results) results.push_back(Value{t, 0, 0});
   HostContext cx{store, caller};
   const Trap trap = (*f.host)(cx, args, results);
   if (trap != Trap::None) return trap;
+  if (cx.exit) {
+    exit = cx.exit_code;
+    return Trap::None;
+  }
   // Keep slots canonical whatever the host wrote: 32-bit values zero-extended.
   for (std::size_t i = 0; i < results.size(); ++i) {
     results[i].type = f.type->results[i];
@@ -47,15 +53,16 @@ Trap call_host(Store& store, const FuncInst& f, Instance* caller, std::span<cons
 
 // Performs the host call an engine stopped at. The arguments are the top
 // slots; the results replace them. Completing the call is one step.
-Trap service_host_call(Store& store, Thread& t) {
+Trap service_host_call(Store& store, Thread& t, std::optional<u32>& exit) {
   const FuncInst f = store.funcs[t.pending_host];  // a copy: the host may instantiate modules
   u64* slots = t.slots.get();
   const u32 base = t.sp - f.param_slots;
   if (static_cast<u64>(base) + f.result_slots > t.slot_cap) return Trap::StackExhausted;
   std::vector<Value> args, results;
   read_values(slots + base, f.type->params, args);
-  if (const Trap trap = call_host(store, f, t.pending_host_caller, args, results); trap != Trap::None)
+  if (const Trap trap = call_host(store, f, t.pending_host_caller, args, results, exit); trap != Trap::None)
     return trap;
+  if (exit) return Trap::None;  // the thread stays as it was at the call
   t.sp = base + write_values(slots + base, results);
   t.steps += 1;
   if (!t.pending_host_tail) t.frames.back().pc += 1;
@@ -77,8 +84,14 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
     return out;
   }
 
+  std::optional<u32> exit;
   if (f.is_host()) {
-    out.trap = call_host(store, f, nullptr, args, out.values);
+    out.trap = call_host(store, f, nullptr, args, out.values, exit);
+    if (exit) {
+      out.exited = true;
+      out.exit_code = *exit;
+      out.values.clear();
+    }
     return out;
   }
 
@@ -120,11 +133,17 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
     } else if (r.status == RunStatus::Paused) {
       out.trap = Trap::FuelExhausted;
     } else {  // HostCall
-      out.trap = service_host_call(store, *t);
+      out.trap = service_host_call(store, *t, exit);
+      if (exit) break;
       if (out.trap == Trap::None && t->frames.empty()) break;  // a tail call from the entry function
     }
   }
-  if (out.trap == Trap::None) read_values(t->slots.get(), f.type->results, out.values);
+  if (exit) {
+    out.exited = true;
+    out.exit_code = *exit;
+  } else if (out.trap == Trap::None) {
+    read_values(t->slots.get(), f.type->results, out.values);
+  }
   out.steps = t->steps;
   --store.invoke_depth;
   return out;

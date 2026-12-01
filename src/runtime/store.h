@@ -42,6 +42,11 @@ struct StoreLimits {
 struct HostContext {
   Store& store;
   Instance* caller;  // the instance whose code made the call; null if called from the API
+  // A host function ends the whole invocation (WASI proc_exit) by setting
+  // these and returning Trap::None. The driver then stops without resuming
+  // the guest; the call instruction does not complete and is not a step.
+  bool exit = false;
+  u32 exit_code = 0;
 };
 
 // A host function: reads `args`, writes `results` (already sized and typed),
