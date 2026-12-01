@@ -204,3 +204,22 @@ TEST(a_function_may_declare_four_billion_locals) {
   CHECK(w.instance->module->code[0].max_slots > kMaxFrameSlots);
   CHECK(w.call("big").trap == Trap::StackExhausted);
 }
+
+TEST(unimplemented_proposals_are_reported_as_unsupported_not_malformed) {
+  // A function type with a (ref null 0) parameter: byte 0x63 followed by a
+  // type index. That is a typed function reference.
+  const wb::Bytes typed_ref = {0x00, 'a', 's', 'm', 1, 0, 0, 0, 0x01, 0x06, 0x01, 0x60, 0x01, 0x63, 0x00, 0x00};
+  CHECK(load_error(typed_ref, Features::wasm3()) == ErrorKind::Unsupported);
+  CHECK(load_error(typed_ref, Features::wasm2()) == ErrorKind::Malformed);  // no such byte in 2.0
+  // A struct type definition (GC).
+  const wb::Bytes gc_struct = {0x00, 'a', 's', 'm', 1, 0, 0, 0, 0x01, 0x03, 0x01, 0x5F, 0x00};
+  CHECK(load_error(gc_struct, Features::wasm3()) == ErrorKind::Unsupported);
+  // call_ref inside a function body.
+  wb::Module m;
+  m.func(m.type({}, {}), {0x14, 0x00});
+  CHECK(load_error(m.build(), Features::wasm3()) == ErrorKind::Unsupported);
+  CHECK(load_error(m.build(), Features::wasm2()) == ErrorKind::Malformed);
+  // A byte that is no value type in any version is still plain malformed.
+  const wb::Bytes junk = {0x00, 'a', 's', 'm', 1, 0, 0, 0, 0x01, 0x05, 0x01, 0x60, 0x01, 0x12, 0x00};
+  CHECK(load_error(junk, Features::wasm3()) == ErrorKind::Malformed);
+}

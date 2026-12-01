@@ -109,6 +109,11 @@ struct Features {
   // The one part of the typed-function-references proposal implemented so
   // far: a table may carry an initialiser expression for its elements.
   bool table_initializers = false;
+  // At the 3.0 level, encodings of the 3.0 proposals that are not
+  // implemented (typed function references, GC, relaxed SIMD) are reported
+  // as ErrorKind::Unsupported instead of Malformed. At the 2.0 level those
+  // encodings simply do not exist and are malformed.
+  bool report_unsupported = false;
 
   static constexpr Features wasm2() { return {}; }
   // Every 3.0 proposal this build implements.
@@ -120,6 +125,7 @@ struct Features {
     f.memory64 = true;
     f.exceptions = true;
     f.table_initializers = true;
+    f.report_unsupported = true;
     return f;
   }
 };

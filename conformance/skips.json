@@ -198,6 +198,75 @@
         ]
       },
       "reason": "These modules declare their types in a recursion group (rec), which is GC proposal syntax; line 38 registers the module from line 30. GC types are not implemented."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "br_if.wast",
+        "lines": [
+          668
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (a (ref ...) value type). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "exceptions/try_table.wast",
+        "lines": [
+          444,
+          457
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (a (ref ...) value type). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "func.wast",
+        "lines": [
+          660
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (a (ref ...) value type). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "local_tee.wast",
+        "lines": [
+          613
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (a (ref ...) value type). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "select.wast",
+        "lines": [
+          384
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (a (ref ...) value type). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "unreached-invalid.wast",
+        "lines": [
+          698,
+          764,
+          774
+        ]
+      },
+      "reason": "An assert_invalid whose module is written with typed function references (ref.as_non_null or call_ref). Pendulum refuses the module as unsupported, which is not the judgement the assertion asks for, so it is not counted as a pass."
     }
   ]
 }

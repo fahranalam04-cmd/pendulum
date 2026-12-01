@@ -31,7 +31,8 @@ jobs:
           key: oracles-${{ hashFiles('conformance/pins.json') }}
       - name: Fetch pinned oracles
         run: |
-          echo "$(bash scripts/ci_install_wasm_tools.sh)" >> "$GITHUB_PATH"
+          tools_dir="$(bash scripts/ci_install_wasm_tools.sh)"
+          echo "$tools_dir" >> "$GITHUB_PATH"
           python3 scripts/fetch_spec.py
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
@@ -67,7 +68,8 @@ jobs:
           key: oracles-${{ hashFiles('conformance/pins.json') }}
       - name: Fetch pinned oracles
         run: |
-          echo "$(bash scripts/ci_install_wasm_tools.sh)" >> "$GITHUB_PATH"
+          tools_dir="$(bash scripts/ci_install_wasm_tools.sh)"
+          echo "$tools_dir" >> "$GITHUB_PATH"
           python3 scripts/fetch_spec.py
       - name: Configure
         run: >

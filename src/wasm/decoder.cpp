@@ -29,6 +29,33 @@ bool valtype_from_code(u8 code, const Features& f, ValType& out) {
   }
 }
 
+[[noreturn]] void unsupported(const Reader& r, const char* what) {
+  throw ModuleError(ErrorKind::Unsupported, what, r.offset());
+}
+
+// Called with a byte that is not a value type this build knows, before it is
+// reported as malformed: at the 3.0 level it may be a type from a proposal
+// that is not implemented.
+void check_unsupported_type(const Reader& r, const Features& f, u8 code) {
+  if (!f.report_unsupported) return;
+  switch (code) {
+    case 0x63:  // (ref null ht)
+    case 0x64:  // (ref ht)
+      unsupported(r, "typed function references are not implemented");
+    case 0x6E:  // anyref
+    case 0x6D:  // eqref
+    case 0x6C:  // i31ref
+    case 0x6B:  // structref
+    case 0x6A:  // arrayref
+    case 0x71:  // nullref
+    case 0x72:  // nullexternref
+    case 0x73:  // nullfuncref
+    case 0x74:  // nullexnref
+      unsupported(r, "GC reference types are not implemented");
+    default: break;
+  }
+}
+
 // A vector length. Every vector element in the binary format occupies at
 // least one byte, so a count larger than the bytes that remain is malformed;
 // checking it here means no count is ever trusted for an allocation.
@@ -73,6 +100,7 @@ BlockType read_blocktype(Reader& r, const Features& f) {
     bt.kind = BlockType::Kind::Value;
     bt.value = t;
   } else {
+    check_unsupported_type(r, f, b);
     const i64 v = r.leb_s33();
     if (v < 0) r.fail("malformed block type");
     bt.kind = BlockType::Kind::TypeIndex;
@@ -88,8 +116,11 @@ Limits read_limits(Reader& r, const Features& f) {
   if (flags & ~allowed) r.fail("malformed limits flags");
   l.has_max = (flags & 0x01) != 0;
   l.is64 = (flags & 0x04) != 0;
-  l.min = l.is64 ? r.leb_u64() : r.leb_u32();
-  if (l.has_max) l.max = l.is64 ? r.leb_u64() : r.leb_u32();
+  // With memory64 the grammar gives every limit 64 bits; whether a 32-bit
+  // memory or table may be that large is a validation question.
+  const bool wide = l.is64 || f.memory64;
+  l.min = wide ? r.leb_u64() : r.leb_u32();
+  if (l.has_max) l.max = wide ? r.leb_u64() : r.leb_u32();
   return l;
 }
 
@@ -269,7 +300,9 @@ class ModuleDecoder {
     m_->types.reserve(n);
     for (u32 i = 0; i < n; ++i) {
       const u8 form = s.byte();
-      if (form != 0x60) s.fail("malformed type: only function types are supported");
+      if (f_.report_unsupported && (form == 0x4E || form == 0x4F || form == 0x50 || form == 0x5E || form == 0x5F))
+        unsupported(s, "GC type definitions (rec, sub, struct, array) are not implemented");
+      if (form != 0x60) s.fail("malformed type");
       FuncType t;
       const u32 np = read_count(s);
       t.params.reserve(np);
@@ -471,13 +504,21 @@ class ModuleDecoder {
 
 ValType read_valtype(Reader& r, const Features& f) {
   ValType t;
-  if (!valtype_from_code(r.byte(), f, t)) r.fail("malformed value type");
+  const u8 code = r.byte();
+  if (!valtype_from_code(code, f, t)) {
+    check_unsupported_type(r, f, code);
+    r.fail("malformed value type");
+  }
   return t;
 }
 
 ValType read_reftype(Reader& r, const Features& f) {
   ValType t;
-  if (!valtype_from_code(r.byte(), f, t) || !t.is_ref()) r.fail("malformed reference type");
+  const u8 code = r.byte();
+  if (!valtype_from_code(code, f, t) || !t.is_ref()) {
+    check_unsupported_type(r, f, code);
+    r.fail("malformed reference type");
+  }
   return t;
 }
 
@@ -491,6 +532,14 @@ void decode_instr(Reader& r, const Features& f, DecodedInstr& d) {
     code = r.leb_u32();
   }
   const Op op = lookup_op(prefix, code);
+  if (op == Op::Count && f.report_unsupported) {
+    if (prefix == 0 && (first == 0x14 || first == 0x15 || (first >= 0xD4 && first <= 0xD6)))
+      unsupported(r, "typed function reference instructions are not implemented");
+    if (prefix == 0 && (first == 0xFB || first == 0xD3))
+      unsupported(r, "GC instructions are not implemented");
+    if (prefix == 0xFD && code >= 0x100 && code <= 0x113)
+      unsupported(r, "relaxed SIMD instructions are not implemented");
+  }
   if (op == Op::Count) throw ModuleError(ErrorKind::Malformed, "illegal opcode", d.offset);
   switch (op) {
     case Op::ReturnCall:
@@ -577,7 +626,15 @@ void decode_instr(Reader& r, const Features& f, DecodedInstr& d) {
     case ImmKind::Lane: d.lane = r.byte(); break;
     case ImmKind::RefNull: {
       ValType t;
-      if (!valtype_from_code(r.byte(), f, t) || !t.is_ref()) r.fail("malformed heap type");
+      const u8 heap_code = r.peek();
+      if (!valtype_from_code(heap_code, f, t) || !t.is_ref()) {
+        check_unsupported_type(r, f, heap_code);
+        // Anything else that decodes as a non-negative s33 is a type index.
+        if (f.report_unsupported && r.leb_s33() >= 0)
+          unsupported(r, "typed function references are not implemented");
+        r.fail("malformed heap type");
+      }
+      r.byte();
       d.index = t.heap;
       break;
     }

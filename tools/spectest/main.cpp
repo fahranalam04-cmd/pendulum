@@ -314,6 +314,9 @@ class Runner {
     auto m = load(cmd);
     if (m) return Outcome::fail("module was accepted");
     if (m.error().kind == ErrorKind::Io) return Outcome::fail(m.error().message);
+    // Refusing a module because it uses an unimplemented proposal is not the
+    // rejection the assertion asks for.
+    if (m.error().kind == ErrorKind::Unsupported) return Outcome::fail("not judged: " + m.error().message);
     return Outcome::ok(std::string(error_kind_name(m.error().kind)) + ": " + m.error().message);
   }
 

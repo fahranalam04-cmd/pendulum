@@ -36,7 +36,13 @@ static_assert(sizeof(f32) == 4 && sizeof(f64) == 8);
 // The phase in which a module was rejected. These mirror the outcome classes
 // of the spec test suite: malformed (decoding), invalid (validation),
 // unlinkable (import resolution).
-enum class ErrorKind : u8 { Malformed, Invalid, Unlinkable, Io };
+//
+// Unsupported is not a spec outcome: it means the binary uses an encoding
+// that belongs to a WebAssembly 3.0 proposal this build does not implement.
+// Such a module is refused, but it has not been judged malformed or invalid,
+// and the conformance harness must not count the refusal as a correct
+// rejection.
+enum class ErrorKind : u8 { Malformed, Invalid, Unlinkable, Io, Unsupported };
 
 struct Error {
   ErrorKind kind = ErrorKind::Malformed;
@@ -78,6 +84,7 @@ inline const char* error_kind_name(ErrorKind k) {
     case ErrorKind::Invalid: return "invalid";
     case ErrorKind::Unlinkable: return "unlinkable";
     case ErrorKind::Io: return "io";
+    case ErrorKind::Unsupported: return "unsupported";
   }
   return "?";
 }

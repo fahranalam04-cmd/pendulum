@@ -192,7 +192,7 @@ def run_file(runner: str, features: str, json_path: pathlib.Path, n_cmds: int,
     turns every command without a reported result into a failure.
     """
     results: list[tuple[str, str] | None] = [None] * n_cmds
-    steps = 0
+    steps = None
     note = ""
     try:
         r = subprocess.run([runner, "--features", features, *extra, str(json_path)],
@@ -214,9 +214,14 @@ def run_file(runner: str, features: str, json_path: pathlib.Path, n_cmds: int,
                 results[idx] = (status, detail)
         elif parts[0] == "steps" and len(parts) >= 2:
             steps = int(parts[1])
+    # A runner that exits abnormally is a failure even if it printed a result
+    # for every command first (a sanitizer report at exit, a crash in
+    # teardown), and so is one that never printed its closing "steps" line.
+    if not note and steps is None:
+        note = "runner output is incomplete (no steps line)"
     final = [r if r is not None else ("fail", note or "no result reported by the runner")
              for r in results]
-    return final, steps, note
+    return final, steps or 0, note
 
 
 def run_tier(name: str, tier: dict, args, skips: list[SkipRule]) -> dict:
@@ -253,6 +258,7 @@ def run_tier(name: str, tier: dict, args, skips: list[SkipRule]) -> dict:
     by_category = Counter()
     per_file = {}
     failures = []
+    runner_problems = []
     stale_known_failures = []
     skipped_would_pass = Counter()
     for f in files:
@@ -286,6 +292,7 @@ def run_tier(name: str, tier: dict, args, skips: list[SkipRule]) -> dict:
                        "steps": steps}
         if note:
             per_file[f]["runner_note"] = note
+            runner_problems.append({"file": f, "note": note})
 
     def row(c: Counter) -> dict:
         return {"passed": c["passed"], "failed": c["failed"], "skipped": c["skipped"],
@@ -305,6 +312,7 @@ def run_tier(name: str, tier: dict, args, skips: list[SkipRule]) -> dict:
         "total_steps": sum(p["steps"] for p in per_file.values()),
         "elapsed_seconds": round(elapsed, 1),
         "failures": failures,
+        "runner_problems": runner_problems,
         "stale_known_failures": stale_known_failures,
         "per_file": per_file,
     }
@@ -313,6 +321,8 @@ def run_tier(name: str, tier: dict, args, skips: list[SkipRule]) -> dict:
           f"  total {t['total']}  ({elapsed:.0f}s)", flush=True)
     for cat, n in sorted(by_category.items()):
         print(f"  skipped [{cat}]: {n}")
+    for rp in runner_problems:
+        print(f"  RUNNER PROBLEM {rp['file']}: {rp['note'][:200]}")
     for fl in failures[:args.show_failures]:
         print(f"  FAIL {fl['file']}:{fl['line']} {fl['type']}: {fl['detail'][:160]}")
     if len(failures) > args.show_failures:
@@ -372,7 +382,7 @@ def main() -> int:
                 print(f"STALE SKIP RULE {r.index}: {r.raw}", file=sys.stderr)
                 ok = False
     for name, res in results.items():
-        if res["totals"]["failed"]:
+        if res["totals"]["failed"] or res["runner_problems"]:
             ok = False
         if res["stale_known_failures"]:
             print(f"{name}: {len(res['stale_known_failures'])} commands listed as "

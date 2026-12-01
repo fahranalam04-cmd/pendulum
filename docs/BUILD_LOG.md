@@ -64,3 +64,25 @@ exception leaves the thread exactly as it was before the `throw`, like any
 other trap. A plain `catch` copies the values straight to the handler's
 frame; an exception object is allocated only for `catch_ref` and
 `catch_all_ref`.
+
+**Nine passes that were not passes.** A review of the harness asked what
+happens to an `assert_invalid` whose module uses a proposal Pendulum does not
+implement. The answer was: the decoder rejects the unknown encoding as
+malformed, the runner sees a rejection, and the command passes without the
+engine ever having judged the thing the test is about. Counting them needed a
+way to tell the two rejections apart, so the decoder gained a separate
+outcome, `ErrorKind::Unsupported`, for encodings that belong to an
+unimplemented 3.0 proposal (only at the 3.0 feature level; at the 2.0 level
+those bytes are simply malformed). The runner reports such commands as "not
+judged" and fails them. Nine Tier B commands in six files turned from passed
+to failed and are now line-level skip entries, each checked against the
+`.wast` source. Tier B went from 62,327 to 62,318 passed. Tier A was
+unaffected, and its seven phase mismatches (an `assert_malformed` rejected by
+the validator instead of the decoder) were inspected and are genuine
+rejections of the right thing.
+
+**A crashing runner could pass the gate.** The harness recorded a non-zero
+exit code only as a note. A runner that printed every result and then died
+(a sanitizer report at exit, for instance) would have left the tier green.
+An abnormal exit, a timeout or a missing final `steps` line now fails the
+run.

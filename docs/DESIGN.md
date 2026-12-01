@@ -427,6 +427,12 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
   mitigation so far is that objects are only created by `catch_ref` and
   `catch_all_ref`, not by every throw. A cap on live objects, defined on
   canonical state like the other limits, is the planned stopgap for M2.
+- **Host allocation failure on execution paths.** `table.grow`, creating an
+  exception object and allocating a table's minimum size use `std::vector`
+  and would throw `std::bad_alloc` if the host ran out of memory, which
+  contradicts "the execution path never throws". The sizes are bounded by the
+  store limits, so this needs a host that cannot provide what the limits
+  allow; M2 turns these into a `-1` result or a trap.
 - **Memory is a `realloc`ed block in M1.** The fast engine wants a base
   pointer that never moves, and a hostile module must not be able to make the
   host commit gigabytes. Both call for reserving address space up front and
@@ -452,10 +458,11 @@ With more time, or done again:
   which leaves 725 Tier B commands skipped. They need store-wide
   canonicalisation of types that mention other types.
 - **Skip rules are mostly whole files.** That is what makes them easy to
-  audit, but it also skips commands in those files that would pass. A more
-  exact scheme would have the decoder report "uses unimplemented proposal X"
-  as its own outcome and skip only those modules and the commands that act on
-  them.
+  audit, but it also skips commands in those files that would pass. The
+  decoder now reports "uses an unimplemented proposal" as its own outcome
+  (`ErrorKind::Unsupported`), which the harness refuses to count as a correct
+  rejection; the same outcome could drive exact, per-module skip rules
+  instead of per-file ones.
 - **The pre-decoded form is eager and 16 bytes per instruction.** Fine for the
   spec suite; for 30 MB modules it should become lazy per function (the
   validator API already validates one function at a time).
