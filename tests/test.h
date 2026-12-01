@@ -54,19 +54,9 @@ void check_eq(const A& a, const B& b, const char* ea, const char* eb, const char
   static test::Registrar registrar_##name(#name, test_##name);  \
   static void test_##name()
 
-#define CHECK(cond)                                                    \
-  do {                                                                 \
-    ++test::checks();                                                  \
-    if (!(cond)) test::report(__FILE__, __LINE__, #cond);              \
-  } while (0)
+// Variadic so that conditions may contain template argument lists.
+#define CHECK(...)                                                       do {                                                                     ++test::checks();                                                      if (!(__VA_ARGS__)) test::report(__FILE__, __LINE__, #__VA_ARGS__);   } while (0)
 
 #define CHECK_EQ(a, b) test::check_eq((a), (b), #a, #b, __FILE__, __LINE__)
 
-#define REQUIRE(cond)                                \
-  do {                                               \
-    ++test::checks();                                \
-    if (!(cond)) {                                   \
-      test::report(__FILE__, __LINE__, #cond);       \
-      return;                                        \
-    }                                                \
-  } while (0)
+#define REQUIRE(...)                                      do {                                                      ++test::checks();                                       if (!(__VA_ARGS__)) {                                     test::report(__FILE__, __LINE__, #__VA_ARGS__);         return;                                               }                                                     } while (0)

@@ -1002,13 +1002,13 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       t.pending_host_caller = inst;
       return RunResult{RunStatus::HostCall, Trap::None};
     }
-    fr->pc = pc;
+    fr->pc = pc + 1;  // the return address
     t.sp = static_cast<u32>(sp - slots);
     if (const Trap tr = enter_function(store, t, callee_addr); tr != Trap::None) {
+      fr->pc = pc;  // the call did not happen
       t.steps = steps;
       return RunResult{RunStatus::Trapped, tr};
     }
-    fr->pc = pc + 1;  // the return address (fr is still valid: frames never reallocate)
     ++steps;
     load_frame();
     sp = slots + t.sp;
