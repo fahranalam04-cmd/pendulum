@@ -344,6 +344,13 @@ def main() -> int:
         args.jobs = 4
     if not args.count_only and not args.runner:
         ap.error("--runner is required unless --count-only is given")
+    if args.runner:
+        runner = pathlib.Path(args.runner)
+        if not runner.exists() and runner.with_suffix(".exe").exists():
+            runner = runner.with_suffix(".exe")
+        if not runner.exists():
+            ap.error(f"runner not found: {args.runner}")
+        args.runner = str(runner.resolve())
 
     skips = load_skips()
     tiers = args.tier or list(PINS["tiers"])

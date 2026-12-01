@@ -1,0 +1,30 @@
+// Deliberately wrong behaviour for negative controls.
+//
+// A correctness checker that has never failed proves nothing, so each checker
+// in this repository is run against a build of the engine with a known bug
+// switched on, and must report it. The bugs are compiled in only when
+// PENDULUM_PLANTED_BUGS is defined and are off unless a test turns one on.
+#pragma once
+
+namespace pendulum::planted {
+
+#if defined(PENDULUM_PLANTED_BUGS)
+// f32.min / f64.min return the first operand when the operands compare equal,
+// so min(+0, -0) is +0 instead of -0.
+extern bool min_ignores_zero_sign;
+// i32.load16_s zero-extends instead of sign-extending.
+extern bool load16_s_zero_extends;
+// br_table with an out-of-range index takes the last listed label instead of
+// the default label.
+extern bool br_table_wrong_default;
+#else
+inline constexpr bool min_ignores_zero_sign = false;
+inline constexpr bool load16_s_zero_extends = false;
+inline constexpr bool br_table_wrong_default = false;
+#endif
+
+// Switches a planted bug on by name. Returns false if the name is unknown or
+// planted bugs are not compiled in.
+bool enable(const char* name);
+
+}  // namespace pendulum::planted

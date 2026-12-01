@@ -1,1 +1,10 @@
-{"rules":[]}
+{
+  "rules": [
+    {
+      "tier": "*",
+      "category": "text-format",
+      "match": {"type": "assert_malformed", "module_type": "text"},
+      "reason": "The module exists only in the text format; Pendulum has no text parser (a stated non-goal)."
+    }
+  ]
+}

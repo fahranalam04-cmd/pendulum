@@ -1,0 +1,176 @@
+#include "runtime/exec.h"
+
+#include <algorithm>
+
+namespace pendulum {
+
+namespace {
+
+// Copies typed values into slots; returns the number of slots written.
+u32 write_values(u64* slots, std::span<const Value> values) {
+  u32 n = 0;
+  for (const Value& v : values) {
+    slots[n++] = v.lo;
+    if (v.type.kind == ValType::V128) slots[n++] = v.hi;
+  }
+  return n;
+}
+
+void read_values(const u64* slots, const std::vector<ValType>& types, std::vector<Value>& out) {
+  out.clear();
+  u32 n = 0;
+  for (ValType t : types) {
+    Value v;
+    v.type = t;
+    v.lo = slots[n++];
+    if (t.kind == ValType::V128) v.hi = slots[n++];
+    out.push_back(v);
+  }
+}
+
+Trap call_host(Store& store, const FuncInst& f, Instance* caller, std::span<const Value> args,
+               std::vector<Value>& results) {
+  results.clear();
+  for (ValType t : f.type->results) results.push_back(Value{t, 0, 0});
+  HostContext cx{store, caller};
+  const Trap trap = (*f.host)(cx, args, results);
+  if (trap != Trap::None) return trap;
+  // Keep slots canonical whatever the host wrote: 32-bit values zero-extended.
+  for (std::size_t i = 0; i < results.size(); ++i) {
+    results[i].type = f.type->results[i];
+    if (results[i].type.kind == ValType::I32 || results[i].type.kind == ValType::F32)
+      results[i].lo &= 0xFFFF'FFFFull;
+  }
+  return Trap::None;
+}
+
+// Performs the host call an engine stopped at. The arguments are the top
+// slots; the results replace them. Completing the call is one step.
+Trap service_host_call(Store& store, Thread& t) {
+  const FuncInst f = store.funcs[t.pending_host];  // a copy: the host may instantiate modules
+  u64* slots = t.slots.get();
+  const u32 base = t.sp - f.param_slots;
+  if (static_cast<u64>(base) + f.result_slots > t.slot_cap) return Trap::StackExhausted;
+  std::vector<Value> args, results;
+  read_values(slots + base, f.type->params, args);
+  if (const Trap trap = call_host(store, f, t.pending_host_caller, args, results); trap != Trap::None)
+    return trap;
+  t.sp = base + write_values(slots + base, results);
+  t.steps += 1;
+  if (!t.pending_host_tail) t.frames.back().pc += 1;
+  return Trap::None;
+}
+
+}  // namespace
+
+InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u64 step_limit) {
+  InvokeResult out;
+  const FuncInst f = store.funcs[func_addr];  // a copy: the store may grow while this runs
+
+  if (f.is_host()) {
+    out.trap = call_host(store, f, nullptr, args, out.values);
+    return out;
+  }
+
+  // The store's main thread serves top-level invocations. An invocation made
+  // by a host function while another is running gets its own thread, up to a
+  // nesting limit, so that host recursion cannot overflow the host stack.
+  if (store.invoke_depth >= store.limits.max_host_reentry) {
+    out.trap = Trap::StackExhausted;
+    return out;
+  }
+  std::unique_ptr<Thread> nested;
+  Thread* t;
+  if (store.invoke_depth == 0) {
+    if (!store.main_thread) store.main_thread = std::make_unique<Thread>(store.limits);
+    t = store.main_thread.get();
+  } else {
+    nested = std::make_unique<Thread>(store.limits);
+    t = nested.get();
+  }
+  t->reset();
+  ++store.invoke_depth;
+
+  if (static_cast<u64>(f.param_slots) > t->slot_cap) {
+    out.trap = Trap::StackExhausted;
+  } else {
+    t->sp = write_values(t->slots.get(), args);
+    out.trap = enter_function(store, *t, func_addr);
+  }
+  while (out.trap == Trap::None) {
+    const RunResult r = run_reference(store, *t, step_limit);
+    if (r.status == RunStatus::Finished) break;
+    if (r.status == RunStatus::Trapped) {
+      out.trap = r.trap;
+    } else if (r.status == RunStatus::Paused) {
+      out.trap = Trap::FuelExhausted;
+    } else {  // HostCall
+      out.trap = service_host_call(store, *t);
+      if (out.trap == Trap::None && t->frames.empty()) break;  // a tail call from the entry function
+    }
+  }
+  if (out.trap == Trap::None) read_values(t->slots.get(), f.type->results, out.values);
+  out.steps = t->steps;
+  --store.invoke_depth;
+  return out;
+}
+
+Value eval_const(const Store& store, const Instance& instance, const ConstExpr& expr, ValType type) {
+  // Validation guarantees the expression is well typed and leaves one value.
+  struct Slot {
+    u64 lo = 0, hi = 0;
+  };
+  std::vector<Slot> stack;
+  for (const Instr& ins : expr.instrs) {
+    switch (ins.opcode()) {
+      case Op::I32Const:
+      case Op::I64Const:
+      case Op::F32Const:
+      case Op::F64Const:
+        stack.push_back({ins.b, 0});
+        break;
+      case Op::V128Const: {
+        const Value v = Value::v128(expr.v128s[ins.a]);
+        stack.push_back({v.lo, v.hi});
+        break;
+      }
+      case Op::RefNull: stack.push_back({kNullRef, 0}); break;
+      case Op::RefFunc: stack.push_back({static_cast<u64>(instance.funcs[ins.a]) + 1, 0}); break;
+      case Op::GlobalGet: {
+        const Global& g = store.globals[instance.globals[ins.a]];
+        stack.push_back({g.lo, g.hi});
+        break;
+      }
+      case Op::I32Add:
+      case Op::I32Sub:
+      case Op::I32Mul: {
+        const u32 b = static_cast<u32>(stack.back().lo);
+        stack.pop_back();
+        const u32 a = static_cast<u32>(stack.back().lo);
+        const Op op = ins.opcode();
+        stack.back().lo = op == Op::I32Add ? a + b : op == Op::I32Sub ? a - b : a * b;
+        break;
+      }
+      case Op::I64Add:
+      case Op::I64Sub:
+      case Op::I64Mul: {
+        const u64 b = stack.back().lo;
+        stack.pop_back();
+        const u64 a = stack.back().lo;
+        const Op op = ins.opcode();
+        stack.back().lo = op == Op::I64Add ? a + b : op == Op::I64Sub ? a - b : a * b;
+        break;
+      }
+      default: break;  // unreachable after validation
+    }
+  }
+  Value v;
+  v.type = type;
+  if (!stack.empty()) {
+    v.lo = stack.back().lo;
+    v.hi = stack.back().hi;
+  }
+  return v;
+}
+
+}  // namespace pendulum
