@@ -169,8 +169,9 @@ class Campaign:
         self.budget = args.cpu_hours * 3600 if args.cpu_hours else None
 
     def one(self, seed: int) -> None:
-        if self.stop:
-            return
+        # No early exit when `stop` is set: a batch always runs to the end, so
+        # that "the first diverging seed" is exact even with parallel jobs
+        # (every lower seed has been tried).
         tmp = self.work / f"seed-{seed}.wasm"
         spent = 0.0
         rc, _, s = child(["wasm-tools", "smith", *smith_flags_for_seed(seed), "-o", str(tmp)],

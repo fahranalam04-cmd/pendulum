@@ -32,3 +32,45 @@ Pendulum has no text-format parser (a stated non-goal). Commands that exist
 only as text (`assert_malformed` with `module_type: "text"`) cannot be run and
 are counted as the `text-format` skip category. A text command for which the
 converter also emitted a binary (`binary_filename`) is run from that binary.
+
+## WASI test suite
+
+Source: <https://github.com/WebAssembly/wasi-testsuite>, branch
+`prod/testsuite-base`, commit `de056c60895ff589996da758c91200cda41feebe`
+(127 test binaries). `scripts/fetch_wasi_testsuite.py` fetches exactly that
+commit and verifies it.
+
+Pendulum implements WASI preview 1, so the denominator is the **72 preview-1
+tests**: AssemblyScript 12, C 14, Rust 46. The other 55 are preview-3 tests,
+which need the component model; they are reported as a counted out-of-scope
+category and never appear in a pass rate. `scripts/wasi_testsuite.py` checks
+these counts on every run and stops if they differ.
+
+Comparison runtimes for that suite, run in the same session on the same
+machine: wasmtime 51.0.0 (release binary) and WAMR `iwasm` 2.4.3 at commit
+`fd3c104` (fast interpreter, built locally from source).
+
+## Real programs
+
+`conformance/real_programs/programs.json` pins every download by SHA-256:
+
+| Program | Version | Where the binary comes from |
+|---|---|---|
+| CPython | 3.15.2 | `brettcannon/cpython-wasi-build` release `v3.15.2` (the build repository of CPython's WASI maintainer; python.org publishes no WASI binaries) |
+| CPython's own tests | 3.15.2 | `Lib/test` from the `python/cpython` source tag `v3.15.2` |
+| QuickJS-ng | 0.18.0 | the project's own `qjs-wasi.wasm` release asset |
+| SQLite | 3.54.1 | built locally from the official amalgamation with wasi-sdk 34 (no trustworthy WASI binary is published) |
+| Lua | 5.5.1 | built locally from lua.org's source with wasi-sdk 34; uses the exception-handling proposal for `setjmp`/`longjmp` |
+| wabt tools | (as in wasm3 `28ecb9a`) | `wat2wasm`, `wasm-objdump`, `wasm2wat` compiled to WASI, from the wasm3 repository's test programs |
+
+The oracle for these is wasmtime 51.0.0. The list of invocations
+(`conformance/real_programs/invocations.json`) was committed before Pendulum
+was first run against it, and entries are never removed.
+
+## Differential fuzzing
+
+Generator: `wasm-tools smith` 1.263.0 with the flags recorded in
+`scripts/fuzz.py` and in every fuzz report. Oracle: wasmtime 51.0.0 through its
+C API (`wasmtime-v51.0.0-x86_64-mingw-c-api.zip`, SHA-256
+`7380597d71b0a6ccbe19cdb0fa53dde11fcae7ce68915dd84eab650cedc6f64c`), Cranelift
+with NaN canonicalisation switched on.
