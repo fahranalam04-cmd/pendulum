@@ -37,7 +37,11 @@ class Linker {
 
   std::optional<Extern> resolve(const std::string& module, const std::string& name) const;
 
-  Instantiation instantiate(Store& store, std::shared_ptr<const Module> module) const;
+  // `start_step_limit` bounds the module's start function, which otherwise
+  // runs to completion: without it a hostile module can hang instantiation.
+  // Reaching it is reported as Trap::FuelExhausted.
+  Instantiation instantiate(Store& store, std::shared_ptr<const Module> module,
+                            u64 start_step_limit = ~static_cast<u64>(0)) const;
 
  private:
   std::map<std::pair<std::string, std::string>, Extern> defs_;

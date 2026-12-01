@@ -116,3 +116,162 @@ TEST(mutated_modules_never_crash_the_engine) {
   CHECK(loaded < kRounds);
   CHECK(trapped > 0);
 }
+
+// ---------------------------------------------------------------------------
+// A corpus of modules written to exhaust something. Each must end in a clean
+// refusal, a trap or a failed grow; none may crash, hang or take the host's
+// memory with it.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+StoreLimits tight() {
+  StoreLimits l;
+  l.max_frames = 512;
+  l.max_slots = 1 << 14;
+  l.max_memory_pages = 64;       // 4 MiB per memory
+  l.max_total_memory_pages = 96;
+  l.max_table_elems = 4096;
+  l.max_total_table_elems = 8192;
+  l.max_memories = 8;
+  l.max_tables = 8;
+  return l;
+}
+
+constexpr u64 kFuel = 2'000'000;
+
+}  // namespace
+
+TEST(hostile_unbounded_recursion_direct_and_indirect) {
+  wb::Module m;
+  const u32 v_v = m.type({}, {});
+  m.table(2);
+  const u32 direct = m.func(v_v, wb::call(0));
+  // a <-> b through the table
+  const u32 a = m.func(v_v, cat({wb::i32_const(1), {0x11}, wb::uleb(v_v), {0x00}}));
+  const u32 b = m.func(v_v, cat({wb::i32_const(0), {0x11}, wb::uleb(v_v), {0x00}}));
+  m.elem(0, {a, b});
+  m.export_func("direct", direct);
+  m.export_func("indirect", a);
+  World w(tight());
+  REQUIRE(w.load(m.build()));
+  CHECK(w.call("direct", {}, kFuel).trap == Trap::StackExhausted);
+  CHECK(w.call("indirect", {}, kFuel).trap == Trap::StackExhausted);
+}
+
+TEST(hostile_recursion_with_huge_frames_hits_the_slot_limit_first) {
+  // Each frame has 1000 i64 locals; 512 frames would need 512,000 slots.
+  wb::Module m;
+  m.export_func("f", m.func(m.type({}, {}), wb::call(0), {1, 0xE8, 0x07, wb::kI64}));
+  World w(tight());
+  REQUIRE(w.load(m.build()));
+  const InvokeResult r = w.call("f", {}, kFuel);
+  CHECK(r.trap == Trap::StackExhausted);
+  CHECK(r.steps < 20);  // stopped by slots, long before 512 frames
+}
+
+TEST(hostile_infinite_loops_stop_at_the_step_limit) {
+  wb::Module m;
+  const u32 v_v = m.type({}, {});
+  m.memory(1);
+  m.export_func("spin", m.func(v_v, cat({{0x03, wb::kBlockVoid}, wb::br(0), {wb::kEnd}})));
+  // A loop that also writes memory and grows it every iteration.
+  m.export_func("churn", m.func(v_v, cat({{0x03, wb::kBlockVoid}, wb::i32_const(0), wb::i32_const(1), {0x36, 0x02, 0x00},
+                                          wb::i32_const(1), {0x40, 0x00, 0x1A}, wb::br(0), {wb::kEnd}})));
+  World w(tight());
+  REQUIRE(w.load(m.build()));
+  CHECK(w.call("spin", {}, kFuel).trap == Trap::FuelExhausted);
+  const InvokeResult r = w.call("churn", {}, kFuel);
+  CHECK(r.trap == Trap::FuelExhausted);
+  CHECK_EQ(r.steps, kFuel);
+  CHECK(w.instance->memory_ptrs[0]->pages() <= 64);  // growth stopped at the cap, the loop kept going
+}
+
+TEST(hostile_start_function_that_never_returns) {
+  wb::Module m;
+  m.start(m.func(m.type({}, {}), cat({{0x03, wb::kBlockVoid}, wb::br(0), {wb::kEnd}})));
+  auto loaded = load_module(pendulum::Bytes(m.build()));
+  REQUIRE(loaded.ok());
+  Store store(tight());
+  Linker linker;
+  const Instantiation inst = linker.instantiate(store, *loaded, kFuel);
+  CHECK(inst.trap == Trap::FuelExhausted);
+}
+
+TEST(hostile_memory_and_table_requests) {
+  // A 4 GiB minimum, a table of 2^32-1 entries, and more memories than allowed.
+  wb::Module big_memory;
+  big_memory.memory(65536);
+  wb::Module big_table;
+  big_table.table(0xFFFFFFFF);
+  wb::Module many;
+  for (int i = 0; i < 9; ++i) many.memory(0);
+  for (wb::Module* m : {&big_memory, &big_table, &many}) {
+    World w(tight());
+    CHECK(!w.load(m->build()));
+    CHECK(w.result.error.has_value());       // refused, not trapped and not crashed
+    CHECK(w.store.memories.empty());
+    CHECK(w.store.tables.empty());
+  }
+  // The same 4 GiB request is also refused when it merely exceeds the budget.
+  wb::Module three;
+  three.memory(40);
+  three.memory(40);
+  three.memory(40);  // 120 pages > the 96-page store budget
+  World w(tight());
+  CHECK(!w.load(three.build()));
+  CHECK(w.result.error.has_value());
+}
+
+TEST(hostile_growth_inside_a_running_program_is_bounded) {
+  wb::Module m;
+  m.memory(1);
+  m.table(1);
+  const u32 v_i = m.type({}, {wb::kI32});
+  // Grow memory by 65535 pages, then by 1 page until it fails; return the size.
+  m.export_func("mem", m.func(v_i, cat({wb::i32_const(65535), {0x40, 0x00, 0x1A},
+                                        {0x03, wb::kBlockVoid}, wb::i32_const(1), {0x40, 0x00}, wb::i32_const(-1), {0x47},
+                                        wb::br_if(0), {wb::kEnd}, {0x3F, 0x00}})));
+  // table.grow by 2^32-1, then by 1000 until it fails; return the size.
+  m.export_func("tab", m.func(v_i, cat({{0xD0, 0x70}, wb::i32_const(-1), {0xFC, 0x0F, 0x00, 0x1A},
+                                        {0x03, wb::kBlockVoid}, {0xD0, 0x70}, wb::i32_const(1000), {0xFC, 0x0F, 0x00},
+                                        wb::i32_const(-1), {0x47}, wb::br_if(0), {wb::kEnd}, {0xFC, 0x10, 0x00}})));
+  World w(tight());
+  REQUIRE(w.load(m.build()));
+  const InvokeResult mem = w.call("mem", {}, kFuel);
+  REQUIRE(mem.trap == Trap::None);
+  CHECK_EQ(mem.values[0].as_i32(), 64u);
+  const InvokeResult tab = w.call("tab", {}, kFuel);
+  REQUIRE(tab.trap == Trap::None);
+  CHECK_EQ(tab.values[0].as_i32(), 4001u);  // 1 + 4 * 1000; the fifth grow would pass 4096
+}
+
+TEST(hostile_shapes_the_validator_must_survive) {
+  // 200,000 nested blocks: validation must not recurse on the host stack.
+  wb::Bytes nested;
+  for (int i = 0; i < 200000; ++i) nested.insert(nested.end(), {0x02, wb::kBlockVoid});
+  for (int i = 0; i < 200000; ++i) nested.push_back(wb::kEnd);
+  wb::Module deep;
+  deep.export_func("f", deep.func(deep.type({}, {}), nested));
+  World w(tight());
+  REQUIRE(w.load(deep.build()));
+  CHECK(w.call("f", {}, kFuel).trap == Trap::None);
+
+  // br_table with 100,000 targets.
+  wb::Bytes table = cat({{0x02, wb::kBlockVoid}, wb::i32_const(7), {0x0E}, wb::uleb(100000)});
+  for (int i = 0; i <= 100000; ++i) table.push_back(0x00);
+  table.push_back(wb::kEnd);
+  wb::Module wide;
+  wide.export_func("f", wide.func(wide.type({}, {}), table));
+  World w2(tight());
+  REQUIRE(w2.load(wide.build()));
+  CHECK(w2.call("f", {}, kFuel).trap == Trap::None);
+
+  // A function whose declared body size runs past the end of the file, and a
+  // section whose vector claims four billion entries.
+  wb::Bytes cut = deep.build();
+  cut.resize(cut.size() / 2);
+  CHECK(load_error(cut) == ErrorKind::Malformed);
+  CHECK(load_error({0x00, 'a', 's', 'm', 1, 0, 0, 0, 0x03, 0x05, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F}) ==
+        ErrorKind::Malformed);
+}

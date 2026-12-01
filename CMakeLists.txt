@@ -78,9 +78,28 @@ add_executable(pendulum-spectest
   tools/spectest/compare.cpp)
 target_link_libraries(pendulum-spectest PRIVATE pendulum)
 
+# Differential fuzzing: Pendulum's side always builds; the wasmtime oracle
+# needs an unpacked wasmtime C API release (include/ and lib/).
+add_executable(pendulum-fuzz-run tools/fuzz/pendulum_side.cpp)
+target_link_libraries(pendulum-fuzz-run PRIVATE pendulum)
+set(PENDULUM_WASMTIME_C_API "" CACHE PATH "Root of an unpacked wasmtime C API release, for the fuzz oracle")
+if(PENDULUM_WASMTIME_C_API)
+  add_executable(wasmtime-fuzz-run tools/fuzz/wasmtime_side.cpp)
+  target_include_directories(wasmtime-fuzz-run PRIVATE ${PENDULUM_WASMTIME_C_API}/include)
+  if(WIN32)
+    target_link_libraries(wasmtime-fuzz-run PRIVATE ${PENDULUM_WASMTIME_C_API}/lib/libwasmtime.dll.a)
+    add_custom_command(TARGET wasmtime-fuzz-run POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different ${PENDULUM_WASMTIME_C_API}/lib/wasmtime.dll
+              $<TARGET_FILE_DIR:wasmtime-fuzz-run>)
+  else()
+    target_link_libraries(wasmtime-fuzz-run PRIVATE ${PENDULUM_WASMTIME_C_API}/lib/libwasmtime.so)
+    set_target_properties(wasmtime-fuzz-run PROPERTIES BUILD_RPATH ${PENDULUM_WASMTIME_C_API}/lib)
+  endif()
+endif()
+
 if(MINGW)
   # Self-contained binaries: no dependency on the toolchain's runtime DLLs.
-  foreach(t pendulum-cli pendulum-spectest)
+  foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run)
     target_link_options(${t} PRIVATE -static)
   endforeach()
 endif()

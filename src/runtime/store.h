@@ -35,6 +35,8 @@ struct StoreLimits {
   u64 max_total_memory_pages = 4 * 65536;  // all memories together (16 GiB)
   u64 max_total_table_elems = 20'000'000;  // all tables together
   u32 max_exceptions = 1u << 20;    // exception objects alive in the store
+  u32 max_memories = 1024;          // memory instances in the store
+  u32 max_tables = 4096;            // table instances in the store
   u32 max_host_reentry = 64;        // nested invokes from host functions
 };
 

@@ -150,7 +150,7 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
   wasi.trace = opt.trace_wasi;
   wasi.define(store, linker);
 
-  const Instantiation inst = linker.instantiate(store, m);
+  const Instantiation inst = linker.instantiate(store, m, opt.fuel);
   if (inst.error) {
     std::fprintf(stderr, "link error: %s\n", inst.error->message.c_str());
     return 1;

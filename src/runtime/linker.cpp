@@ -43,7 +43,7 @@ std::optional<Extern> Linker::resolve(const std::string& module, const std::stri
   return it->second;
 }
 
-Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mod) const {
+Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mod, u64 start_step_limit) const {
   Instantiation out;
   const Module& m = *mod;
 
@@ -94,6 +94,14 @@ Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mo
 
   // Resource limits are checked up front too, so that a refusal leaves the
   // store untouched.
+  if (store.memories.size() + (m.memories.size() - m.num_imported_memories) > store.limits.max_memories) {
+    out.error = unlinkable("the module would exceed the store's limit on memories");
+    return out;
+  }
+  if (store.tables.size() + (m.tables.size() - m.num_imported_tables) > store.limits.max_tables) {
+    out.error = unlinkable("the module would exceed the store's limit on tables");
+    return out;
+  }
   for (u32 i = m.num_imported_tables; i < m.tables.size(); ++i)
     if (m.tables[i].limits.min > store.limits.max_table_elems) {
       out.error = unlinkable("table minimum size exceeds the configured limit");
@@ -224,7 +232,7 @@ Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mo
   }
 
   // ---- 5. Start function. ----
-  if (m.start) out.trap = invoke(store, inst.funcs[*m.start], {}).trap;
+  if (m.start) out.trap = invoke(store, inst.funcs[*m.start], {}, start_step_limit).trap;
   return out;
 }
 

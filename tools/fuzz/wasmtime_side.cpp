@@ -1,0 +1,276 @@
+// wasmtime-fuzz-run: the oracle's half of the differential fuzzer, written
+// against wasmtime's C API. Prints the transcript described in transcript.h.
+//
+// Built only when PENDULUM_WASMTIME_C_API points at an unpacked wasmtime
+// C API release (see docs/DESIGN.md, "Differential fuzzing").
+#include <wasmtime.h>
+
+#include <cstdio>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "transcript.h"
+
+namespace {
+
+const char* trap_class(wasmtime_trap_code_t code) {
+  switch (code) {
+    case WASMTIME_TRAP_CODE_STACK_OVERFLOW: return fuzz::kStack;
+    case WASMTIME_TRAP_CODE_MEMORY_OUT_OF_BOUNDS: return fuzz::kMemOob;
+    case WASMTIME_TRAP_CODE_TABLE_OUT_OF_BOUNDS: return fuzz::kTableOob;
+    case WASMTIME_TRAP_CODE_INDIRECT_CALL_TO_NULL: return fuzz::kIndirectNull;
+    case WASMTIME_TRAP_CODE_BAD_SIGNATURE: return fuzz::kIndirectSig;
+    case WASMTIME_TRAP_CODE_INTEGER_OVERFLOW: return fuzz::kIntOverflow;
+    case WASMTIME_TRAP_CODE_INTEGER_DIVISION_BY_ZERO: return fuzz::kDivZero;
+    case WASMTIME_TRAP_CODE_BAD_CONVERSION_TO_INTEGER: return fuzz::kBadConversion;
+    case WASMTIME_TRAP_CODE_UNREACHABLE_CODE_REACHED: return fuzz::kUnreachable;
+    case WASMTIME_TRAP_CODE_NULL_REFERENCE: return fuzz::kNullRef;
+    case WASMTIME_TRAP_CODE_OUT_OF_FUEL: return fuzz::kFuel;
+    case WASMTIME_TRAP_CODE_ALLOCATION_TOO_LARGE: return fuzz::kResource;
+    default: return "!other";
+  }
+}
+
+std::string describe_trap(wasm_trap_t* trap) {
+  wasmtime_trap_code_t code;
+  std::string s = wasmtime_trap_code(trap, &code) ? trap_class(code) : "!host-trap";
+  wasm_trap_delete(trap);
+  return s;
+}
+
+std::string error_text(wasmtime_error_t* err) {
+  wasm_byte_vec_t msg;
+  wasmtime_error_message(err, &msg);
+  std::string s(msg.data, msg.size);
+  wasm_byte_vec_delete(&msg);
+  wasmtime_error_delete(err);
+  for (char& c : s)
+    if (c == '\n' || c == '\r') c = ' ';
+  return s;
+}
+
+std::string format(wasmtime_context_t* cx, wasmtime_val_t& v) {
+  std::string s;
+  switch (v.kind) {
+    case WASMTIME_I32: s = fuzz::fmt_i32(static_cast<std::uint32_t>(v.of.i32)); break;
+    case WASMTIME_I64: s = fuzz::fmt_i64(static_cast<std::uint64_t>(v.of.i64)); break;
+    case WASMTIME_F32: {
+      std::uint32_t bits;
+      std::memcpy(&bits, &v.of.f32, 4);
+      s = fuzz::fmt_f32(bits);
+      break;
+    }
+    case WASMTIME_F64: {
+      std::uint64_t bits;
+      std::memcpy(&bits, &v.of.f64, 8);
+      s = fuzz::fmt_f64(bits);
+      break;
+    }
+    case WASMTIME_V128: s = fuzz::fmt_v128(v.of.v128); break;
+    case WASMTIME_FUNCREF: s = fuzz::fmt_ref("funcref", wasmtime_funcref_is_null(&v.of.funcref)); break;
+    case WASMTIME_EXTERNREF: s = fuzz::fmt_ref("externref", wasmtime_externref_is_null(&v.of.externref)); break;
+    default: s = "ref:?"; break;
+  }
+  (void)cx;
+  wasmtime_val_unroot(&v);
+  return s;
+}
+
+std::string state_hash(wasmtime_context_t* cx, const wasmtime_instance_t* inst) {
+  fuzz::Hash h;
+  for (std::size_t i = 0;; ++i) {
+    char* name;
+    std::size_t name_len;
+    wasmtime_extern_t item;
+    if (!wasmtime_instance_export_nth(cx, inst, i, &name, &name_len, &item)) break;
+    switch (item.kind) {
+      case WASMTIME_EXTERN_MEMORY: {
+        const std::size_t size = wasmtime_memory_data_size(cx, &item.of.memory);
+        h.u64(size);
+        h.bytes(wasmtime_memory_data(cx, &item.of.memory), size);
+        break;
+      }
+      case WASMTIME_EXTERN_GLOBAL: {
+        wasmtime_val_t v;
+        wasmtime_global_get(cx, &item.of.global, &v);
+        switch (v.kind) {
+          case WASMTIME_I32: h.u64(static_cast<std::uint32_t>(v.of.i32)); h.u64(0); break;
+          case WASMTIME_I64: h.u64(static_cast<std::uint64_t>(v.of.i64)); h.u64(0); break;
+          case WASMTIME_F32: {
+            std::uint32_t bits;
+            std::memcpy(&bits, &v.of.f32, 4);
+            h.u64(bits);
+            h.u64(0);
+            break;
+          }
+          case WASMTIME_F64: {
+            std::uint64_t bits;
+            std::memcpy(&bits, &v.of.f64, 8);
+            h.u64(bits);
+            h.u64(0);
+            break;
+          }
+          case WASMTIME_V128: {
+            std::uint64_t lo, hi;
+            std::memcpy(&lo, v.of.v128, 8);
+            std::memcpy(&hi, v.of.v128 + 8, 8);
+            h.u64(lo);
+            h.u64(hi);
+            break;
+          }
+          case WASMTIME_FUNCREF: h.u64(wasmtime_funcref_is_null(&v.of.funcref) ? 0 : 1); break;
+          case WASMTIME_EXTERNREF: h.u64(wasmtime_externref_is_null(&v.of.externref) ? 0 : 1); break;
+          default: h.u64(0xBAD); break;
+        }
+        wasmtime_val_unroot(&v);
+        break;
+      }
+      case WASMTIME_EXTERN_TABLE: {
+        const std::uint64_t size = wasmtime_table_size(cx, &item.of.table);
+        h.u64(size);
+        for (std::uint64_t k = 0; k < size; ++k) {
+          wasmtime_val_t v;
+          if (!wasmtime_table_get(cx, &item.of.table, k, &v)) {
+            h.u64(0xBAD);
+            continue;
+          }
+          const bool null = v.kind == WASMTIME_FUNCREF   ? wasmtime_funcref_is_null(&v.of.funcref)
+                            : v.kind == WASMTIME_EXTERNREF ? wasmtime_externref_is_null(&v.of.externref)
+                                                           : false;
+          h.u64(null ? 0 : 1);
+          wasmtime_val_unroot(&v);
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+  return fuzz::hex(h.h, 16);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc != 2) {
+    std::fprintf(stderr, "usage: wasmtime-fuzz-run module.wasm\n");
+    return 2;
+  }
+  std::ifstream in(argv[1], std::ios::binary);
+  if (!in) {
+    std::fprintf(stderr, "cannot read %s\n", argv[1]);
+    return 2;
+  }
+  const std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+
+  wasm_config_t* config = wasm_config_new();
+  // The same point in the specification's NaN freedom that Pendulum picks:
+  // arithmetic results are canonical NaNs.
+  wasmtime_config_cranelift_nan_canonicalization_set(config, true);
+  wasmtime_config_wasm_simd_set(config, true);
+  wasmtime_config_wasm_bulk_memory_set(config, true);
+  wasmtime_config_wasm_reference_types_set(config, true);
+  wasmtime_config_wasm_multi_value_set(config, true);
+  wasmtime_config_wasm_multi_memory_set(config, true);
+  wasmtime_config_wasm_memory64_set(config, true);
+  wasmtime_config_wasm_tail_call_set(config, true);
+  wasmtime_config_wasm_exceptions_set(config, true);
+  wasm_engine_t* engine = wasm_engine_new_with_config(config);
+  wasmtime_store_t* store = wasmtime_store_new(engine, nullptr, nullptr);
+  wasmtime_context_t* cx = wasmtime_store_context(store);
+
+  wasmtime_module_t* module = nullptr;
+  if (wasmtime_error_t* err = wasmtime_module_new(engine, bytes.data(), bytes.size(), &module)) {
+    std::printf("load rejected\n# %s\n", error_text(err).c_str());
+    return 0;
+  }
+  std::printf("load ok\n");
+
+  wasmtime_instance_t instance;
+  wasm_trap_t* trap = nullptr;
+  if (wasmtime_error_t* err = wasmtime_instance_new(cx, module, nullptr, 0, &instance, &trap)) {
+    std::printf("instantiate link-error\n# %s\n", error_text(err).c_str());
+    return 0;
+  }
+  if (trap) {
+    std::printf("instantiate trap %s\n", describe_trap(trap).c_str());
+    return 0;
+  }
+  std::printf("instantiate ok\n");
+  std::printf("state %s\n", state_hash(cx, &instance).c_str());
+
+  unsigned ordinal = 0;
+  for (std::size_t i = 0;; ++i) {
+    char* name;
+    std::size_t name_len;
+    wasmtime_extern_t item;
+    if (!wasmtime_instance_export_nth(cx, &instance, i, &name, &name_len, &item)) break;
+    if (item.kind != WASMTIME_EXTERN_FUNC) continue;
+    if (ordinal >= static_cast<unsigned>(fuzz::kMaxExportedFunctionsCalled)) break;
+    const wasmtime_func_t func = item.of.func;
+    wasm_functype_t* type = wasmtime_func_type(cx, &func);
+    const wasm_valtype_vec_t* params = wasm_functype_params(type);
+    const wasm_valtype_vec_t* results = wasm_functype_results(type);
+    for (int call = 0; call < fuzz::kCallsPerExport; ++call) {
+      std::vector<wasmtime_val_t> args(params->size);
+      for (unsigned p = 0; p < params->size; ++p) {
+        fuzz::ArgGen gen(ordinal, static_cast<unsigned>(call), p);
+        wasmtime_val_t& v = args[p];
+        std::memset(&v, 0, sizeof v);
+        switch (wasm_valtype_kind(params->data[p])) {
+          case WASM_I32: v.kind = WASMTIME_I32; v.of.i32 = static_cast<std::int32_t>(gen.i32()); break;
+          case WASM_I64: v.kind = WASMTIME_I64; v.of.i64 = static_cast<std::int64_t>(gen.i64()); break;
+          case WASM_F32: {
+            const std::uint32_t bits = gen.f32();
+            v.kind = WASMTIME_F32;
+            std::memcpy(&v.of.f32, &bits, 4);
+            break;
+          }
+          case WASM_F64: {
+            const std::uint64_t bits = gen.f64();
+            v.kind = WASMTIME_F64;
+            std::memcpy(&v.of.f64, &bits, 8);
+            break;
+          }
+          case WASM_EXTERNREF: v.kind = WASMTIME_EXTERNREF; break;  // zeroed: null
+          case WASM_FUNCREF: v.kind = WASMTIME_FUNCREF; break;      // zeroed: null
+          default: {
+            // v128 is not a kind in the generic C API enum; wasmtime reports it
+            // with its own value. Treat every remaining kind as v128.
+            const std::uint64_t lo = gen.next(), hi = gen.next();
+            v.kind = WASMTIME_V128;
+            std::memcpy(v.of.v128, &lo, 8);
+            std::memcpy(v.of.v128 + 8, &hi, 8);
+            break;
+          }
+        }
+      }
+      std::vector<wasmtime_val_t> out(results->size);
+      trap = nullptr;
+      wasmtime_error_t* err = wasmtime_func_call(cx, &func, args.data(), args.size(), out.data(), out.size(), &trap);
+      std::string line = "call " + std::to_string(ordinal) + " " + std::to_string(call);
+      bool stop = false;
+      if (err) {
+        line += " error " + error_text(err);
+        stop = true;
+      } else if (trap) {
+        const std::string cls = describe_trap(trap);
+        line += " trap " + cls;
+        stop = cls[0] == '!';
+      } else {
+        line += " ok";
+        for (wasmtime_val_t& v : out) line += " " + format(cx, v);
+      }
+      std::printf("%s\n", line.c_str());
+      if (stop) {
+        std::printf("done\n");
+        return 0;
+      }
+      std::printf("state %s\n", state_hash(cx, &instance).c_str());
+    }
+    wasm_functype_delete(type);
+    ++ordinal;
+  }
+  std::printf("done\n");
+  return 0;
+}

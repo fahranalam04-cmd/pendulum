@@ -1,0 +1,313 @@
+#!/usr/bin/env python3
+"""Differential fuzzing of Pendulum against wasmtime.
+
+For each seed: derive random bytes from the seed, turn them into a valid
+module with `wasm-tools smith`, run the module on both engines through the two
+transcript programs (tools/fuzz), and compare the transcripts line by line:
+load and instantiation outcome, the result or trap class of every call, and a
+hash of all exported memories, globals and tables after every call.
+
+Outcomes per module:
+  agree         identical transcripts
+  DIVERGENCE    the engines disagree on something comparable; the module and
+                both transcripts are saved for investigation
+  incomparable  the first difference is an implementation-defined limit
+                (stack depth, a step or resource limit); counted, not a bug
+  unsupported   Pendulum refuses the module as using an unimplemented proposal
+  crash/timeout either program died or hung; a Pendulum crash is a finding
+
+Every seed is reproducible: `--seed-start N --max-modules 1` regenerates
+exactly the module of seed N.
+
+Usage:
+  python scripts/fuzz.py --pendulum-run build/pendulum-fuzz-run \
+      --wasmtime-run build/wasmtime-fuzz-run --label campaign --cpu-hours 2
+  python scripts/fuzz.py ... --label planted:br-table-default \
+      --plant br-table-default --stop-at-first-divergence --max-modules 5000
+
+"CPU-hours" is the sum of the child processes' run times: each child is
+single-threaded and CPU-bound, so that sum approximates CPU time used.
+Children run at below-normal priority, at most 4 at a time.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import os
+import pathlib
+import platform
+import random
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+
+# Restrict generation to what Pendulum implements, forbid imports (there is
+# nothing to link against), bound memory so both engines can always grow, make
+# the module canonicalise NaNs itself, and make it terminate by construction.
+SMITH_FLAGS = [
+    "--ensure-termination",
+    "--canonicalize-nans", "true",
+    "--max-imports", "0",
+    "--export-everything", "true",
+    "--min-funcs", "1",
+    "--min-exports", "1",
+    "--max-memories", "2",
+    "--max-memory32-bytes", "1048576",
+    "--max-memory64-bytes", "1048576",
+    "--max-table-elements", "1000",
+    "--bulk-memory-enabled", "true",
+    "--reference-types-enabled", "true",
+    "--simd-enabled", "true",
+    "--multi-value-enabled", "true",
+    "--saturating-float-to-int-enabled", "true",
+    "--sign-extension-ops-enabled", "true",
+    "--tail-call-enabled", "true",
+    "--extended-const-enabled", "true",
+    "--memory64-enabled", "true",
+    "--exceptions-enabled", "false",
+    "--gc-enabled", "false",
+    "--relaxed-simd-enabled", "false",
+    "--threads-enabled", "false",
+    "--shared-everything-threads-enabled", "false",
+    "--custom-page-sizes-enabled", "false",
+    "--wide-arithmetic-enabled", "false",
+]
+CHILD_TIMEOUT_S = 120
+
+
+def data_dir() -> pathlib.Path:
+    return pathlib.Path(os.environ.get("PENDULUM_DATA", REPO / ".data"))
+
+
+def resolve_exe(path: str) -> str:
+    p = pathlib.Path(path)
+    for cand in (p, p.with_suffix(".exe")):
+        if cand.exists():
+            return str(cand.resolve())
+    found = shutil.which(path)
+    if not found:
+        sys.exit(f"binary not found: {path}")
+    return found
+
+
+def low_priority_kwargs() -> dict:
+    if os.name == "nt":
+        return {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS}
+    return {"preexec_fn": lambda: os.nice(10)}
+
+
+def child(cmd, stdin: bytes | None = None):
+    """Run a child at low priority. Returns (returncode or None on timeout, stdout, seconds)."""
+    t0 = time.perf_counter()
+    try:
+        r = subprocess.run(cmd, input=stdin, capture_output=True, timeout=CHILD_TIMEOUT_S, **low_priority_kwargs())
+        return r.returncode, r.stdout, time.perf_counter() - t0
+    except subprocess.TimeoutExpired as e:
+        return None, e.stdout or b"", time.perf_counter() - t0
+
+
+def module_bytes_for_seed(seed: int) -> bytes:
+    rng = random.Random(seed)
+    return rng.randbytes(rng.choice([256, 512, 1024, 2048, 4096, 8192]))
+
+
+def lines_of(transcript: bytes) -> list[str]:
+    return [l for l in transcript.decode("utf-8", "replace").splitlines() if l and not l.startswith("#")]
+
+
+def compare(p_lines: list[str], w_lines: list[str]) -> tuple[str, str]:
+    """Returns (outcome, detail)."""
+    if p_lines and p_lines[0] == "load unsupported":
+        return "unsupported", ""
+    for i in range(max(len(p_lines), len(w_lines))):
+        a = p_lines[i] if i < len(p_lines) else "<end of transcript>"
+        b = w_lines[i] if i < len(w_lines) else "<end of transcript>"
+        if a == b:
+            continue
+        for line in (a, b):
+            if " trap !" in line:
+                return "incomparable", line.split(" trap !", 1)[1]
+        return "DIVERGENCE", f"line {i + 1}: pendulum `{a}` vs wasmtime `{b}`"
+    return "agree", ""
+
+
+class Campaign:
+    def __init__(self, args):
+        self.args = args
+        self.pendulum = resolve_exe(args.pendulum_run)
+        self.wasmtime = resolve_exe(args.wasmtime_run)
+        self.work = data_dir() / "fuzz" / args.label.replace(":", "-")
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.Lock()
+        self.counts = Counter()
+        self.incomparable = Counter()
+        self.divergences = []
+        self.findings = []
+        self.cpu_seconds = 0.0
+        self.calls_compared = 0
+        self.modules_done = 0
+        self.stop = False
+        self.first_divergence_at = None
+        self.budget = args.cpu_hours * 3600 if args.cpu_hours else None
+
+    def one(self, seed: int) -> None:
+        if self.stop:
+            return
+        tmp = self.work / f"seed-{seed}.wasm"
+        spent = 0.0
+        rc, _, s = child(["wasm-tools", "smith", *SMITH_FLAGS, "-o", str(tmp)], stdin=module_bytes_for_seed(seed))
+        spent += s
+        outcome, detail = "smith-failed", ""
+        calls = 0
+        if rc == 0 and tmp.exists():
+            p_cmd = [self.pendulum] + (["--plant", self.args.plant] if self.args.plant else []) + [str(tmp)]
+            p_rc, p_out, s = child(p_cmd)
+            spent += s
+            w_rc, w_out, s = child([self.wasmtime, str(tmp)])
+            spent += s
+            if p_rc is None:
+                outcome, detail = "pendulum-timeout", ""
+            elif p_rc != 0:
+                outcome, detail = "pendulum-crash", f"exit code {p_rc}"
+            elif w_rc is None:
+                outcome, detail = "wasmtime-timeout", ""
+            elif w_rc != 0:
+                outcome, detail = "wasmtime-crash", f"exit code {w_rc}"
+            else:
+                p_lines, w_lines = lines_of(p_out), lines_of(w_out)
+                outcome, detail = compare(p_lines, w_lines)
+                calls = sum(1 for a, b in zip(p_lines, w_lines) if a == b and a.startswith("call "))
+            if outcome in ("DIVERGENCE", "pendulum-crash", "pendulum-timeout"):
+                keep = self.work / f"finding-{seed}"
+                keep.mkdir(exist_ok=True)
+                shutil.copyfile(tmp, keep / "module.wasm")
+                (keep / "pendulum.txt").write_bytes(p_out)
+                (keep / "wasmtime.txt").write_bytes(w_out)
+        tmp.unlink(missing_ok=True)
+        with self.lock:
+            self.modules_done += 1
+            self.counts[outcome] += 1
+            self.cpu_seconds += spent
+            self.calls_compared += calls
+            if outcome == "incomparable":
+                self.incomparable[detail] += 1
+            if outcome == "DIVERGENCE":
+                self.divergences.append({"seed": seed, "detail": detail})
+                if self.first_divergence_at is None or seed < self.first_divergence_at:
+                    self.first_divergence_at = seed
+                print(f"DIVERGENCE seed {seed}: {detail}", flush=True)
+                if self.args.stop_at_first_divergence:
+                    self.stop = True
+            elif outcome in ("pendulum-crash", "pendulum-timeout", "wasmtime-crash", "wasmtime-timeout"):
+                self.findings.append({"seed": seed, "kind": outcome, "detail": detail})
+                print(f"{outcome.upper()} seed {seed} {detail}", flush=True)
+            if self.budget is not None and self.cpu_seconds >= self.budget:
+                self.stop = True
+            if self.modules_done % 500 == 0:
+                print(f"  {self.modules_done} modules, {self.cpu_seconds / 3600:.2f} CPU-hours, "
+                      f"{dict(self.counts)}", flush=True)
+
+    def run(self) -> dict:
+        t0 = time.time()
+        seed = self.args.seed_start
+        limit = self.args.max_modules
+        batch = self.args.jobs * 8
+        with ThreadPoolExecutor(self.args.jobs) as ex:
+            while not self.stop and (limit is None or seed - self.args.seed_start < limit):
+                n = batch if limit is None else min(batch, limit - (seed - self.args.seed_start))
+                list(ex.map(self.one, range(seed, seed + n)))
+                seed += n
+        result = {
+            "seed_start": self.args.seed_start,
+            "seeds_tried": self.modules_done,
+            "outcomes": dict(sorted(self.counts.items())),
+            "modules_executed_on_both_engines": self.counts["agree"] + self.counts["DIVERGENCE"] + self.counts["incomparable"],
+            "calls_compared": self.calls_compared,
+            "incomparable_by_reason": dict(sorted(self.incomparable.items())),
+            "divergences": sorted(self.divergences, key=lambda d: d["seed"]),
+            "crashes_and_timeouts": self.findings,
+            "cpu_seconds": round(self.cpu_seconds, 1),
+            "cpu_hours": round(self.cpu_seconds / 3600, 3),
+            "wall_seconds": round(time.time() - t0, 1),
+            "jobs": self.args.jobs,
+            "planted_bug": self.args.plant,
+        }
+        if self.args.plant:
+            # Seeds are consumed in order from seed_start, so the number of
+            # modules it took is the position of the first diverging seed.
+            result["detected"] = self.first_divergence_at is not None
+            result["modules_until_detected"] = (self.first_divergence_at - self.args.seed_start + 1
+                                                if self.first_divergence_at is not None else None)
+        return result
+
+
+def version_line(cmd) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        return (r.stdout or r.stderr).strip().splitlines()[0]
+    except (OSError, IndexError):
+        return "unavailable"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--pendulum-run", required=True)
+    ap.add_argument("--wasmtime-run", required=True)
+    ap.add_argument("--label", required=True, help="name of this run in the report, e.g. campaign")
+    ap.add_argument("--cpu-hours", type=float, default=None)
+    ap.add_argument("--max-modules", type=int, default=None)
+    ap.add_argument("--seed-start", type=int, default=0)
+    ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--plant", default=None, help="switch on a planted bug in Pendulum (negative control)")
+    ap.add_argument("--stop-at-first-divergence", action="store_true")
+    ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
+    ap.add_argument("--no-report", action="store_true")
+    args = ap.parse_args()
+    args.jobs = max(1, min(args.jobs, 4))
+    if args.cpu_hours is None and args.max_modules is None:
+        ap.error("give --cpu-hours or --max-modules")
+
+    campaign = Campaign(args)
+    result = campaign.run()
+    print(json.dumps({k: v for k, v in result.items() if k not in ("divergences", "crashes_and_timeouts")}, indent=1))
+
+    if not args.no_report:
+        path = pathlib.Path(args.report)
+        report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True,
+                                    text=True).stdout.strip())
+        result["meta"] = {
+            "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+            "machine": platform.machine(),
+            "processor": platform.processor(),
+            "os": platform.platform(),
+            "python": platform.python_version(),
+            "wasm_tools": version_line(["wasm-tools", "--version"]),
+            "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
+            "engine_under_test": "Pendulum reference interpreter",
+            "git_commit": commit,
+            "git_dirty": dirty,
+            "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+            "smith_flags": SMITH_FLAGS,
+        }
+        report.setdefault("runs", {})[args.label] = result
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote {path}")
+    # A planted-bug run succeeds when the bug is found; a campaign always
+    # reports, and its divergences are for a human to resolve.
+    if args.plant:
+        return 0 if result["detected"] else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
