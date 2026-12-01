@@ -116,11 +116,11 @@ class Runner {
     global("global_f64", Value::f64(666.6));
     TableType table;
     table.limits = Limits{10, 20, true, false};
-    linker_.define("spectest", "table", Extern{ExternKind::Table, store_.add_table(table)});
+    linker_.define("spectest", "table", Extern{ExternKind::Table, *store_.add_table(table)});
     if (features_.memory64) {
       TableType table64;
       table64.limits = Limits{10, 20, true, true};
-      linker_.define("spectest", "table64", Extern{ExternKind::Table, store_.add_table(table64)});
+      linker_.define("spectest", "table64", Extern{ExternKind::Table, *store_.add_table(table64)});
     }
     MemType mem;
     mem.limits = Limits{1, 2, true, false};

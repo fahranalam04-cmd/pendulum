@@ -137,12 +137,18 @@ Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mo
     store.funcs.push_back(f);
     inst.funcs.push_back(static_cast<u32>(store.funcs.size() - 1));
   }
-  for (u32 i = m.num_imported_tables; i < m.tables.size(); ++i)
-    inst.tables.push_back(store.add_table(m.tables[i]));
+  for (u32 i = m.num_imported_tables; i < m.tables.size(); ++i) {
+    const std::optional<u32> addr = store.add_table(m.tables[i]);
+    if (!addr) {
+      out.error = unlinkable("a table's minimum size exceeds a store limit or what the host can allocate");
+      return out;
+    }
+    inst.tables.push_back(*addr);
+  }
   for (u32 i = m.num_imported_memories; i < m.memories.size(); ++i) {
     const std::optional<u32> addr = store.add_memory(m.memories[i]);
     if (!addr) {
-      out.error = unlinkable("the host could not allocate the memory's minimum size");
+      out.error = unlinkable("a memory's minimum size exceeds a store limit or what the host can allocate");
       return out;
     }
     inst.memories.push_back(*addr);

@@ -65,6 +65,7 @@ enum class Trap : u8 {
   StackExhausted,            // frame or value-stack limit reached
   NullReference,             // throw_ref of a null exception reference
   UncaughtException,         // an exception left the outermost frame
+  ResourceLimit,             // a store limit other than the stack was reached
   HostError,                 // a host function reported failure
   FuelExhausted,             // the step limit of an invoke was reached
 };
@@ -84,6 +85,7 @@ inline const char* trap_message(Trap t) {
     case Trap::StackExhausted: return "call stack exhausted";
     case Trap::NullReference: return "null reference";
     case Trap::UncaughtException: return "uncaught exception";
+    case Trap::ResourceLimit: return "resource limit exceeded";
     case Trap::HostError: return "host function failed";
     case Trap::FuelExhausted: return "fuel exhausted";
   }

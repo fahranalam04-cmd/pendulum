@@ -1,6 +1,7 @@
 #include "runtime/exec.h"
 
 #include <algorithm>
+#include <new>
 
 namespace pendulum {
 
@@ -90,12 +91,17 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
   }
   std::unique_ptr<Thread> nested;
   Thread* t;
-  if (store.invoke_depth == 0) {
-    if (!store.main_thread) store.main_thread = std::make_unique<Thread>(store.limits);
-    t = store.main_thread.get();
-  } else {
-    nested = std::make_unique<Thread>(store.limits);
-    t = nested.get();
+  try {
+    if (store.invoke_depth == 0) {
+      if (!store.main_thread) store.main_thread = std::make_unique<Thread>(store.limits);
+      t = store.main_thread.get();
+    } else {
+      nested = std::make_unique<Thread>(store.limits);
+      t = nested.get();
+    }
+  } catch (const std::bad_alloc&) {
+    out.trap = Trap::ResourceLimit;  // the host cannot provide the configured stack
+    return out;
   }
   t->reset();
   ++store.invoke_depth;

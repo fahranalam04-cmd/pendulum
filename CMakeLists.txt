@@ -52,6 +52,7 @@ endif()
 
 add_library(pendulum STATIC
   src/base/utf8.cpp
+  src/base/vmem.cpp
   src/wasm/opcodes.cpp
   src/wasm/decoder.cpp
   src/wasm/validator.cpp

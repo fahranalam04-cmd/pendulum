@@ -30,6 +30,11 @@ struct StoreLimits {
   u32 max_slots = 1u << 20;         // value-stack slots (8 MiB)
   u64 max_memory_pages = 65536;     // per memory (4 GiB)
   u64 max_table_elems = 10'000'000; // per table
+  // Store-wide budgets: per-object caps alone do not bound a module that
+  // declares many memories or tables.
+  u64 max_total_memory_pages = 4 * 65536;  // all memories together (16 GiB)
+  u64 max_total_table_elems = 20'000'000;  // all tables together
+  u32 max_exceptions = 1u << 20;    // exception objects alive in the store
   u32 max_host_reentry = 64;        // nested invokes from host functions
 };
 
@@ -130,6 +135,8 @@ class Store {
   Store& operator=(const Store&) = delete;
 
   StoreLimits limits;
+  PageBudget page_budget;      // declared before `memories`, which refer to it
+  u64 total_table_elems = 0;
   TypeRegistry types;
   // FuncInst is plain data and this vector may reallocate when a module is
   // instantiated, so code that can re-enter the store copies the entry.
@@ -144,8 +151,15 @@ class Store {
 
   // Allocation. Each returns the new store address.
   u32 add_host_func(const FuncType& type, HostFunc fn);
-  u32 add_table(const TableType& type);            // min elements, all null
-  std::optional<u32> add_memory(const MemType& type);  // nullopt if it cannot be allocated
+  // These two return nullopt if a limit or the host refuses the allocation.
+  std::optional<u32> add_table(const TableType& type);  // min elements, all null
+  std::optional<u32> add_memory(const MemType& type);
+  // Grows a table by `n` elements set to `ref`. False if a limit, the
+  // table's declared maximum or the host refuses.
+  bool grow_table(Table& table, u64 n, u64 ref);
+  // Turns an exception into an object. Returns its reference (index + 1), or
+  // kNullRef if the store's exception limit is reached.
+  u64 add_exception(u32 tag, const u64* payload, u32 slots);
   u32 add_global(const GlobalType& type, Value init);
 
   Value global_value(u32 addr) const;

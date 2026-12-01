@@ -1,5 +1,8 @@
 #include "runtime/store.h"
 
+#include <algorithm>
+#include <new>
+
 #include "runtime/thread.h"
 
 namespace pendulum {
@@ -16,6 +19,7 @@ Store::Store(StoreLimits l) : limits(l) {
   if (limits.max_slots > (1u << 30)) limits.max_slots = 1u << 30;
   if (limits.max_slots < 64) limits.max_slots = 64;
   if (limits.max_frames < 1) limits.max_frames = 1;
+  page_budget.limit = limits.max_total_memory_pages;
 }
 
 Store::~Store() = default;
@@ -32,16 +36,43 @@ u32 Store::add_host_func(const FuncType& type, HostFunc fn) {
   return static_cast<u32>(funcs.size() - 1);
 }
 
-u32 Store::add_table(const TableType& type) {
-  Table t;
-  t.type = type;
-  t.elems.assign(static_cast<std::size_t>(type.limits.min), kNullRef);
-  tables.push_back(std::move(t));
+std::optional<u32> Store::add_table(const TableType& type) {
+  tables.emplace_back();
+  tables.back().type = type;
+  if (!grow_table(tables.back(), type.limits.min, kNullRef)) {
+    tables.pop_back();
+    return std::nullopt;
+  }
   return static_cast<u32>(tables.size() - 1);
 }
 
+bool Store::grow_table(Table& table, u64 n, u64 ref) {
+  const u64 old = table.elems.size();
+  u64 limit = limits.max_table_elems;
+  if (table.type.limits.has_max) limit = std::min(limit, table.type.limits.max);
+  if (n > limit || old > limit - n) return false;
+  if (n > limits.max_total_table_elems || total_table_elems > limits.max_total_table_elems - n) return false;
+  try {
+    table.elems.resize(static_cast<std::size_t>(old + n), ref);
+  } catch (const std::bad_alloc&) {
+    return false;  // the host could not provide what the limits allow
+  }
+  total_table_elems += n;
+  return true;
+}
+
+u64 Store::add_exception(u32 tag, const u64* payload, u32 slots) {
+  if (exns.size() >= limits.max_exceptions) return kNullRef;
+  try {
+    exns.push_back(ExnObject{tag, std::vector<u64>(payload, payload + slots)});
+  } catch (const std::bad_alloc&) {
+    return kNullRef;
+  }
+  return exns.size();
+}
+
 std::optional<u32> Store::add_memory(const MemType& type) {
-  auto m = std::make_unique<Memory>(type, limits.max_memory_pages);
+  auto m = std::make_unique<Memory>(type, limits.max_memory_pages, &page_budget);
   if (!m->ok()) return std::nullopt;
   memories.push_back(std::move(m));
   return static_cast<u32>(memories.size() - 1);

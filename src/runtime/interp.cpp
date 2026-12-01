@@ -474,16 +474,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         const u64 n = sp[-1];
         const u64 ref = sp[-2];
         const u64 old = table.elems.size();
-        u64 limit = store.limits.max_table_elems;
-        if (table.type.limits.has_max) limit = std::min(limit, table.type.limits.max);
-        u64 result;
-        if (n > limit || old > limit - n) {
-          result = table.type.limits.is64 ? ~u64{0} : u64{0xFFFF'FFFF};
-        } else {
-          table.elems.resize(static_cast<std::size_t>(old + n), ref);
-          result = old;
-        }
-        sp[-2] = result;
+        sp[-2] = store.grow_table(table, n, ref) ? old : table.type.limits.is64 ? ~u64{0} : u64{0xFFFF'FFFF};
         --sp;
         break;
       }
@@ -1101,8 +1092,8 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
     if (match.with_ref && exn_ref == kNullRef) {
       // Only a clause that asks for the reference turns the exception into
       // an object; a plain catch just receives the values.
-      store.exns.push_back(ExnObject{exn_tag, std::vector<u64>(exn_payload, exn_payload + exn_slots)});
-      exn_ref = store.exns.size();
+      exn_ref = store.add_exception(exn_tag, exn_payload, exn_slots);
+      if (exn_ref == kNullRef) TRAP(Trap::ResourceLimit);  // still nothing unwound
     }
     t.frames.resize(match.frame + 1);
     load_frame();
