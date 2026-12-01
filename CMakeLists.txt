@@ -15,8 +15,9 @@ endif()
 set(PENDULUM_SANITIZE "" CACHE STRING "Sanitizers: empty, 'address,undefined' or 'trap'")
 option(PENDULUM_WERROR "Treat warnings as errors" OFF)
 # Test-only: compiles in deliberately wrong behaviour that negative-control
-# tests switch on at run time. Never enable in a release build.
-option(PENDULUM_PLANTED_BUGS "Compile in planted bugs for negative controls" ON)
+# tests switch on at run time. Off by default; the numbers in reports/ come
+# from builds without it.
+option(PENDULUM_PLANTED_BUGS "Compile in planted bugs for negative controls" OFF)
 
 add_library(pendulum_options INTERFACE)
 if(MSVC)
@@ -33,11 +34,15 @@ else()
     target_compile_options(pendulum_options INTERFACE -Werror)
   endif()
   if(PENDULUM_SANITIZE STREQUAL "trap")
+    # float-cast-overflow is not part of -fsanitize=undefined but is the
+    # undefined behaviour a wasm engine is most exposed to.
     target_compile_options(pendulum_options INTERFACE
-      -fsanitize=undefined -fsanitize-trap=undefined -fno-omit-frame-pointer)
+      -fsanitize=undefined,float-cast-overflow
+      -fsanitize-trap=undefined,float-cast-overflow -fno-omit-frame-pointer)
   elseif(PENDULUM_SANITIZE)
     target_compile_options(pendulum_options INTERFACE
-      -fsanitize=${PENDULUM_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+      -fsanitize=${PENDULUM_SANITIZE},float-cast-overflow -fno-sanitize-recover=all
+      -fno-omit-frame-pointer)
     target_link_options(pendulum_options INTERFACE -fsanitize=${PENDULUM_SANITIZE})
   endif()
 endif()

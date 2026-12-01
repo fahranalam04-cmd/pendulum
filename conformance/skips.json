@@ -3,8 +3,203 @@
     {
       "tier": "*",
       "category": "text-format",
-      "match": {"type": "assert_malformed", "module_type": "text"},
+      "match": {
+        "type": "assert_malformed",
+        "module_type": "text"
+      },
       "reason": "The module exists only in the text format; Pendulum has no text parser (a stated non-goal)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "gc/*.wast"
+      },
+      "reason": "Proposal not implemented: garbage collection (struct, array, i31 and recursive types)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "ref_null.wast"
+      },
+      "reason": "Proposal not implemented: garbage collection (struct, array, i31 and recursive types)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "type-canon.wast"
+      },
+      "reason": "Proposal not implemented: garbage collection (struct, array, i31 and recursive types)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "type-equivalence.wast"
+      },
+      "reason": "Proposal not implemented: garbage collection (struct, array, i31 and recursive types)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "type-rec.wast"
+      },
+      "reason": "Proposal not implemented: garbage collection (struct, array, i31 and recursive types)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "br_on_non_null.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "br_on_null.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "br_table.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "call_ref.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "elem.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "global.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "linking.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "local_init.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "ref.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "ref_as_non_null.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "ref_is_null.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "return_call_ref.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "table.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "unreached-valid.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "bulk-memory/table-sub.wast"
+      },
+      "reason": "Proposal not implemented: typed function references."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:exception-handling",
+      "match": {
+        "file": "exceptions/*.wast"
+      },
+      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:exception-handling",
+      "match": {
+        "file": "imports.wast"
+      },
+      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:exception-handling",
+      "match": {
+        "file": "instance.wast"
+      },
+      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:relaxed-simd",
+      "match": {
+        "file": "relaxed-simd/*.wast"
+      },
+      "reason": "Proposal not implemented: relaxed SIMD."
     }
   ]
 }
