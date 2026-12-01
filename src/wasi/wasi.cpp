@@ -48,6 +48,7 @@ constexpr u16 kFstAtim = 1, kFstAtimNow = 2, kFstMtim = 4, kFstMtimNow = 8;
 
 constexpr u64 bit(unsigned n) { return static_cast<u64>(1) << n; }
 constexpr u64 kRightFdRead = bit(1), kRightFdSeek = bit(2), kRightFdTell = bit(5), kRightFdWrite = bit(6);
+constexpr u64 kRightPathFilestatSetSize = bit(19);
 constexpr u64 kRightsAll = bit(30) - 1;
 // datasync, read, seek, fdstat_set_flags, sync, tell, write, advise, allocate,
 // filestat_get, filestat_set_size, filestat_set_times, poll_fd_readwrite
@@ -191,6 +192,9 @@ struct WasiCalls {
     out.preopen = dir.preopen;
     out.comps = dir.rel;
     out.trailing_slash = path.back() == '/';
+    // The sandbox is the directory the path is relative to, not merely the
+    // pre-open it came from: ".." may never climb above `dir` itself.
+    const std::size_t floor = dir.rel.size();
 
     // Components still to be processed, last one first.
     std::vector<std::string> todo;
@@ -214,7 +218,7 @@ struct WasiCalls {
       todo.pop_back();
       if (comp == ".") continue;
       if (comp == "..") {
-        if (out.comps.empty()) return kPerm;  // would leave the pre-open
+        if (out.comps.size() <= floor) return kPerm;  // would leave the directory
         out.comps.pop_back();
         continue;
       }
@@ -458,7 +462,11 @@ struct WasiCalls {
     return f->kind == WasiFd::Kind::File ? kSuccess : kBadf;
   }
 
-  Errno fd_allocate(u32 n) const { return fd(n) ? kNotsup : kBadf; }
+  Errno fd_allocate(u32 n) const {
+    const WasiFd* f = fd(n);
+    if (!f || f->kind != WasiFd::Kind::File) return kBadf;
+    return kNotsup;  // preallocation is not offered
+  }
 
   Errno fd_prestat_get(u32 n, u32 out) const {
     WasiFd* f = fd(n);
@@ -569,6 +577,8 @@ struct WasiCalls {
     Resolved r;
     if (const Errno e = resolve_at(dirfd, path, len, dirflags & kLookupSymlinkFollow, r); e != kSuccess) return e;
     const WasiFd* dir = fd(dirfd);
+    // Truncating through a directory needs that directory's right to resize files.
+    if ((oflags & kOflagTrunc) && !(dir->rights_base & kRightPathFilestatSetSize)) return kNotcapable;
     const bool want_write = rights_base & kRightFdWrite;
     const bool want_read = (rights_base & kRightFdRead) || !want_write;
 

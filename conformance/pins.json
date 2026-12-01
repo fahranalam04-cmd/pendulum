@@ -48,5 +48,18 @@
         "module_instance": 3
       }
     }
+  },
+  "wasi_testsuite": {
+    "repository": "https://github.com/WebAssembly/wasi-testsuite",
+    "branch": "prod/testsuite-base",
+    "commit": "de056c60895ff589996da758c91200cda41feebe",
+    "tests": 127,
+    "preview1_tests": 72,
+    "preview1_by_language": {
+      "assemblyscript": 12,
+      "c": 14,
+      "rust": 46
+    },
+    "preview3_tests_out_of_scope": 55
   }
 }
