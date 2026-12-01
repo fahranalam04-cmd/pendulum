@@ -3,7 +3,8 @@
   "converter": {
     "tool": "wasm-tools json-from-wast",
     "version": "1.263.0",
-    "release_url_linux": "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz"
+    "release_url_linux": "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz",
+    "release_sha256_linux": "21c036c1740a0552124c79c6e2170cb61c5b016005671a6d5bc06cf642165431"
   },
   "tiers": {
     "wg-2.0": {

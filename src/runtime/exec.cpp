@@ -67,6 +67,15 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
   InvokeResult out;
   const FuncInst f = store.funcs[func_addr];  // a copy: the store may grow while this runs
 
+  // The arguments must be exactly the function's parameter types: the engine
+  // itself runs without type checks.
+  bool args_ok = args.size() == f.type->params.size();
+  for (std::size_t i = 0; args_ok && i < args.size(); ++i) args_ok = args[i].type == f.type->params[i];
+  if (!args_ok) {
+    out.trap = Trap::HostError;
+    return out;
+  }
+
   if (f.is_host()) {
     out.trap = call_host(store, f, nullptr, args, out.values);
     return out;

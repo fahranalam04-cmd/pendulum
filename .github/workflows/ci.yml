@@ -1,0 +1,91 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PENDULUM_DATA: ${{ github.workspace }}/.data
+
+jobs:
+  # Release build with GCC: unit tests, then the conformance gate over both
+  # pinned suites. This is the build the committed report numbers describe.
+  gcc-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+      - name: Cache spec suites and converter
+        uses: actions/cache@v4
+        with:
+          path: |
+            .data
+            .tools
+          key: oracles-${{ hashFiles('conformance/pins.json') }}
+      - name: Fetch pinned oracles
+        run: |
+          echo "$(bash scripts/ci_install_wasm_tools.sh)" >> "$GITHUB_PATH"
+          python3 scripts/fetch_spec.py
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+      - name: Build
+        run: cmake --build build -j4
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Conformance (Tier A wg-2.0, Tier B wg-3.0)
+        run: python3 scripts/conformance.py --runner build/pendulum-spectest --report ci-conformance.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conformance-report
+          path: ci-conformance.json
+          if-no-files-found: ignore
+
+  # Clang with AddressSanitizer and UndefinedBehaviorSanitizer: unit tests,
+  # the whole conformance suite again under the sanitizers, and the negative
+  # controls (each planted bug must be reported by the harness).
+  clang-sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build clang
+      - name: Cache spec suites and converter
+        uses: actions/cache@v4
+        with:
+          path: |
+            .data
+            .tools
+          key: oracles-${{ hashFiles('conformance/pins.json') }}
+      - name: Fetch pinned oracles
+        run: |
+          echo "$(bash scripts/ci_install_wasm_tools.sh)" >> "$GITHUB_PATH"
+          python3 scripts/fetch_spec.py
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DCMAKE_CXX_COMPILER=clang++
+          -DPENDULUM_SANITIZE=address,undefined -DPENDULUM_PLANTED_BUGS=ON
+      - name: Build
+        run: cmake --build build -j4
+      - name: Unit tests under ASan and UBSan
+        run: ctest --test-dir build --output-on-failure
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      - name: Conformance under ASan and UBSan
+        run: python3 scripts/conformance.py --runner build/pendulum-spectest --no-report
+      - name: Negative controls (the harness must report each planted bug)
+        run: |
+          for bug in min-zero-sign load16-s-zero-extends br-table-default; do
+            python3 scripts/conformance.py --runner build/pendulum-spectest --tier wg-2.0 \
+              --runner-arg=--plant --runner-arg=$bug --expect-failures --show-failures 3
+          done

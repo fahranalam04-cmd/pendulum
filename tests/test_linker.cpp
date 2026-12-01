@@ -188,3 +188,14 @@ TEST(data_segments_are_copied_in_order_and_checked) {
   CHECK_EQ(mem.read_ptr(0)[2], 3);       // the first segment was written
   CHECK_EQ(mem.read_ptr(65534)[0], 0);   // the failing segment wrote nothing
 }
+
+TEST(invoke_rejects_arguments_of_the_wrong_type) {
+  wb::Module m;
+  m.export_func("id", m.func(m.type({wb::kI32}, {wb::kI32}), wb::local_get(0)));
+  World w;
+  REQUIRE(w.load(m.build()));
+  CHECK(w.call("id", {Value::i32(1)}).trap == Trap::None);
+  CHECK(w.call("id", {}).trap == Trap::HostError);
+  CHECK(w.call("id", {Value::i64(1)}).trap == Trap::HostError);
+  CHECK(w.call("id", {Value::i32(1), Value::i32(2)}).trap == Trap::HostError);
+}
