@@ -1,0 +1,23 @@
+(module
+  (type $binop (func (param i32 i32) (result i32)))
+  (memory (export "memory") 1)
+  (data (i32.const 16) "hello, wabt\00")
+  (global $counter (mut i32) (i32.const 0))
+  (func $add (export "add") (type $binop)
+    (global.set $counter (i32.add (global.get $counter) (i32.const 1)))
+    (i32.add (local.get 0) (local.get 1)))
+  (func (export "fac") (param $n i64) (result i64)
+    (if (result i64) (i64.eqz (local.get $n))
+      (then (i64.const 1))
+      (else (i64.mul (local.get $n) (call 1 (i64.sub (local.get $n) (i64.const 1)))))))
+  (func (export "sum") (param $n i32) (result f64)
+    (local $i i32) (local $acc f64)
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $n)))
+        (local.set $acc (f64.add (local.get $acc) (f64.convert_i32_u (local.get $i))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $next)))
+    (local.get $acc))
+  (table 2 funcref)
+  (elem (i32.const 0) $add))

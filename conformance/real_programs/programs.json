@@ -1,0 +1,87 @@
+{
+  "downloads": {
+    "qjs-wasi.wasm": {
+      "url": "https://github.com/quickjs-ng/quickjs/releases/download/v0.18.0/qjs-wasi.wasm",
+      "sha256": "2c218412cb8b17e46ee91bea7556ec38f5b9b6bd6312fddd3ceeed14aa71eaaa",
+      "what": "QuickJS-ng 0.18.0, the project's own WASI release binary (MIT)"
+    },
+    "python-3.15.2-wasi_sdk-33.zip": {
+      "url": "https://github.com/brettcannon/cpython-wasi-build/releases/download/v3.15.2/python-3.15.2-wasi_sdk-33.zip",
+      "sha256": "b8a63559c56760bbdc310dedb74fd69d10bcbafae26b705bea0ad353ad256888",
+      "what": "CPython 3.15.2 for WASI with its standard library (PSF licence). This is the build repository of CPython's WASI maintainer, not python.org, which publishes no WASI binaries."
+    },
+    "sqlite-amalgamation-3540100.zip": {
+      "url": "https://sqlite.org/2026/sqlite-amalgamation-3540100.zip",
+      "sha256": "0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9",
+      "what": "SQLite 3.54.1 amalgamation source (public domain); built locally with wasi-sdk"
+    },
+    "lua-5.5.1.tar.gz": {
+      "url": "https://www.lua.org/ftp/lua-5.5.1.tar.gz",
+      "sha256": "1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce",
+      "what": "Lua 5.5.1 source (MIT); built locally with wasi-sdk"
+    },
+    "wat2wasm.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/wabt/wat2wasm.wasm",
+      "sha256": "ec365944cb1ebeb07f18140c66118c1b64fb49ca90d5a024ddb0dc82e35cbae8",
+      "what": "wabt's wat2wasm compiled to WASI, from the wasm3 repository's test programs (wabt is Apache-2.0)"
+    },
+    "wasm-objdump.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/wabt/wasm-objdump.wasm",
+      "sha256": "3b5557c1278cad3258ae65ce93323559ac5f487618d5e417640d23c7cbefb285",
+      "what": "wabt's wasm-objdump compiled to WASI, same source"
+    },
+    "wasm2wat.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/wabt/wasm2wat.wasm",
+      "sha256": "f1df016503f9b7cc56044009364ce6959dbe97c04998f41b310bec780e51620d",
+      "what": "wabt's wasm2wat compiled to WASI, same source"
+    },
+    "cpython-3.15.2-src.tar.gz": {
+      "url": "https://github.com/python/cpython/archive/refs/tags/v3.15.2.tar.gz",
+      "sha256": "4e35a9145e728fa51c4950d3fe490c419dc1587c7ea21757a50cb5f393762893",
+      "what": "CPython 3.15.2 source tag. Only Lib/test/*.py and Lib/test/support are used: the WASI build above ships the standard library without its test package, and the comparison runs some of CPython's own test modules."
+    }
+  },
+  "builds": {
+    "sqlite3.wasm": {
+      "source": "sqlite-amalgamation-3540100.zip",
+      "toolchain": "wasi-sdk 34 clang, target wasm32-wasip1",
+      "flags": [
+        "-O2",
+        "-DSQLITE_THREADSAFE=0",
+        "-DSQLITE_OMIT_LOAD_EXTENSION",
+        "-DSQLITE_OMIT_SHARED_CACHE",
+        "-DSQLITE_OMIT_WAL",
+        "-DSQLITE_OMIT_POPEN",
+        "-DSQLITE_NOHAVE_SYSTEM",
+        "-DSQLITE_MAX_MMAP_SIZE=0",
+        "-DSQLITE_ENABLE_FTS5",
+        "-D_WASI_EMULATED_GETPID",
+        "-D_WASI_EMULATED_SIGNAL",
+        "-D_WASI_EMULATED_PROCESS_CLOCKS",
+        "-lwasi-emulated-getpid",
+        "-lwasi-emulated-signal",
+        "-lwasi-emulated-process-clocks"
+      ]
+    },
+    "lua.wasm": {
+      "source": "lua-5.5.1.tar.gz",
+      "toolchain": "wasi-sdk 34 clang, target wasm32-wasip1",
+      "flags": [
+        "-O2",
+        "-mllvm",
+        "-wasm-enable-sjlj",
+        "-mllvm",
+        "-wasm-use-legacy-eh=false",
+        "-mexception-handling",
+        "-DLUA_TMPNAMBUFSIZE=32",
+        "-Dlua_tmpnam(b,e)=((e)=1)",
+        "-D_WASI_EMULATED_SIGNAL",
+        "-D_WASI_EMULATED_PROCESS_CLOCKS",
+        "-lsetjmp",
+        "-lwasi-emulated-signal",
+        "-lwasi-emulated-process-clocks"
+      ],
+      "note": "setjmp/longjmp are compiled to the WebAssembly exception-handling proposal, so this binary only runs on engines that implement it."
+    }
+  }
+}

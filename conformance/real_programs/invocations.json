@@ -1,0 +1,415 @@
+{
+ "about": "Invocations of real, unmodified WASI programs. Each is run under wasmtime and under Pendulum with a private copy of fixtures/ mounted at /work; stdout, stderr, the exit code and every file left in /work must be byte-identical. The list was committed before Pendulum was first run against it and entries are never removed.",
+ "programs": {
+  "cpython": {
+   "wasm": "cpython/python.wasm",
+   "dirs": [
+    [
+     "cpython",
+     "/"
+    ]
+   ],
+   "env": {
+    "PYTHONHOME": "/",
+    "PYTHONHASHSEED": "0",
+    "PYTHONDONTWRITEBYTECODE": "1"
+   }
+  },
+  "cpython-tests": {
+   "wasm": "cpython/python.wasm",
+   "dirs": [
+    [
+     "cpython",
+     "/"
+    ],
+    [
+     "cpython-tests",
+     "/pytest"
+    ]
+   ],
+   "env": {
+    "PYTHONHOME": "/",
+    "PYTHONHASHSEED": "0",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": "/pytest"
+   }
+  },
+  "sqlite": {
+   "wasm": "sqlite/sqlite3.wasm"
+  },
+  "quickjs": {
+   "wasm": "quickjs/qjs-wasi.wasm"
+  },
+  "lua": {
+   "wasm": "lua/lua.wasm",
+   "wasmtime_flags": [
+    "-W",
+    "exceptions=y"
+   ]
+  },
+  "wat2wasm": {
+   "wasm": "wabt/wat2wasm.wasm"
+  },
+  "wasm-objdump": {
+   "wasm": "wabt/wasm-objdump.wasm"
+  },
+  "wasm2wat": {
+   "wasm": "wabt/wasm2wat.wasm"
+  }
+ },
+ "invocations": [
+  {
+   "id": "py-version",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import sys; print(sys.version_info[:3], sys.platform, sys.byteorder, sys.maxsize)"
+   ]
+  },
+  {
+   "id": "py-json",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import json; d={'k':[1,2.5,None,True,'\\u00e9'],'n':{'x':1e100,'y':-0.0}}; s=json.dumps(d,sort_keys=True,ensure_ascii=False); print(s); print(json.loads(s)==d); print(json.dumps(list(range(50))))"
+   ]
+  },
+  {
+   "id": "py-hashlib",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import hashlib; data=bytes(range(256))*4096; [print(n, hashlib.new(n,data).hexdigest()) for n in ('md5','sha1','sha256','sha512','blake2b','sha3_256')]"
+   ]
+  },
+  {
+   "id": "py-decimal",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "from decimal import Decimal, getcontext; getcontext().prec=60; print(Decimal(1)/Decimal(7)); print(Decimal(2).sqrt()); print(Decimal('1.1')**50)"
+   ]
+  },
+  {
+   "id": "py-bigint",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import math; print(2**4096 % (10**40+7)); print(len(str(math.factorial(2000)))); print(pow(3, 10**6, 2**127-1)); print(math.comb(200,100))"
+   ]
+  },
+  {
+   "id": "py-float",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import math; xs=[0.1+0.2, 1/3, math.pi, math.e**10, math.sqrt(2), math.sin(1e10), math.lgamma(50.5), math.erf(0.3), 1e308*10, float('nan'), 5e-324, math.fsum([0.1]*10)]; print([repr(x) for x in xs]); print('%.17g %e' % (0.1, 123456.789), (3.5).hex()); print(sum(i**0.5 for i in range(100000)))"
+   ]
+  },
+  {
+   "id": "py-binary-stdout",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import sys; sys.stdout.buffer.write(bytes(range(256)) + b'\\nline\\r\\nend'); sys.stderr.buffer.write(b'err\\r\\n\\x00\\xff\\n')"
+   ]
+  },
+  {
+   "id": "py-files",
+   "program": "cpython",
+   "args": [
+    "/work/files.py"
+   ]
+  },
+  {
+   "id": "py-uncaught-exception",
+   "program": "cpython",
+   "args": [
+    "/work/raise.py"
+   ]
+  },
+  {
+   "id": "py-exit-code",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import sys; print('bye'); sys.exit(7)"
+   ]
+  },
+  {
+   "id": "py-stdlib-mix",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "import re, collections, itertools, textwrap, statistics, fractions, string; t='the quick brown fox jumps over the lazy dog '*40; print(collections.Counter(re.findall(r'[a-z]+', t)).most_common(3)); print(list(itertools.accumulate(range(1,15), lambda a,b:a*b))[-3:]); print(textwrap.shorten(t, 60)); print(statistics.pstdev(range(1000)), statistics.median([3,1,4,1,5,9,2,6])); print(sum(fractions.Fraction(1,n) for n in range(1,30))); print(string.capwords('hello wasm world'))"
+   ]
+  },
+  {
+   "id": "py-sieve",
+   "program": "cpython",
+   "args": [
+    "-c",
+    "n=300000; s=bytearray([1])*(n+1); s[0:2]=b'\\0\\0'\nfor i in range(2,int(n**0.5)+1):\n  if s[i]: s[i*i::i]=bytes(len(s[i*i::i]))\nps=[i for i in range(n+1) if s[i]]; print(len(ps), ps[-5:], sum(ps)%1000003); print(''.join(sorted(set(str(sum(ps)))))); print(sorted({p%97 for p in ps})[:10])"
+   ]
+  },
+  {
+   "id": "py-own-tests-int",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_int"
+   ]
+  },
+  {
+   "id": "py-own-tests-float",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_float"
+   ]
+  },
+  {
+   "id": "py-own-tests-bool",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_bool"
+   ]
+  },
+  {
+   "id": "py-own-tests-list",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_list"
+   ]
+  },
+  {
+   "id": "py-own-tests-tuple",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_tuple"
+   ]
+  },
+  {
+   "id": "py-own-tests-dict",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_dict"
+   ]
+  },
+  {
+   "id": "py-own-tests-set",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_set"
+   ]
+  },
+  {
+   "id": "py-own-tests-bisect",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_bisect"
+   ]
+  },
+  {
+   "id": "py-own-tests-heapq",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_heapq"
+   ]
+  },
+  {
+   "id": "py-own-tests-textwrap",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_textwrap"
+   ]
+  },
+  {
+   "id": "py-own-tests-struct",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_struct"
+   ]
+  },
+  {
+   "id": "py-own-tests-operator",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_operator"
+   ]
+  },
+  {
+   "id": "py-own-tests-long",
+   "program": "cpython-tests",
+   "args": [
+    "/work/run_unittest.py",
+    "test.test_long"
+   ]
+  },
+  {
+   "id": "sqlite-inline",
+   "program": "sqlite",
+   "args": [
+    ":memory:",
+    "select 6*7, sqlite_version(), typeof(sqlite_source_id()), hex(zeroblob(4))"
+   ]
+  },
+  {
+   "id": "sqlite-queries",
+   "program": "sqlite",
+   "args": [
+    ":memory:",
+    ".read /work/queries.sql"
+   ]
+  },
+  {
+   "id": "sqlite-file-database",
+   "program": "sqlite",
+   "args": [
+    "/work/test.db",
+    ".read /work/filedb.sql"
+   ]
+  },
+  {
+   "id": "sqlite-error",
+   "program": "sqlite",
+   "args": [
+    "-bail",
+    ":memory:",
+    "select 1; select * from no_such_table; select 2"
+   ]
+  },
+  {
+   "id": "sqlite-dump",
+   "program": "sqlite",
+   "args": [
+    ":memory:",
+    "create table a(x,y); insert into a values(1,'one'),(2,x'ff00'),(3.5,null),('q''uote',-0.0)",
+    ".dump"
+   ]
+  },
+  {
+   "id": "qjs-program",
+   "program": "quickjs",
+   "args": [
+    "/work/program.js"
+   ]
+  },
+  {
+   "id": "qjs-uncaught-exception",
+   "program": "quickjs",
+   "args": [
+    "/work/throw.js"
+   ]
+  },
+  {
+   "id": "qjs-eval",
+   "program": "quickjs",
+   "args": [
+    "-e",
+    "console.log('hello', 6*7, [1,2,3].map(x=>x*x), 2n**100n, 0.1+0.2, [...'\\u4e16\\u754c'].length, new Date(0).toISOString())"
+   ]
+  },
+  {
+   "id": "qjs-std-files",
+   "program": "quickjs",
+   "args": [
+    "--std",
+    "-e",
+    "const f = std.open('/work/qjs_out.txt', 'w'); f.puts('written by quickjs\\n'); f.printf('%d %s\\n', 42, 'ok'); f.close(); console.log(std.loadFile('/work/qjs_out.txt')); console.log(std.loadFile('/work/missing.txt')); std.exit(5)"
+   ]
+  },
+  {
+   "id": "qjs-strings-sort",
+   "program": "quickjs",
+   "args": [
+    "-e",
+    "let a=[]; let x=12345; for(let i=0;i<20000;i++){x=(x*1103515245+12345)&0x7fffffff; a.push(x.toString(36))} a.sort(); console.log(a.length, a[0], a[9999], a[19999], a.join('').length); console.log(a.slice(0,2000).reduce((h,s)=>{for(const c of s) h=(h*33+c.charCodeAt(0))>>>0; return h},5381))"
+   ]
+  },
+  {
+   "id": "lua-program",
+   "program": "lua",
+   "args": [
+    "/work/program.lua"
+   ]
+  },
+  {
+   "id": "lua-coroutines",
+   "program": "lua",
+   "args": [
+    "/work/coroutines.lua"
+   ]
+  },
+  {
+   "id": "lua-files-then-error",
+   "program": "lua",
+   "args": [
+    "/work/files.lua"
+   ]
+  },
+  {
+   "id": "lua-exit-code",
+   "program": "lua",
+   "args": [
+    "-e",
+    "print(('x'):rep(10), #arg, 10 // 3, 2^0.5); io.stderr:write('to stderr\\n'); os.exit(3)"
+   ]
+  },
+  {
+   "id": "wabt-wat2wasm",
+   "program": "wat2wasm",
+   "args": [
+    "/work/add.wat",
+    "-o",
+    "/work/out.wasm"
+   ]
+  },
+  {
+   "id": "wabt-wat2wasm-debug-names",
+   "program": "wat2wasm",
+   "args": [
+    "--debug-names",
+    "-v",
+    "/work/add.wat",
+    "-o",
+    "/work/named.wasm"
+   ]
+  },
+  {
+   "id": "wabt-wat2wasm-type-error",
+   "program": "wat2wasm",
+   "args": [
+    "/work/broken.wat",
+    "-o",
+    "/work/never.wasm"
+   ]
+  },
+  {
+   "id": "wabt-objdump",
+   "program": "wasm-objdump",
+   "args": [
+    "-x",
+    "-d",
+    "/work/add.wasm"
+   ]
+  },
+  {
+   "id": "wabt-wasm2wat",
+   "program": "wasm2wat",
+   "args": [
+    "/work/add.wasm"
+   ]
+  }
+ ]
+}
