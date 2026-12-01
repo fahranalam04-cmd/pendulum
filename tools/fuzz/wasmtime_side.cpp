@@ -149,9 +149,80 @@ std::string state_hash(wasmtime_context_t* cx, const wasmtime_instance_t* inst) 
   return fuzz::hex(h.h, 16);
 }
 
+// The signatures of the exported functions, in export order, read straight
+// from the binary. wasmtime's C API cannot describe a function type that
+// mentions v128 (its generic type reflection aborts), so the oracle does not
+// ask it. This reader is independent of Pendulum's decoder on purpose, and it
+// only has to understand what the generator emits: plain function types and
+// no imports.
+struct Signature {
+  std::vector<unsigned char> params, results;
+};
+
+struct BinaryReader {
+  const std::vector<unsigned char>& b;
+  std::size_t at = 0;
+  bool ok = true;
+  unsigned char byte() {
+    if (at >= b.size()) {
+      ok = false;
+      return 0;
+    }
+    return b[at++];
+  }
+  std::uint32_t leb() {
+    std::uint32_t result = 0;
+    for (unsigned shift = 0; shift < 35; shift += 7) {
+      const unsigned char c = byte();
+      result |= static_cast<std::uint32_t>(c & 0x7F) << shift;
+      if (!(c & 0x80)) break;
+    }
+    return result;
+  }
+};
+
+bool exported_signatures(const std::vector<unsigned char>& bytes, std::vector<Signature>& out) {
+  std::vector<Signature> types;
+  std::vector<std::uint32_t> funcs;  // type index of every function
+  BinaryReader r{bytes};
+  r.at = 8;
+  while (r.ok && r.at < bytes.size()) {
+    const unsigned char id = r.byte();
+    const std::uint32_t size = r.leb();
+    const std::size_t end = r.at + size;
+    if (end > bytes.size()) return false;
+    if (id == 1) {
+      const std::uint32_t n = r.leb();
+      for (std::uint32_t i = 0; i < n && r.ok; ++i) {
+        if (r.byte() != 0x60) return false;
+        Signature s;
+        for (std::uint32_t k = r.leb(); k > 0 && r.ok; --k) s.params.push_back(r.byte());
+        for (std::uint32_t k = r.leb(); k > 0 && r.ok; --k) s.results.push_back(r.byte());
+        types.push_back(s);
+      }
+    } else if (id == 2) {
+      if (r.leb() != 0) return false;  // imports are not generated
+    } else if (id == 3) {
+      for (std::uint32_t n = r.leb(); n > 0 && r.ok; --n) funcs.push_back(r.leb());
+    } else if (id == 7) {
+      for (std::uint32_t n = r.leb(); n > 0 && r.ok; --n) {
+        r.at += r.leb();  // the name
+        const unsigned char kind = r.byte();
+        const std::uint32_t index = r.leb();
+        if (kind != 0) continue;
+        if (index >= funcs.size() || funcs[index] >= types.size()) return false;
+        out.push_back(types[funcs[index]]);
+      }
+    }
+    r.at = end;
+  }
+  return r.ok;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+  std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
   if (argc != 2) {
     std::fprintf(stderr, "usage: wasmtime-fuzz-run module.wasm\n");
     return 2;
@@ -167,6 +238,7 @@ int main(int argc, char** argv) {
   // The same point in the specification's NaN freedom that Pendulum picks:
   // arithmetic results are canonical NaNs.
   wasmtime_config_cranelift_nan_canonicalization_set(config, true);
+  wasmtime_config_parallel_compilation_set(config, false);  // one core per child process
   wasmtime_config_wasm_simd_set(config, true);
   wasmtime_config_wasm_bulk_memory_set(config, true);
   wasmtime_config_wasm_reference_types_set(config, true);
@@ -199,6 +271,11 @@ int main(int argc, char** argv) {
   std::printf("instantiate ok\n");
   std::printf("state %s\n", state_hash(cx, &instance).c_str());
 
+  std::vector<Signature> signatures;
+  if (!exported_signatures(bytes, signatures)) {
+    std::printf("# the oracle could not read the export signatures\n");
+    return 3;
+  }
   unsigned ordinal = 0;
   for (std::size_t i = 0;; ++i) {
     char* name;
@@ -207,36 +284,34 @@ int main(int argc, char** argv) {
     if (!wasmtime_instance_export_nth(cx, &instance, i, &name, &name_len, &item)) break;
     if (item.kind != WASMTIME_EXTERN_FUNC) continue;
     if (ordinal >= static_cast<unsigned>(fuzz::kMaxExportedFunctionsCalled)) break;
+    if (ordinal >= signatures.size()) return 3;
     const wasmtime_func_t func = item.of.func;
-    wasm_functype_t* type = wasmtime_func_type(cx, &func);
-    const wasm_valtype_vec_t* params = wasm_functype_params(type);
-    const wasm_valtype_vec_t* results = wasm_functype_results(type);
+    const std::vector<unsigned char>& params = signatures[ordinal].params;
+    const std::size_t num_results = signatures[ordinal].results.size();
     for (int call = 0; call < fuzz::kCallsPerExport; ++call) {
-      std::vector<wasmtime_val_t> args(params->size);
-      for (unsigned p = 0; p < params->size; ++p) {
+      std::vector<wasmtime_val_t> args(params.size());
+      for (unsigned p = 0; p < params.size(); ++p) {
         fuzz::ArgGen gen(ordinal, static_cast<unsigned>(call), p);
         wasmtime_val_t& v = args[p];
         std::memset(&v, 0, sizeof v);
-        switch (wasm_valtype_kind(params->data[p])) {
-          case WASM_I32: v.kind = WASMTIME_I32; v.of.i32 = static_cast<std::int32_t>(gen.i32()); break;
-          case WASM_I64: v.kind = WASMTIME_I64; v.of.i64 = static_cast<std::int64_t>(gen.i64()); break;
-          case WASM_F32: {
+        switch (params[p]) {
+          case 0x7F: v.kind = WASMTIME_I32; v.of.i32 = static_cast<std::int32_t>(gen.i32()); break;
+          case 0x7E: v.kind = WASMTIME_I64; v.of.i64 = static_cast<std::int64_t>(gen.i64()); break;
+          case 0x7D: {
             const std::uint32_t bits = gen.f32();
             v.kind = WASMTIME_F32;
             std::memcpy(&v.of.f32, &bits, 4);
             break;
           }
-          case WASM_F64: {
+          case 0x7C: {
             const std::uint64_t bits = gen.f64();
             v.kind = WASMTIME_F64;
             std::memcpy(&v.of.f64, &bits, 8);
             break;
           }
-          case WASM_EXTERNREF: v.kind = WASMTIME_EXTERNREF; break;  // zeroed: null
-          case WASM_FUNCREF: v.kind = WASMTIME_FUNCREF; break;      // zeroed: null
-          default: {
-            // v128 is not a kind in the generic C API enum; wasmtime reports it
-            // with its own value. Treat every remaining kind as v128.
+          case 0x6F: v.kind = WASMTIME_EXTERNREF; break;  // zeroed: null
+          case 0x70: v.kind = WASMTIME_FUNCREF; break;    // zeroed: null
+          default: {  // 0x7B, v128
             const std::uint64_t lo = gen.next(), hi = gen.next();
             v.kind = WASMTIME_V128;
             std::memcpy(v.of.v128, &lo, 8);
@@ -245,7 +320,7 @@ int main(int argc, char** argv) {
           }
         }
       }
-      std::vector<wasmtime_val_t> out(results->size);
+      std::vector<wasmtime_val_t> out(num_results);
       trap = nullptr;
       wasmtime_error_t* err = wasmtime_func_call(cx, &func, args.data(), args.size(), out.data(), out.size(), &trap);
       std::string line = "call " + std::to_string(ordinal) + " " + std::to_string(call);
@@ -268,7 +343,6 @@ int main(int argc, char** argv) {
       }
       std::printf("state %s\n", state_hash(cx, &instance).c_str());
     }
-    wasm_functype_delete(type);
     ++ordinal;
   }
   std::printf("done\n");

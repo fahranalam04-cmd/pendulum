@@ -91,6 +91,7 @@ std::string state_hash(const Store& store, const Instance& inst) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
   std::string path;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];

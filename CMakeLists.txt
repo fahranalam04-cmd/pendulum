@@ -97,6 +97,15 @@ if(PENDULUM_WASMTIME_C_API)
   endif()
 endif()
 
+# libFuzzer harness for the decoder and validator (Clang only).
+option(PENDULUM_LIBFUZZER "Build the libFuzzer harness (needs Clang)" OFF)
+if(PENDULUM_LIBFUZZER)
+  add_executable(pendulum-libfuzzer tools/fuzz/libfuzzer_load.cpp)
+  target_link_libraries(pendulum-libfuzzer PRIVATE pendulum)
+  target_compile_options(pendulum-libfuzzer PRIVATE -fsanitize=fuzzer)
+  target_link_options(pendulum-libfuzzer PRIVATE -fsanitize=fuzzer)
+endif()
+
 if(MINGW)
   # Self-contained binaries: no dependency on the toolchain's runtime DLLs.
   foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run)

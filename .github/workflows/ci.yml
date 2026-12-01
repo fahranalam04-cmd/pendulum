@@ -91,3 +91,35 @@ jobs:
             python3 scripts/conformance.py --runner build/pendulum-spectest --tier wg-2.0 \
               --runner-arg=--plant --runner-arg=$bug --expect-failures --show-failures 3
           done
+
+  # WASI preview 1 on Linux: the pinned wasi-testsuite against the POSIX
+  # filesystem backend, which the development machine (Windows) cannot run.
+  # Symbolic links work here, so every one of the 72 tests is expected to pass.
+  wasi-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+      - name: Cache wasi-testsuite
+        uses: actions/cache@v4
+        with:
+          path: .data/wasi-testsuite
+          key: wasi-testsuite-${{ hashFiles('conformance/pins.json') }}
+      - name: Fetch the pinned wasi-testsuite
+        run: |
+          python3 scripts/fetch_wasi_testsuite.py
+          python3 -m pip install --quiet -r .data/wasi-testsuite/test-runner/requirements.txt
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
+          cmake --build build -j4 --target pendulum-cli
+      - name: wasi-testsuite (72 preview-1 tests)
+        run: python3 scripts/wasi_testsuite.py --pendulum build/pendulum --report ci-wasi.json --max-failures 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wasi-report
+          path: ci-wasi.json
+          if-no-files-found: ignore

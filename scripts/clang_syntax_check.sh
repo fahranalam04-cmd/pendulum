@@ -11,7 +11,7 @@ status=0
 cd "$here"
 for f in src/*/*.cpp tools/*/*.cpp tests/*.cpp; do
   out="$("$clang" --target=wasm32-wasip1 -std=c++20 -fsyntax-only -fexceptions -Wall -Wextra \
-         -DPENDULUM_PLANTED_BUGS=1 -Isrc -Itests -Itools/spectest "$f" 2>&1)"
+         -DPENDULUM_PLANTED_BUGS=1 -Isrc -Itests -Itools/spectest -Itools/fuzz "$f" 2>&1)"
   if [ -n "$out" ]; then
     echo "== $f"
     echo "$out"

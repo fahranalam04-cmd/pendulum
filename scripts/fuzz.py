@@ -56,8 +56,12 @@ SMITH_FLAGS = [
     "--canonicalize-nans", "true",
     "--max-imports", "0",
     "--export-everything", "true",
-    "--min-funcs", "1",
+    "--min-types", "4",   # without function types the generator emits no functions at all
+    "--min-funcs", "5",
     "--min-exports", "1",
+    "--min-memories", "1",
+    "--min-tables", "1",
+    "--min-globals", "2",
     "--max-memories", "2",
     "--max-memory32-bytes", "1048576",
     "--max-memory64-bytes", "1048576",
@@ -115,7 +119,14 @@ def child(cmd, stdin: bytes | None = None):
 
 def module_bytes_for_seed(seed: int) -> bytes:
     rng = random.Random(seed)
-    return rng.randbytes(rng.choice([256, 512, 1024, 2048, 4096, 8192]))
+    return rng.randbytes(rng.choice([1024, 4096, 16384, 65536]))
+
+
+def smith_flags_for_seed(seed: int) -> list[str]:
+    """Odd seeds ask the generator for code that cannot trap (it masks
+    addresses and guards divisions), which runs much deeper before stopping;
+    even seeds keep traps, which exercises the trap paths themselves."""
+    return SMITH_FLAGS + ["--disallow-traps", "true" if seed % 2 else "false"]
 
 
 def lines_of(transcript: bytes) -> list[str]:
@@ -162,7 +173,8 @@ class Campaign:
             return
         tmp = self.work / f"seed-{seed}.wasm"
         spent = 0.0
-        rc, _, s = child(["wasm-tools", "smith", *SMITH_FLAGS, "-o", str(tmp)], stdin=module_bytes_for_seed(seed))
+        rc, _, s = child(["wasm-tools", "smith", *smith_flags_for_seed(seed), "-o", str(tmp)],
+                         stdin=module_bytes_for_seed(seed))
         spent += s
         outcome, detail = "smith-failed", ""
         calls = 0
@@ -296,7 +308,8 @@ def main() -> int:
             "git_commit": commit,
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
-            "smith_flags": SMITH_FLAGS,
+            "smith_flags": SMITH_FLAGS + ["--disallow-traps", "<true for odd seeds, false for even>"],
+            "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed",
         }
         report.setdefault("runs", {})[args.label] = result
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,59 @@
+name: fuzz
+
+# Long-running jobs, started by hand only.
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: "libFuzzer run time in seconds"
+        default: "600"
+
+env:
+  PENDULUM_DATA: ${{ github.workspace }}/.data
+
+jobs:
+  # Coverage-guided fuzzing of the decoder and validator under
+  # AddressSanitizer and UndefinedBehaviorSanitizer. The seed corpus is the
+  # binary modules of the pinned spec suites.
+  libfuzzer-decoder-validator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build clang
+      - name: Cache spec suites and converter
+        uses: actions/cache@v4
+        with:
+          path: |
+            .data/spec
+            .data/spec-json
+            .tools
+          key: oracles-${{ hashFiles('conformance/pins.json') }}
+      - name: Seed corpus from the spec suites
+        run: |
+          tools_dir="$(bash scripts/ci_install_wasm_tools.sh)"
+          export PATH="$tools_dir:$PATH"
+          python3 scripts/fetch_spec.py
+          python3 scripts/conformance.py --count-only
+          mkdir -p corpus seeds
+          find .data/spec-json -name '*.wasm' -exec cp -n {} seeds/ \;
+          ls seeds | wc -l
+      - name: Build the harness
+        run: |
+          cmake -S . -B build-fuzz -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_CXX_COMPILER=clang++ \
+            -DPENDULUM_SANITIZE=address,undefined -DPENDULUM_LIBFUZZER=ON -DBUILD_TESTING=OFF
+          cmake --build build-fuzz -j4 --target pendulum-libfuzzer
+      - name: Fuzz
+        run: |
+          ./build-fuzz/pendulum-libfuzzer corpus seeds -max_total_time=${{ inputs.seconds }} \
+            -max_len=65536 -timeout=20 -rss_limit_mb=3000 -print_final_stats=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: |
+            crash-*
+            timeout-*
+            oom-*
+          if-no-files-found: ignore

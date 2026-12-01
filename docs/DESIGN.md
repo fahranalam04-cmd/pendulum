@@ -315,19 +315,28 @@ Float rules:
 All limits are defined on canonical state, never on host bytes or host
 behaviour, so every engine traps at the same step:
 
-| Limit | Default | Enforced |
+| Limit (`StoreLimits`) | Default | Enforced |
 |---|---|---|
 | call depth (frames) | 65,536 | at each call; trap "call stack exhausted" |
 | value stack (slots) | 1,048,576 | at each call, using the callee's `max_slots` |
-| memory pages per memory | 65,536 (4 GiB) | in `memory.grow` and instantiation |
-| table elements | 10,000,000 | in `table.grow` and instantiation |
-| steps (fuel) | unlimited | `step_limit` |
+| pages per memory | 65,536 (4 GiB) | in `memory.grow` and instantiation |
+| pages, all memories | 262,144 (16 GiB) | same places; a store-wide budget |
+| elements per table | 10,000,000 | in `table.grow` and instantiation |
+| elements, all tables | 20,000,000 | same places |
+| memories / tables in the store | 1,024 / 4,096 | at instantiation |
+| live exception objects | 1,048,576 | when `catch_ref` creates one; trap "resource limit exceeded" |
+| nested host re-entry | 64 | in `invoke` |
+| steps (fuel) | unlimited | `step_limit`, also for the start function |
 
-`memory.grow` succeeds or fails by these limits and the declared maximum
-only. If the host cannot provide memory below the limit, the grow returns -1;
-in M4 that result is an input-log entry, since it is non-determinism from the
-host. Decoder limits (locals per function, section sizes against input size)
-bound host memory use during loading.
+Per-object caps alone do not bound a hostile module (it can declare many
+memories), hence the store-wide budgets. `memory.grow` and `table.grow`
+succeed or fail by these limits and the declared maximum only; if the host
+cannot provide what the limits allow, the grow returns -1 (in M4 that result is
+an input-log entry, since it is non-determinism from the host). No allocation
+on an execution path lets `std::bad_alloc` escape. Decoder limits (locals per
+function, vector counts against the bytes remaining) bound host memory use
+during loading. The hostile-module corpus in `tests/test_hostile.cpp` has one
+test per way of exhausting something.
 
 ## 8. Store, instances, linking (M1)
 
@@ -348,6 +357,14 @@ bound host memory use during loading.
   bounds-checked with 64-bit arithmetic (`addr + offset + size` cannot wrap),
   and every write obtains its pointer from `Memory::write_ptr`, the single
   place where M4 adds dirty-page marking and watchpoints.
+- A memory **reserves** its maximum size (the declared maximum, or the
+  store's per-memory cap) as inaccessible address space and **commits** ranges
+  as it grows (`src/base/vmem.cpp`: `VirtualAlloc`, or `mmap` + `mprotect`).
+  The base pointer therefore never moves, which the fast engine relies on, and
+  a 4 GiB maximum costs nothing until pages are used. Where address space
+  cannot be reserved (32-bit hosts, Emscripten, or after too many
+  reservations) the memory falls back to a heap block that may move;
+  `Memory::stable_base()` says which.
 
 ## 9. Host calls, record and replay
 
@@ -389,15 +406,93 @@ The correctness test is a property: for random programs and random N and k,
 `state(run to N, reverse k) == state(run to N-k from the start)`, with planted
 bugs (an untracked dirty page, an unlogged host result) as negative controls.
 
-## 10. WASI preview 1 (M2, planned)
+## 10. WASI preview 1 (M2)
 
-A host module registered through the `Linker`, written against a small
-`HostFs`/`HostClock`/`HostRandom` interface with Windows and POSIX
-implementations, sandboxed to pre-opened directories (paths are resolved
-component by component; `..` cannot leave a pre-open). All non-determinism
-flows through section 9.1, so recording needs no WASI-specific code. Host-side
-state that must be checkpointed (file descriptor table, file offsets) lives in
-one struct that the checkpoint serialises.
+`src/wasi`: all 46 `wasi_snapshot_preview1` functions as a host module
+registered through the `Linker`. Four layers:
+
+- `hostfs.h`: about fifteen filesystem primitives on absolute host paths and
+  open files, with a Win32 backend and a POSIX backend. Nothing in this layer
+  decides what a guest may reach.
+- `WasiHost`: clocks, random bytes and sleeping, as a virtual interface. Tests
+  substitute a fake; every other source of non-determinism is the filesystem.
+- `WasiState`: the descriptor table, arguments, environment and exit status in
+  one struct, so a checkpoint has one thing to capture.
+- `Wasi`: the calls, marshalling, and **path resolution**.
+
+Path resolution is where the sandbox lives. A guest path is relative to a
+directory descriptor and is resolved one component at a time:
+
+- `..` may not climb above the directory the path is relative to (not merely
+  above the pre-open: `wasi-testsuite`'s `interesting_paths` checks this, and
+  the first implementation got it wrong);
+- absolute paths are refused;
+- a symbolic link is read and its target spliced into the remaining path, at
+  most 40 times, and an absolute target is refused, so links cannot leave the
+  sandbox either;
+- a component the host would interpret specially names nothing. On Windows
+  that is anything containing `\`, `:`, a control character or a wildcard,
+  ending in a dot or space, or naming a device (`NUL`, `COM1`, `nul.txt`).
+  The Win32 API is then called with `\\?\` paths, which switch off its own
+  normalisation, so the system uses exactly the components that were checked.
+
+Guest memory is reached only through `GuestMemory`, which bounds-checks and
+takes every write pointer from `Memory::write_ptr`. `proc_exit` is not a trap:
+the host function sets `HostContext::exit`, the driver stops, and
+`InvokeResult::exited` carries the code; the `call` to `proc_exit` does not
+complete and is not a step.
+
+Known limitations, chosen deliberately:
+
+- Resolution is check-then-use, not atomic. A process on the host that swaps
+  a directory for a symbolic link between the check and the open can defeat
+  the sandbox. Production runtimes close this with `openat`-style
+  handle-relative opens; that is the right fix and is not done here.
+- A directory descriptor is a path, not a host handle, so renaming an open
+  directory on the host changes what the descriptor refers to.
+- `poll_oneoff` supports clock subscriptions; descriptor subscriptions are
+  reported ready immediately. No sockets. No CPU-time clocks. `fd_allocate`
+  is refused. Rights are tracked and can be dropped, but only the ones
+  `wasi-testsuite` checks are enforced.
+- Creating symbolic links on Windows needs Developer Mode or administrator
+  rights; without them the system refuses, for every runtime.
+
+## 10a. Differential fuzzing (M2)
+
+`scripts/fuzz.py` generates modules with `wasm-tools smith` from reproducible
+seeds and runs each on Pendulum and on wasmtime.
+
+- **What is compared.** Each engine is driven by a small program
+  (`tools/fuzz`) that prints a transcript: load and instantiation outcome,
+  then for every exported function three calls with arguments that are a pure
+  function of (export, call, parameter), each followed by its results or trap
+  class and a hash of every exported memory, global and table. Transcripts
+  are compared line by line.
+- **The oracle is wasmtime's C API**, not its command line: the command line
+  cannot show memory contents, and without them a wrong `store` goes unseen
+  until something reads the byte back. The oracle program shares only
+  `transcript.h` with Pendulum's; it even reads export signatures from the
+  binary with its own few lines of parsing, because wasmtime's C type
+  reflection aborts on `v128` and borrowing Pendulum's decoder would make the
+  oracle depend on the thing under test.
+- **Same semantics on both sides.** The generator is restricted to
+  implemented features and to modules without imports; memories are capped
+  at 1 MiB so growth never depends on a host limit; modules canonicalise NaNs
+  themselves and wasmtime is configured to as well; every module terminates
+  by construction (a fuel counter compiled into it), so no timeout is part of
+  the comparison.
+- **Not every difference is a bug.** Stack depth is implementation-defined,
+  so a stack-exhaustion trap on either side ends the comparison for that
+  module and is counted as *incomparable*. A module Pendulum refuses as
+  unsupported is counted as such. Everything else that differs is a
+  divergence, saved with both transcripts.
+- **Process isolation.** Each engine runs in its own child process per
+  module, so a crash is a recorded finding rather than the end of the run.
+- **Negative controls.** The three planted bugs (`src/runtime/planted.h`) are
+  switched on one at a time; the fuzzer must find each, and the report states how many
+  modules it took.
+
+Until M3 "Pendulum" here means the reference interpreter only.
 
 ## 11. Browser build (M5, planned)
 
@@ -425,24 +520,20 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
   a collector cannot tell an exception reference from an integer by looking;
   it would need per-instruction stack maps from the validator. The practical
   mitigation so far is that objects are only created by `catch_ref` and
-  `catch_all_ref`, not by every throw. A cap on live objects, defined on
-  canonical state like the other limits, is the planned stopgap for M2.
-- **Host allocation failure on execution paths.** `table.grow`, creating an
-  exception object and allocating a table's minimum size use `std::vector`
-  and would throw `std::bad_alloc` if the host ran out of memory, which
-  contradicts "the execution path never throws". The sizes are bounded by the
-  store limits, so this needs a host that cannot provide what the limits
-  allow; M2 turns these into a `-1` result or a trap.
-- **Memory is a `realloc`ed block in M1.** The fast engine wants a base
-  pointer that never moves, and a hostile module must not be able to make the
-  host commit gigabytes. Both call for reserving address space up front and
-  committing on growth (`VirtualAlloc`/`mmap`), behind the existing `Memory`
-  interface. Planned for M2 together with the resource-limit gate.
+  `catch_all_ref`, not by every throw, and that the store caps the number of
+  live objects (section 7), so a leak ends in a trap rather than in host
+  memory exhaustion.
+- **The reference engine is slow, and M2 ran real programs on it.** CPython's
+  own test modules take minutes each. That is acceptable for a correctness
+  oracle, and it is what M3 exists to change.
+- **The WASI sandbox is not race-free** (section 10). It is sound against the
+  guest, not against a hostile process on the host changing the directory
+  tree underneath it.
 
 ## 13. Status and what would be done differently
 
-Implemented at the end of milestone 1: sections 3.1, 4.1, 4.2, 5, 6, 7 (the
-limits in the table), 8 and 9.1. Everything marked "(planned)" is design only.
+Implemented at the end of milestone 2: sections 3.1, 4.1, 4.2, 5, 6, 7, 8,
+9.1, 10 and 10a. Everything marked "(planned)" is design only.
 Two properties the later milestones depend on are already tested on the
 reference engine: an execution can be paused at every step and resumed without
 ever overshooting the limit (`execution_can_pause_at_every_step_and_resume`),

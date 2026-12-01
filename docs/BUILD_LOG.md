@@ -86,3 +86,61 @@ exit code only as a note. A runner that printed every result and then died
 (a sanitizer report at exit, for instance) would have left the tier green.
 An abnormal exit, a timeout or a missing final `steps` line now fails the
 run.
+
+## Milestone 2
+
+**The first CI run failed to build on Linux, in both jobs, on code that had
+compiled cleanly on Windows.** Two portability bugs MinGW could not show.
+(1) With Clang and libstdc++, `json::Value` holding a
+`std::vector<std::pair<std::string, Value>>` of itself is ill-formed: the pair
+needs `Value` to be complete. The object members became a struct defined
+after `Value`. (2) On Linux `u64` is `unsigned long` and a `ull` literal is a
+different type, so `num::div_s<i64>(0x8000000000000000ull, ~0ull, r64)` could
+not deduce one operand type; on Windows both are `unsigned long long`. The
+unsigned type is now derived from the explicit signed one and never deduced.
+Since there is no host Clang on the development machine, a script now runs
+the wasi-sdk Clang front end over every source file; it cannot see libstdc++
+or LP64 problems, but it does catch Clang-only diagnostics before a push.
+
+**CPython would not start, and the cause was an error code.** SQLite, QuickJS
+and Lua ran on the first try; CPython died in `getpath` with `EINVAL`. A
+`--trace-wasi` option, added on the spot, showed it opening
+`D:/tools/realprog/pyvenv.cfg`: it had derived a directory from `argv[0]`,
+which Pendulum set to the host path of the module. Two fixes: `argv[0]` is the
+file's base name, as wasmtime does it, and a path component that the host
+would treat specially (here `D:`) now yields `ENOENT`, "there is no such
+thing in the sandbox", instead of `EINVAL`, which programs do not expect from
+`open`.
+
+**The sandbox boundary was drawn in the wrong place.** The first path
+resolver stopped `..` at the pre-opened directory. `wasi-testsuite`'s
+`interesting_paths` opens a subdirectory and then asks for
+`dir/nested/../../../dir/nested/file` relative to it; the right answer is
+"not permitted", because the path leaves the directory it is relative to even
+though it stays inside the pre-open. Pendulum returned "no such file", having
+walked up. The floor is now the directory descriptor. Two smaller failures
+from the same first run: `fd_allocate` on a directory returned `ENOTSUP`
+rather than `EBADF`, and `O_TRUNC` was honoured through a directory whose
+`path_filestat_set_size` right had been dropped.
+
+**The fuzzing oracle crashed on one module in twelve, and it was the oracle.**
+The wasmtime side of the differential fuzzer died with an abort on 17 of the
+first 200 modules. Every one had a function whose signature mentioned
+`v128`: wasmtime's C API cannot describe such a type through its generic
+reflection and aborts with "support for v128 is not implemented". The oracle
+now reads the export signatures from the binary itself, with a few dozen
+lines of parsing that deliberately do not use Pendulum's decoder.
+
+**Half the fuzzed modules contained no code.** Before starting the campaign,
+the generated modules were inspected instead of trusted: more than half had
+zero functions, and the comparison was agreeing on nothing but instantiation.
+`wasm-tools smith` emits no functions when it has generated no function
+types, whatever `--min-funcs` says. Adding `--min-types`, larger inputs and
+minimum counts for memories, tables and globals gave every module at least
+five exported functions. Half the seeds also ask the generator for code that
+cannot trap, which runs much deeper.
+
+**The reference interpreter is slow enough to matter.** One of CPython's own
+test modules (`test_set`, 644 tests) took about ten minutes on the reference
+engine against six seconds on wasmtime's JIT. Correct, and far from usable;
+milestone 3 is the answer.
