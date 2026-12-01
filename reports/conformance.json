@@ -2,14 +2,14 @@
  "engines": {
   "reference": {
    "meta": {
-    "date": "2026-12-01T12:06:28+00:00",
+    "date": "2026-12-01T12:16:33+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.1.0 (reference engine)",
-    "git_commit": "fe30b8b8ef45bcb0b3071a9703a6ba051f5e87d3",
+    "git_commit": "656d3b5b9dc2c373d090ca8228d319c6ea5d750b",
     "git_dirty": false,
     "command": "python scripts/conformance.py --runner build/pendulum-spectest"
    },
@@ -112,6 +112,7 @@
      "total_steps": 18305382,
      "elapsed_seconds": 1.4,
      "failures": [],
+     "runner_problems": [],
      "stale_known_failures": [],
      "per_file": {
       "address.wast": {
@@ -1162,26 +1163,26 @@
       "matches_pin": true
      },
      "totals": {
-      "passed": 62327,
+      "passed": 62318,
       "failed": 0,
-      "skipped": 2872,
+      "skipped": 2881,
       "total": 65199
      },
      "skipped_by_category": {
-      "proposal:function-references": 725,
+      "proposal:function-references": 734,
       "proposal:gc": 841,
       "proposal:relaxed-simd": 77,
       "text-format": 1229
      },
      "skipped_that_would_pass": {
-      "proposal:function-references": 366,
-      "proposal:gc": 80
+      "proposal:function-references": 321,
+      "proposal:gc": 4
      },
      "by_directory": {
       "(top level)": {
-       "passed": 19759,
+       "passed": 19752,
        "failed": 0,
-       "skipped": 1469,
+       "skipped": 1476,
        "total": 21228
       },
       "bulk-memory": {
@@ -1191,9 +1192,9 @@
        "total": 7463
       },
       "exceptions": {
-       "passed": 88,
+       "passed": 86,
        "failed": 0,
-       "skipped": 12,
+       "skipped": 14,
        "total": 100
       },
       "gc": {
@@ -1247,9 +1248,9 @@
        "total": 15
       },
       "assert_invalid": {
-       "passed": 2527,
+       "passed": 2518,
        "failed": 0,
-       "skipped": 182,
+       "skipped": 191,
        "total": 2709
       },
       "assert_malformed": {
@@ -1308,8 +1309,9 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 2.2,
      "failures": [],
+     "runner_problems": [],
      "stale_known_failures": [],
      "per_file": {
       "address.wast": {
@@ -1362,9 +1364,9 @@
        "steps": 375
       },
       "br_if.wast": {
-       "passed": 119,
+       "passed": 118,
        "failed": 0,
-       "skipped": 0,
+       "skipped": 1,
        "total": 119,
        "steps": 624
       },
@@ -1537,9 +1539,9 @@
        "steps": 118
       },
       "exceptions/try_table.wast": {
-       "passed": 54,
+       "passed": 52,
        "failed": 0,
-       "skipped": 8,
+       "skipped": 10,
        "total": 62,
        "steps": 283
       },
@@ -1635,9 +1637,9 @@
        "steps": 688
       },
       "func.wast": {
-       "passed": 152,
+       "passed": 151,
        "failed": 0,
-       "skipped": 23,
+       "skipped": 24,
        "total": 175,
        "steps": 443
       },
@@ -1887,9 +1889,9 @@
        "steps": 129
       },
       "local_tee.wast": {
-       "passed": 98,
+       "passed": 97,
        "failed": 0,
-       "skipped": 0,
+       "skipped": 1,
        "total": 98,
        "steps": 403
       },
@@ -2531,9 +2533,9 @@
        "steps": 0
       },
       "select.wast": {
-       "passed": 157,
+       "passed": 156,
        "failed": 0,
-       "skipped": 0,
+       "skipped": 1,
        "total": 157,
        "steps": 806
       },
@@ -3070,9 +3072,9 @@
        "steps": 88
       },
       "unreached-invalid.wast": {
-       "passed": 121,
+       "passed": 118,
        "failed": 0,
-       "skipped": 0,
+       "skipped": 3,
        "total": 121,
        "steps": 0
       },

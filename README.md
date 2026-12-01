@@ -47,14 +47,14 @@ Tier A is run under WebAssembly 2.0 rules, Tier B under 3.0 rules.
 | Suite | Passed | Failed | Skipped | Total |
 |---|---:|---:|---:|---:|
 | Tier A: `wg-2.0` (WebAssembly 2.0) [1] | 52,915 | 0 | 1,091 | 54,006 |
-| Tier B: `wg-3.0` (WebAssembly 3.0) [2] | 62,327 | 0 | 2,872 | 65,199 |
+| Tier B: `wg-3.0` (WebAssembly 3.0) [2] | 62,318 | 0 | 2,881 | 65,199 |
 
 What is skipped, and why (the committed list is `conformance/skips.json`):
 
 | Category | Tier A | Tier B | Reason |
 |---|---:|---:|---|
 | text format [3] | 1,091 | 1,229 | `assert_malformed` on modules that exist only as text; Pendulum has no text parser (a non-goal) |
-| typed function references [4] | 0 | 725 | proposal not implemented (14 files and 6 commands of one more) |
+| typed function references [4] | 0 | 734 | proposal not implemented (14 files, and 15 commands in 6 other files) |
 | garbage collection [4] | 0 | 841 | proposal not implemented, a stated non-goal (21 files and 4 commands of one more) |
 | relaxed SIMD [4] | 0 | 77 | proposal not implemented (7 files) |
 
@@ -62,9 +62,9 @@ Tier B by directory [5]:
 
 | Directory | Passed | Failed | Skipped | Total |
 |---|---:|---:|---:|---:|
-| (top level) | 19,759 | 0 | 1,469 | 21,228 |
+| (top level) | 19,752 | 0 | 1,476 | 21,228 |
 | `bulk-memory` | 7,460 | 0 | 3 | 7,463 |
-| `exceptions` | 88 | 0 | 12 | 100 |
+| `exceptions` | 86 | 0 | 14 | 100 |
 | `gc` | 0 | 0 | 743 | 743 |
 | `memory64` | 8,627 | 0 | 59 | 8,686 |
 | `multi-memory` | 912 | 0 | 0 | 912 |
@@ -95,9 +95,14 @@ How to read these numbers honestly:
   run from the harness's own conversion; the run stops if they differ.
 - Assertions are judged by outcome class (rejected before instantiation,
   failed to link, trapped, returned these bits), never by error-message text.
+- A module that uses an unimplemented proposal is refused as *unsupported*,
+  which is a different outcome from malformed or invalid. An `assert_invalid`
+  on such a module is reported as "not judged" and has to be in the skip
+  list; it is never counted as a pass.
 - Whole-file skip rules for a proposal also skip commands in those files that
   would pass; they are counted as skipped, not passed
   (`skipped_that_would_pass` in the report).
+- A runner process that crashes, times out or exits abnormally fails the run.
 - Negative controls: three deliberately planted engine bugs, each switched on
   in a test build, are each reported as failures by the harness
   (`python scripts/conformance.py ... --runner-arg=--plant --runner-arg=min-zero-sign --expect-failures`).
