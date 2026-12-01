@@ -1,0 +1,17 @@
+# build output and caches
+/build*/
+/out/
+/.data/
+/.cache/
+CMakeUserPresets.json
+compile_commands.json
+*.obj
+*.o
+*.exe
+*.pdb
+__pycache__/
+*.pyc
+# editors
+.vscode/
+.idea/
+*.swp

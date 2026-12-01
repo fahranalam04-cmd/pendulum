@@ -1,0 +1,51 @@
+{
+  "spec_repository": "https://github.com/WebAssembly/spec",
+  "converter": {
+    "tool": "wasm-tools json-from-wast",
+    "version": "1.263.0",
+    "release_url_linux": "https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz"
+  },
+  "tiers": {
+    "wg-2.0": {
+      "tag": "wg-2.0",
+      "commit": "fffc6e12fa454e475455a7b58d3b5dc343980c10",
+      "directory": "test/core",
+      "files": 148,
+      "commands": 54006,
+      "by_type": {
+        "assert_return": 45734,
+        "assert_trap": 2408,
+        "assert_invalid": 2146,
+        "assert_malformed": 1810,
+        "module": 1599,
+        "action": 155,
+        "assert_unlinkable": 83,
+        "assert_uninstantiable": 34,
+        "register": 22,
+        "assert_exhaustion": 15
+      }
+    },
+    "wg-3.0": {
+      "tag": "wg-3.0",
+      "commit": "9d36019973201a19f9c9ebb0f10828b2fe2374aa",
+      "directory": "test/core",
+      "files": 258,
+      "commands": 65199,
+      "by_type": {
+        "assert_return": 52686,
+        "assert_trap": 4920,
+        "assert_invalid": 2709,
+        "module": 2223,
+        "assert_malformed": 1940,
+        "action": 345,
+        "assert_unlinkable": 200,
+        "register": 80,
+        "assert_uninstantiable": 54,
+        "assert_exception": 18,
+        "assert_exhaustion": 15,
+        "module_definition": 6,
+        "module_instance": 3
+      }
+    }
+  }
+}
