@@ -1,0 +1,419 @@
+# Pendulum design
+
+This document was written before the interpreter and is kept current as the
+code changes. It covers the whole system across all five milestones, because
+the main risk of this project is a late rewrite of the core. Each section says
+which milestone implements it; "(planned)" marks anything not yet in the tree.
+
+## 1. Goals and non-goals
+
+Goals, in priority order:
+
+1. **Correct.** Full WebAssembly 2.0 including fixed-width SIMD, then the 3.0
+   proposals in the order tail calls, extended constants, multi-memory,
+   memory64, exception handling, typed function references. Exact float
+   semantics, exact validation, exact trap conditions.
+2. **Deterministic and rewindable.** Every point of an execution has a number
+   (the step count). Any engine configuration, given the same module and the
+   same inputs, is in the same state at the same step. That property is what
+   record/replay, checkpoints, reverse execution and differential testing are
+   all built on.
+3. **Safe against hostile modules.** A module can produce a trap or an error,
+   never a host crash, a host stack overflow or unbounded host memory use.
+4. **Fast for an interpreter**, measured against wasm3, WAMR and wasmi.
+5. **Portable.** GCC, Clang, MSVC and Emscripten; Windows, Linux and the browser.
+
+Non-goals: a JIT, the component model and WASI preview 2, threads, a text
+format parser, garbage-collected types (unless everything else is finished).
+
+## 2. The shape of the system
+
+```
+ .wasm bytes
+     |  decode (src/wasm/decoder)            malformed -> error
+     v
+  Module  (immutable, shareable)
+     |  validate (src/wasm/validator)        invalid -> error
+     |    the validator is the only abstract interpreter of the stack
+     |    machine; it also emits the pre-decoded code the engines run
+     v
+  Module + Code per function
+     |  instantiate / link (src/runtime/store, linker)   unlinkable -> error
+     v
+  Store: memories, tables, globals, functions, instances   <- mutable state #1
+  Thread: slot stack + frame stack + step counter           <- mutable state #2
+     |
+     |  run(thread, step_limit) -> Finished | Trapped | Paused | HostCall
+     v
+  driver (src/runtime/exec): services host calls, enforces fuel,
+  and later records / replays / checkpoints (M4)
+```
+
+Two engines implement `run` over the *same* state:
+
+- the **reference engine** (M1, `src/runtime/interp.cpp`): a `switch` over the
+  pre-decoded instruction array. Kept forever as the oracle and as the engine
+  that can stop at any step;
+- the **fast engine** (M3, planned): translates a function once, on first call,
+  into register-style internal code and runs it with threaded dispatch.
+
+## 3. Execution state: the decision everything else depends on
+
+### 3.1 What the state is
+
+All mutable state of a running program lives in exactly two places.
+
+**The store** owns every memory, table, global, function instance, tag and
+module instance, in vectors. Everything refers to everything else by index
+(a "store address"), never by pointer, so the store can be serialised and
+restored without fixing anything up.
+
+**A thread** is the state of one activation chain:
+
+```
+slots   : uint64_t[]   one contiguous value stack for all frames
+frames  : Frame[]      Frame { func, pc, base }   (three 32-bit integers)
+sp      : index of the first free slot
+steps   : uint64_t     instructions completed so far
+```
+
+A frame's slots are `[parameters][other locals][operands]`, starting at
+`base`. A callee's frame starts at the caller's first argument slot, so
+arguments become the callee's first locals without copying, and results are
+written back to the same place on return.
+
+Rules that make this state *canonical*, i.e. comparable across engines:
+
+- Every value takes one 64-bit slot, except `v128`, which takes two (low half
+  first). `i32` and `f32` are stored zero-extended. Floats are stored as bit
+  patterns and are only ever turned into host floats inside an arithmetic
+  operator.
+- References are integers: 0 is null, a function reference is its store
+  address plus one, an external reference is the host's 64-bit handle plus one.
+  All-zero is therefore the correct default for every local.
+- Nothing above `sp` is part of the state.
+- `pc` is an index into the function's instruction sequence in source order,
+  so it means the same thing in every engine.
+
+**No WebAssembly call ever uses the host C++ stack.** A call pushes a `Frame`;
+the run loop is flat. That gives three things at once: a hostile module cannot
+overflow the host stack, call depth is an exact and portable limit, and the
+whole activation chain is plain data that can be copied.
+
+### 3.2 Why this representation
+
+Alternatives considered:
+
+- *Recursive C++ interpreter (one host frame per wasm frame).* The simplest
+  to write, and the usual first version. Rejected: the activation chain would
+  live on the host stack where it cannot be snapshotted or bounded portably
+  (stack-overflow recovery differs on Windows, POSIX and in the browser).
+- *Tagged values (`struct { type; union }`).* Easier to debug. Rejected:
+  doubles memory traffic and gives the two engines different natural layouts.
+  Validation already guarantees types, so tags carry no information at run
+  time. The debugger gets types from the validator's per-function metadata.
+- *A separate label/control stack per frame.* The textbook stack machine
+  keeps one. Rejected: it is extra state to snapshot and it is unnecessary,
+  because validation knows the operand height at every branch. Each branch is
+  resolved once to `(target pc, result slots, height to unwind to)`.
+- *Interpreting the original bytes in place with a side table* (Titzer, "A
+  fast in-place interpreter for WebAssembly", 2022). Attractive for memory
+  use, and it influenced the "validator resolves all control flow" decision.
+  Rejected for the reference engine because LEB decoding in the hot loop and
+  keeping a side-table cursor in lockstep with `pc` are both subtle, and the
+  reference engine exists to be obviously right. The cost is memory: 16 bytes
+  per instruction (section 12 lists this as a known risk for 30 MB modules).
+
+### 3.3 Snapshots (M4, planned)
+
+A checkpoint is `(steps, thread.slots[0..sp), thread.frames, globals, tables,
+segment-dropped flags, memory pages dirtied since the previous checkpoint,
+memory sizes, host WASI state, input-log cursor)`.
+
+- The thread part is two `memcpy`s of the live prefix of two arrays.
+- Memory is the large part, so it is incremental. Every guest write already
+  goes through one function per memory (`Memory::write_ptr`, section 8); in M4
+  that function also sets a bit in a per-4 KiB dirty bitmap. A checkpoint
+  copies only dirty pages and clears the bitmap. Restoring walks checkpoints
+  backwards to find the newest copy of each page.
+- A software write barrier was chosen over `mprotect`/`GetWriteWatch` because
+  it is identical on Windows, Linux and in the browser, and because the same
+  hook implements watchpoints and "last write to this address". Its cost is a
+  measured number in M4, not an assumption.
+
+Checkpoints are only ever taken at *canonical points* (section 4.3), so a
+checkpoint written by one engine can be restored by another.
+
+## 4. The step counter
+
+### 4.1 Definition
+
+`steps` is the number of WebAssembly instructions that have **completed**.
+An instruction is one opcode of the original function body. Precisely:
+
+- Every instruction that control reaches counts 1 when it completes, including
+  `block`, `loop`, `if`, `else`, `end` and `nop`.
+- A taken branch to a `block` or `if` label continues at the instruction after
+  that construct's `end`; the `end` is not reached and does not count.
+- A taken branch to a `loop` label continues at the `loop` instruction, which
+  counts again on every iteration.
+- A branch to the function's own label continues at the function's final
+  `end`, which then counts and returns.
+- `if` with a false condition continues after the `else` (or after the `end`
+  when there is no `else`). An `else` that is reached by falling out of the
+  "then" arm counts 1 and continues after the `end`.
+- A `call` counts 1 (pushing the frame); the callee's instructions count as
+  they run. A call to a host function counts 1 and the host's work counts 0.
+- An instruction that traps has not completed. A trap "at step N" means N
+  instructions completed and the next one trapped.
+- Constant expressions evaluated during instantiation count 0.
+
+So `(steps)` alone names a point in an execution, and "the state at step N" is
+well defined: the state after exactly N instructions.
+
+Alternative considered: counting only control transfers (rr identifies a
+point by a retired-branch count plus the program counter). That would let the
+fast engine count less often, but every position would need a `(count, pc,
+depth)` triple and "run to step N" would need a search. One integer is simpler
+to reason about, to log against and to test, and section 4.3 shows the fast
+engine can still count cheaply.
+
+### 4.2 One limit check for everything
+
+`run(thread, step_limit)` stops with `Paused` when `steps == step_limit`,
+before executing the next instruction. That one comparison implements:
+
+- fuel (a budget for untrusted code): `step_limit = steps + fuel`;
+- "run to step N" for replay and reverse execution;
+- the checkpoint interval;
+- time slices in the browser, so the worker can yield to its event loop.
+
+### 4.3 How the fast engine keeps the same count (M3, planned)
+
+The fast engine does not count per instruction. Its translator cuts each
+function into **segments**: maximal straight-line runs of source instructions.
+A segment ends at every branch, every label, every call (direct, indirect or
+host) and every `return`. The first internal instruction of a segment adds the
+segment's source-instruction count to `steps`.
+
+Rules the fast engine must obey; each one is a test in M3:
+
+1. **Canonical points.** At every segment boundary the thread is in exactly
+   the canonical state of section 3.1: every live operand is in its own stack
+   slot in canonical form, and `pc` maps to a source instruction. This forbids
+   carrying a cached top-of-stack register, an aliased local or a fused
+   compare across a boundary. Inside a segment the translator is free.
+2. **Never overshoot.** If `steps + segment_length > step_limit` at a segment
+   head, the fast engine does not enter the segment. It returns to the driver,
+   which runs the remaining instructions on the reference engine (the state is
+   canonical, so the hand-over is a no-op) and pauses at exactly `step_limit`.
+3. **Exact counts at traps.** Each instruction that can trap mid-segment
+   records how many source instructions of the segment precede it; on a trap
+   the count is corrected before the trap is reported.
+4. **Host calls are boundaries**, because the input log is keyed by step.
+5. **Limits are defined on canonical state** (section 7), so every engine
+   traps at the same step.
+
+Consequence: "hash the state at step N" gives the same answer on every engine
+configuration whenever N is a canonical point, and the driver can always reach
+an arbitrary N exactly. The conformance report already records the total step
+count per spec file for the reference engine (`per_file[*].steps` in
+`reports/conformance.json`); in M3 the fast engine must reproduce every one of
+those numbers.
+
+## 5. Decoder (M1)
+
+`src/wasm/decoder.cpp` turns bytes into a `Module`: types, imports, function
+declarations, tables, memories, globals, exports, start, element and data
+segments, the code section as byte ranges, and the name section if present.
+
+- It checks everything the spec calls *malformed*: section order and sizes,
+  LEB128 length and padding bits, UTF-8 in names, reserved bytes, counts that
+  disagree between sections.
+- Errors are C++ exceptions (`DecodeError`) inside the decoder and validator,
+  caught at the API boundary and returned as a value. Decoding is a cold path
+  with hundreds of failure sites; exceptions keep it readable and make it
+  impossible to forget a check in a loop driven by an attacker-chosen count.
+  The execution path never throws (section 6.3).
+- Vector lengths are never trusted for allocation: a count is checked against
+  the bytes remaining before anything is reserved.
+- One table, `src/wasm/opcodes.def`, lists every instruction once: name,
+  encoding, immediate kind and, for simple instructions, the stack signature.
+  The decoder, validator, interpreter and disassembler are all driven by it.
+- A `Features` value selects the language level. The spec suites are run at
+  the level they were written for: Tier A under 2.0 rules (where, for example,
+  two memories are invalid), Tier B under 3.0 rules.
+
+## 6. Validator and code emission (M1)
+
+`src/wasm/validator.cpp` implements the algorithm from the spec appendix: a
+stack of operand types with a bottom type for unreachable code, and a stack of
+control frames.
+
+It has a second job. Because it already knows the operand height at every
+instruction, it emits the function's **pre-decoded code** as it validates:
+
+```
+struct Instr { uint16_t op; uint8_t x; uint8_t y; uint32_t a; uint64_t b; };   // 16 bytes
+```
+
+one `Instr` per source instruction, in source order, with
+
+- every branch resolved to `(target index, slots carried, height to unwind to)`;
+- every local resolved to a slot offset and width;
+- `drop` and `select` resolved to slot widths;
+- `max_slots`, the frame's maximum extent, so a call needs one stack check;
+- for exception handling, a per-function handler table (instruction range,
+  tag, target), so `throw` needs no run-time handler stack.
+
+Why emit from the validator rather than in a separate pass: the stack
+simulation is the hard part and should exist once. A second pass would need
+its own copy of the typing rules for unreachable code, and the two could
+disagree. Production single-pass compilers (V8 Liftoff, wasmi) are structured
+the same way.
+
+The fast translator in M3 will be a second emitter driven by the same
+validation pass, run lazily per function on first call. Pre-decoded code for
+the reference engine can be made lazy in the same way if memory requires it.
+
+### 6.3 Reference engine (M1)
+
+`run` is a loop: check `steps == step_limit`, fetch `code[pc]`, `switch`.
+Traps are a return value. Numeric semantics live in `src/runtime/numeric.h`
+and `simd.h` as small pure functions that are unit-tested on their own.
+
+Float rules:
+
+- Built with `-ffp-contract=off` and without any fast-math flag. Arithmetic
+  uses the host's IEEE 754 binary32/binary64 in round-to-nearest-even.
+- **NaN policy.** The spec lets an arithmetic operator return any NaN from an
+  allowed set. Pendulum always returns the canonical NaN with the sign bit
+  clear (`0x7fc00000` / `0x7ff8000000000000`) from every operator the spec
+  calls arithmetic (add, sub, mul, div, sqrt, min, max, ceil, floor, trunc,
+  nearest, promote, demote and their SIMD forms). `neg`, `abs`, `copysign`,
+  `reinterpret`, loads, stores and constants are bit-exact as required. This
+  is a legal choice everywhere, and it makes results independent of the host
+  CPU (x86 produces a negative default NaN, ARM and wasm hosts a positive
+  one), so state hashes and recordings are portable across builds. Cost: one
+  self-comparison per float operator, to be measured in M3.
+- `min`/`max`, `nearest`, and every float-to-integer conversion are written
+  out explicitly with range checks before the cast, because the C++ cast is
+  undefined out of range.
+
+## 7. Limits and hostile modules (M1 core, M2 completes)
+
+All limits are defined on canonical state, never on host bytes or host
+behaviour, so every engine traps at the same step:
+
+| Limit | Default | Enforced |
+|---|---|---|
+| call depth (frames) | 65,536 | at each call; trap "call stack exhausted" |
+| value stack (slots) | 1,048,576 | at each call, using the callee's `max_slots` |
+| memory pages per memory | 65,536 (4 GiB) | in `memory.grow` and instantiation |
+| table elements | 10,000,000 | in `table.grow` and instantiation |
+| steps (fuel) | unlimited | `step_limit` |
+
+`memory.grow` succeeds or fails by these limits and the declared maximum
+only. If the host cannot provide memory below the limit, the grow returns -1;
+in M4 that result is an input-log entry, since it is non-determinism from the
+host. Decoder limits (locals per function, section sizes against input size)
+bound host memory use during loading.
+
+## 8. Store, instances, linking (M1)
+
+- `Store` holds `funcs`, `memories`, `tables`, `globals`, `tags`, `instances`.
+  An `Instance` holds index vectors mapping its module's index spaces to store
+  addresses.
+- **Function types are interned store-wide.** `call_indirect` and import
+  matching compare two integers.
+- `Linker` maps `(module name, field name)` to an extern and resolves imports.
+  Host functions are registered there.
+- Instantiation follows the spec order: check imports, allocate, evaluate
+  global initialisers and element expressions, run active element segments,
+  active data segments, then the start function. **A failed instantiation is
+  never rolled back**: writes made by earlier segments persist and functions
+  already placed in a shared table stay callable, as the spec requires. The
+  store owns every instance until the store is destroyed.
+- `Memory` is the only way to reach guest memory. Reads and writes are
+  bounds-checked with 64-bit arithmetic (`addr + offset + size` cannot wrap),
+  and every write obtains its pointer from `Memory::write_ptr`, the single
+  place where M4 adds dirty-page marking and watchpoints.
+
+## 9. Host calls, record and replay
+
+### 9.1 One choke point (M1)
+
+The engine never calls a host function itself. When a `call` targets a host
+function, `run` returns `HostCall` with the arguments on top of the slot stack.
+The **driver** (`src/runtime/exec.cpp`) invokes the host function, writes the
+results over the arguments, counts the step, and resumes. Consequences:
+
+- there is exactly one place where the outside world enters an execution;
+- replay (M4) is a different driver: it does not call the host function, it
+  pops the next input-log entry and applies it;
+- the engines stay free of host-call plumbing.
+
+Re-entrancy: a host function may call back into WebAssembly through the API.
+That runs a nested thread, bounded by a nesting limit. A program that does
+this cannot be recorded, because the nested activation lives partly on the
+host stack. WASI never re-enters, so every WASI program is recordable.
+
+### 9.2 Input log (M4, planned)
+
+A log entry is `(step, host function, results, memory writes made by the
+host)`. Recording a host call's *effects on guest state* rather than its
+meaning (clock, random, read) keeps replay independent of WASI: replay applies
+the writes and results and never touches the outside world. Arguments,
+environment variables and pre-opened directory names are the first entries.
+
+### 9.3 Reverse execution (M4, planned)
+
+- reverse-step from step N: restore the newest checkpoint at or before N-1,
+  run forward to N-1.
+- reverse-continue: restore checkpoints backwards; in each interval run
+  forward with breakpoints and watchpoints armed, remember the last hit before
+  N, stop at the first interval that has one.
+- "last write to address A": the same search with a write watchpoint on A.
+
+The correctness test is a property: for random programs and random N and k,
+`state(run to N, reverse k) == state(run to N-k from the start)`, with planted
+bugs (an untracked dirty page, an unlogged host result) as negative controls.
+
+## 10. WASI preview 1 (M2, planned)
+
+A host module registered through the `Linker`, written against a small
+`HostFs`/`HostClock`/`HostRandom` interface with Windows and POSIX
+implementations, sandboxed to pre-opened directories (paths are resolved
+component by component; `..` cannot leave a pre-open). All non-determinism
+flows through section 9.1, so recording needs no WASI-specific code. Host-side
+state that must be checkpointed (file descriptor table, file offsets) lives in
+one struct that the checkpoint serialises.
+
+## 11. Browser build (M5, planned)
+
+The engine is plain C++20 with no threads and no OS dependency below the
+`Host*` interfaces, so Emscripten compiles it unchanged. Dispatch is selected
+at build time: `musttail` where the compiler guarantees it (GCC, Clang, and
+Emscripten with `-mtail-call`, built with `-Werror=unknown-attributes` because
+Clang otherwise ignores the attribute silently), computed goto, or a portable
+`switch`. Checkpoints are in-memory. The JavaScript API runs the engine in a
+Web Worker in fuel slices (section 4.2) so the page stays responsive.
+
+## 12. Known risks, written down now
+
+- **Memory for large modules.** 16 bytes per pre-decoded instruction is about
+  8x the binary size; a 32 MB CPython module needs roughly 200 MB if all code
+  is emitted eagerly. Mitigation designed in: emission is per function and can
+  be deferred to first call.
+- **Canonical points cost speed.** Flushing operands at every segment boundary
+  forbids some optimisations (top-of-stack caching across branches). The M3
+  ablation will measure what that costs; the design accepts it because it is
+  what makes time travel exact.
+- **Exception objects** (3.0 exception handling) are heap objects referenced
+  from the stack. They are index-addressed in the store like everything else;
+  reclaiming them needs a small tracing collector over thread, globals and
+  tables.
+
+## 13. What would be done differently with more time
+
+To be filled in honestly at the end of each milestone.

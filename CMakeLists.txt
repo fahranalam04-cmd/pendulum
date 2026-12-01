@@ -1,0 +1,82 @@
+cmake_minimum_required(VERSION 3.20)
+project(pendulum VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# Sanitizers. "address,undefined" needs a runtime library (Linux CI);
+# "trap" uses -fsanitize-trap, which needs none and works with MinGW GCC.
+set(PENDULUM_SANITIZE "" CACHE STRING "Sanitizers: empty, 'address,undefined' or 'trap'")
+option(PENDULUM_WERROR "Treat warnings as errors" OFF)
+# Test-only: compiles in deliberately wrong behaviour that negative-control
+# tests switch on at run time. Never enable in a release build.
+option(PENDULUM_PLANTED_BUGS "Compile in planted bugs for negative controls" ON)
+
+add_library(pendulum_options INTERFACE)
+if(MSVC)
+  target_compile_options(pendulum_options INTERFACE /W4 /fp:precise /utf-8 /permissive-)
+  if(PENDULUM_WERROR)
+    target_compile_options(pendulum_options INTERFACE /WX)
+  endif()
+else()
+  # Exact IEEE semantics: no contraction into fused multiply-add, no fast-math.
+  target_compile_options(pendulum_options INTERFACE
+    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
+    -ffp-contract=off -fno-fast-math)
+  if(PENDULUM_WERROR)
+    target_compile_options(pendulum_options INTERFACE -Werror)
+  endif()
+  if(PENDULUM_SANITIZE STREQUAL "trap")
+    target_compile_options(pendulum_options INTERFACE
+      -fsanitize=undefined -fsanitize-trap=undefined -fno-omit-frame-pointer)
+  elseif(PENDULUM_SANITIZE)
+    target_compile_options(pendulum_options INTERFACE
+      -fsanitize=${PENDULUM_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    target_link_options(pendulum_options INTERFACE -fsanitize=${PENDULUM_SANITIZE})
+  endif()
+endif()
+if(PENDULUM_PLANTED_BUGS)
+  target_compile_definitions(pendulum_options INTERFACE PENDULUM_PLANTED_BUGS=1)
+endif()
+
+add_library(pendulum STATIC
+  src/base/utf8.cpp
+  src/wasm/opcodes.cpp
+  src/wasm/decoder.cpp
+  src/wasm/validator.cpp
+  src/runtime/memory.cpp
+  src/runtime/store.cpp
+  src/runtime/linker.cpp
+  src/runtime/interp.cpp
+  src/runtime/exec.cpp
+)
+target_include_directories(pendulum PUBLIC src)
+target_link_libraries(pendulum PUBLIC pendulum_options)
+
+add_executable(pendulum-cli tools/pendulum/main.cpp)
+set_target_properties(pendulum-cli PROPERTIES OUTPUT_NAME pendulum)
+target_link_libraries(pendulum-cli PRIVATE pendulum)
+
+add_executable(pendulum-spectest
+  tools/spectest/main.cpp
+  tools/spectest/json.cpp
+  tools/spectest/compare.cpp)
+target_link_libraries(pendulum-spectest PRIVATE pendulum)
+
+if(MINGW)
+  # Self-contained binaries: no dependency on the toolchain's runtime DLLs.
+  foreach(t pendulum-cli pendulum-spectest)
+    target_link_options(${t} PRIVATE -static)
+  endforeach()
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  add_subdirectory(tests)
+endif()
