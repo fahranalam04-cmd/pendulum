@@ -88,6 +88,7 @@ class Runner {
     if (type == "assert_return") return cmd_assert_return(cmd);
     if (type == "assert_trap") return cmd_assert_trap(cmd, false);
     if (type == "assert_exhaustion") return cmd_assert_trap(cmd, true);
+    if (type == "assert_exception") return cmd_assert_exception(cmd);
     if (type == "assert_malformed" || type == "assert_invalid") return cmd_assert_rejected(cmd);
     if (type == "assert_unlinkable") return cmd_assert_unlinkable(cmd);
     if (type == "assert_uninstantiable") return cmd_assert_uninstantiable(cmd);
@@ -290,10 +291,20 @@ class Runner {
     const ActionResult r = perform(*cmd.get("action"));
     if (!r.performed) return Outcome::fail(r.problem);
     if (r.trap == Trap::None) return Outcome::fail("expected a trap, the call returned");
+    if (r.trap == Trap::UncaughtException) return Outcome::fail("expected a trap, got an uncaught exception");
     const bool is_exhaustion = r.trap == Trap::StackExhausted;
     if (exhaustion != is_exhaustion)
       return Outcome::fail(std::string("wrong trap class: ") + trap_message(r.trap));
     return Outcome::ok(trap_message(r.trap));
+  }
+
+  // assert_exception: the action must end with an exception that nothing caught.
+  Outcome cmd_assert_exception(const json::Value& cmd) {
+    const ActionResult r = perform(*cmd.get("action"));
+    if (!r.performed) return Outcome::fail(r.problem);
+    if (r.trap == Trap::None) return Outcome::fail("expected an exception, the call returned");
+    if (r.trap != Trap::UncaughtException) return Outcome::fail(std::string("expected an exception, got trap: ") + trap_message(r.trap));
+    return Outcome::ok();
   }
 
   // assert_malformed and assert_invalid: the module must be rejected before

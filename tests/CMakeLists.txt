@@ -6,6 +6,7 @@ add_executable(pendulum-tests
   test_module.cpp
   test_interp.cpp
   test_linker.cpp
+  test_exceptions.cpp
   test_harness.cpp
   test_hostile.cpp
   ${PROJECT_SOURCE_DIR}/tools/spectest/json.cpp

@@ -59,6 +59,25 @@ struct BranchTarget {
   u32 height = 0;
 };
 
+// One clause of a try_table. `branch` indexes Code::branches: where to
+// continue, and at which height the exception's values are placed.
+struct CatchEntry {
+  u8 kind = 0;  // CatchClause::Kind: bit 0 = also push the exception reference, bit 1 = catch all
+  u32 tag = 0;  // module tag index, for the kinds that name one
+  u32 branch = 0;
+};
+
+// The instructions strictly between `begin` (a try_table) and `end` (its
+// end) are protected by the clauses [first_catch, first_catch + num_catches).
+// Handlers are stored in source order, so of two handlers covering the same
+// instruction the later one is the inner one.
+struct Handler {
+  u32 begin = 0;
+  u32 end = 0;
+  u32 first_catch = 0;
+  u32 num_catches = 0;
+};
+
 // A run of consecutive locals of one type. Locals are kept run-length
 // encoded because a function may legally declare up to 2^32-1 of them.
 struct LocalGroup {
@@ -76,7 +95,9 @@ inline constexpr u64 kMaxFrameSlots = 0x7FFF'FFFF;
 struct Code {
   std::vector<Instr> instrs;
   std::vector<u32> offsets;  // byte offset of each instruction in the binary
-  std::vector<BranchTarget> branches;  // br_table entries
+  std::vector<BranchTarget> branches;  // br_table entries and catch clauses
+  std::vector<Handler> handlers;       // exception handlers, see Handler
+  std::vector<CatchEntry> catches;
   std::vector<V128> v128s;
   std::vector<LocalGroup> locals;  // parameters first
   u32 param_slots = 0;
@@ -149,6 +170,9 @@ struct Module {
   u32 num_imported_tags = 0;
 
   std::vector<ConstExpr> global_inits;  // one per defined global
+  // One per defined table: the initial value of every element. An empty
+  // expression (no instructions) means null.
+  std::vector<ConstExpr> table_inits;
   std::vector<Export> exports;
   std::optional<u32> start;
   std::vector<ElemSegment> elems;

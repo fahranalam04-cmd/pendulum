@@ -101,7 +101,9 @@ bool matches(const Value& actual, const json::Value& expected) {
       const bool is_extern = actual.type.heap == kHeapExtern;
       if (type == "funcref" && !is_func) return false;
       if (type == "externref" && !is_extern) return false;
-      if (type != "funcref" && type != "externref" && type != "refnull") return false;
+      const bool is_exn = actual.type.heap == kHeapExn;
+      if (type == "exnref" && !is_exn) return false;
+      if (type != "funcref" && type != "externref" && type != "exnref" && type != "refnull") return false;
       if (type == "refnull") return actual.is_null_ref();
       if (!val) return !actual.is_null_ref();  // "any non-null reference of this type"
       if (val->string == "null") return actual.is_null_ref();

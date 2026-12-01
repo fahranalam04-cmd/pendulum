@@ -148,7 +148,7 @@ Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mo
     inst.memories.push_back(*addr);
   }
   for (u32 i = m.num_imported_tags; i < m.tags.size(); ++i) {
-    store.tags.push_back(Tag{inst.type_ids[m.tags[i]]});
+    store.tags.push_back(Tag{inst.type_ids[m.tags[i]], slot_count(m.types[m.tags[i]].params)});
     inst.tags.push_back(static_cast<u32>(store.tags.size() - 1));
   }
   // Globals are initialised in order; an initialiser may read imported
@@ -156,6 +156,14 @@ Instantiation Linker::instantiate(Store& store, std::shared_ptr<const Module> mo
   for (u32 i = m.num_imported_globals; i < m.globals.size(); ++i) {
     const Value v = eval_const(store, inst, m.global_inits[i - m.num_imported_globals], m.globals[i].type);
     inst.globals.push_back(store.add_global(m.globals[i], v));
+  }
+
+  // Table initialisers may read globals, so they run after the globals exist.
+  for (u32 i = m.num_imported_tables; i < m.tables.size(); ++i) {
+    const ConstExpr& init = m.table_inits[i - m.num_imported_tables];
+    if (init.instrs.empty()) continue;
+    Table& table = store.tables[inst.tables[i]];
+    std::fill(table.elems.begin(), table.elems.end(), eval_const(store, inst, init, table.type.elem).lo);
   }
 
   for (u32 a : inst.memories) inst.memory_ptrs.push_back(store.memories[a].get());

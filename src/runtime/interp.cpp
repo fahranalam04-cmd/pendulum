@@ -86,6 +86,43 @@ inline V128 convert_lanes(const V128& a, unsigned n, Fn fn) {
   return r;
 }
 
+// Where an exception will be caught.
+struct HandlerMatch {
+  bool found = false;
+  std::size_t frame = 0;            // index of the frame whose try_table catches it
+  const BranchTarget* target = nullptr;
+  bool with_ref = false;            // the clause also wants the exception reference
+};
+
+// Searches the frame stack, innermost first, for a clause that catches an
+// exception with tag `tag_addr` raised at instruction `pc` of the top frame.
+// A caller is "at" the call instruction, one before its saved return address.
+// Read-only: nothing is unwound until a handler is known to exist.
+HandlerMatch find_handler(const Thread& t, const FuncInst* funcs, u32 pc, u32 tag_addr) {
+  HandlerMatch m;
+  for (std::size_t fi = t.frames.size(); fi-- > 0;) {
+    const Frame& f = t.frames[fi];
+    const FuncInst& fn = funcs[f.func];
+    const Code& c = *fn.code;
+    const u32 at = fi + 1 == t.frames.size() ? pc : f.pc - 1;
+    for (std::size_t h = c.handlers.size(); h-- > 0;) {
+      const Handler& hd = c.handlers[h];
+      if (at <= hd.begin || at >= hd.end) continue;
+      for (u32 k = 0; k < hd.num_catches; ++k) {
+        const CatchEntry& ce = c.catches[hd.first_catch + k];
+        if ((ce.kind & 2) || fn.instance->tags[ce.tag] == tag_addr) {
+          m.found = true;
+          m.frame = fi;
+          m.target = &c.branches[ce.branch];
+          m.with_ref = ce.kind & 1;
+          return m;
+        }
+      }
+    }
+  }
+  return m;
+}
+
 }  // namespace
 
 Trap enter_function(Store& store, Thread& t, u32 func_addr) {
@@ -128,6 +165,12 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
   u32 callee_addr = 0;
   const BranchTarget* branch = nullptr;
   BranchTarget inline_branch;
+  // The exception being thrown: its tag, its values, and its reference if it
+  // already exists as an object (throw_ref).
+  u32 exn_tag = 0;
+  const u64* exn_payload = nullptr;
+  u32 exn_slots = 0;
+  u64 exn_ref = kNullRef;
 
 #define SAVE() (fr->pc = pc, t.sp = static_cast<u32>(sp - slots), t.steps = steps)
 #define TRAP(kind)                             \
@@ -290,8 +333,24 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       case Op::Nop:
       case Op::Block:
       case Op::Loop:
+      case Op::TryTable:
       case Op::End:
         break;
+      case Op::Throw:
+        exn_tag = inst->tags[ins.a];
+        exn_slots = store.tags[exn_tag].param_slots;
+        exn_payload = sp - exn_slots;
+        exn_ref = kNullRef;
+        goto do_throw;
+      case Op::ThrowRef: {
+        exn_ref = sp[-1];
+        if (exn_ref == kNullRef) TRAP(Trap::NullReference);
+        const ExnObject& e = store.exns[static_cast<std::size_t>(exn_ref - 1)];
+        exn_tag = e.tag;
+        exn_slots = static_cast<u32>(e.payload.size());
+        exn_payload = e.payload.data();
+        goto do_throw;
+      }
       case Op::If:
         if (static_cast<u32>(*--sp) == 0) {
           pc = ins.a;
@@ -968,12 +1027,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       VUN(F32x4DemoteF64x2Zero, (convert_lanes<f64, f32>(va, 2, [](f64 x) { return num::demote(x); })))
       VUN(F64x2PromoteLowF32x4, (convert_lanes<f32, f64>(va, 2, [](f32 x) { return num::promote(x); })))
 
-      // Not implemented (rejected by the decoder at every feature level this
-      // build offers); listed so that -Wswitch stays meaningful.
-      case Op::Throw:
-      case Op::ThrowRef:
-      case Op::TryTable:
-      case Op::Count:
+      case Op::Count:  // never emitted; listed so that -Wswitch stays meaningful
         TRAP(Trap::Unreachable);
     }
     // Reached by `break`: the instruction completed and falls through.
@@ -1038,6 +1092,26 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
     ++steps;
     load_frame();
     sp = slots + t.sp;
+    continue;
+  }
+
+  do_throw: {
+    const HandlerMatch match = find_handler(t, funcs, pc, exn_tag);
+    if (!match.found) TRAP(Trap::UncaughtException);  // nothing has been unwound
+    if (match.with_ref && exn_ref == kNullRef) {
+      // Only a clause that asks for the reference turns the exception into
+      // an object; a plain catch just receives the values.
+      store.exns.push_back(ExnObject{exn_tag, std::vector<u64>(exn_payload, exn_payload + exn_slots)});
+      exn_ref = store.exns.size();
+    }
+    t.frames.resize(match.frame + 1);
+    load_frame();
+    u64* const dst = fp + match.target->height;
+    if (exn_slots) std::memmove(dst, exn_payload, exn_slots * sizeof(u64));
+    sp = dst + exn_slots;
+    if (match.with_ref) *sp++ = exn_ref;
+    pc = match.target->target;
+    ++steps;
     continue;
   }
 

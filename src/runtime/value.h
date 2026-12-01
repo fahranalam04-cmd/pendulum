@@ -63,6 +63,8 @@ enum class Trap : u8 {
   IntegerOverflow,
   InvalidConversionToInteger,
   StackExhausted,            // frame or value-stack limit reached
+  NullReference,             // throw_ref of a null exception reference
+  UncaughtException,         // an exception left the outermost frame
   HostError,                 // a host function reported failure
   FuelExhausted,             // the step limit of an invoke was reached
 };
@@ -80,6 +82,8 @@ inline const char* trap_message(Trap t) {
     case Trap::IntegerOverflow: return "integer overflow";
     case Trap::InvalidConversionToInteger: return "invalid conversion to integer";
     case Trap::StackExhausted: return "call stack exhausted";
+    case Trap::NullReference: return "null reference";
+    case Trap::UncaughtException: return "uncaught exception";
     case Trap::HostError: return "host function failed";
     case Trap::FuelExhausted: return "fuel exhausted";
   }

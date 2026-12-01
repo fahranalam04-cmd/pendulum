@@ -69,6 +69,14 @@ struct Global {
 
 struct Tag {
   u32 type_id = 0;
+  u32 param_slots = 0;
+};
+
+// An exception that has been captured as a reference (catch_ref,
+// catch_all_ref). An exnref slot holds its index in Store::exns plus one.
+struct ExnObject {
+  u32 tag = 0;  // store address of the tag
+  std::vector<u64> payload;
 };
 
 struct Extern {
@@ -131,6 +139,7 @@ class Store {
   std::deque<Table> tables;
   std::deque<Global> globals;
   std::vector<Tag> tags;
+  std::vector<ExnObject> exns;  // never reclaimed yet; see docs/DESIGN.md section 12
   std::vector<std::unique_ptr<Instance>> instances;
 
   // Allocation. Each returns the new store address.

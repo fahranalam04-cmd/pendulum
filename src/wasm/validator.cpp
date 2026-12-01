@@ -36,8 +36,12 @@ const ValType* single(ValType t, std::size_t offset) {
 
 using Types = std::span<const ValType>;
 
+// Subtyping: identical types match, the bottom type matches anything, and a
+// non-null reference may be used where a nullable one of the same heap type
+// is expected.
 bool matches(ValType actual, ValType expected) {
-  return actual.is_bot() || expected.is_bot() || actual == expected;
+  if (actual.is_bot() || expected.is_bot() || actual == expected) return true;
+  return actual.is_ref() && expected.is_ref() && actual.heap == expected.heap && expected.nullable;
 }
 
 u32 saturate_slots(u64 n) {
@@ -121,6 +125,7 @@ struct Ctrl {
   bool unreachable = false;
   u32 start = 0;               // index of the block's own instruction
   u32 end_fixups = kNoFixup;   // chain of branches that must be pointed after the end
+  i32 handler = -1;            // for try_table: index into Code::handlers
 
   Types param_types() const { return Types(params, num_params); }
   Types result_types() const { return Types(results, num_results); }
@@ -406,12 +411,61 @@ class FuncValidator {
             invalid("type mismatch", at_);
           code_.instrs[c.start].a = here() + 1;
         }
+        if (c.handler >= 0) code_.handlers[static_cast<u32>(c.handler)].end = here();
         emit(Op::End);
         patch(c.end_fixups, here());
         slot_height_ = c.slot_height;
         push(c.result_types());
         break;
       }
+
+      case Op::TryTable: {
+        // Catch labels are resolved in the context outside the try_table.
+        const u32 index = here();
+        emit(Op::TryTable);
+        Handler h;
+        h.begin = index;
+        h.first_catch = static_cast<u32>(code_.catches.size());
+        h.num_catches = static_cast<u32>(d.catches.size());
+        std::vector<ValType> carried;
+        for (const CatchClause& cc : d.catches) {
+          carried.clear();
+          const bool with_ref = static_cast<u8>(cc.kind) & 1;
+          const bool all = static_cast<u8>(cc.kind) & 2;
+          if (!all) {
+            if (cc.tag >= m_.tags.size()) invalid("unknown tag", at_);
+            const FuncType& tt = m_.types[m_.tags[cc.tag]];
+            carried = tt.params;
+          }
+          if (with_ref) carried.push_back(ValType{ValType::Ref, false, kHeapExn});
+          Ctrl& target = label(cc.label);
+          const Types want = target.label_types();
+          if (want.size() != carried.size()) invalid("type mismatch", at_);
+          for (std::size_t i = 0; i < want.size(); ++i)
+            if (!matches(carried[i], want[i])) invalid("type mismatch", at_);
+          if (code_.branches.size() >= kPoolBit) invalid("too many branch targets", at_);
+          const u32 branch = static_cast<u32>(code_.branches.size());
+          code_.branches.push_back(branch_to(target, kPoolBit | branch));
+          code_.catches.push_back(CatchEntry{static_cast<u8>(cc.kind), cc.tag, branch});
+        }
+        const i32 handler = static_cast<i32>(code_.handlers.size());
+        code_.handlers.push_back(h);
+        push_ctrl(Op::Block, d, index);
+        ctrls_.back().handler = handler;
+        break;
+      }
+      case Op::Throw: {
+        if (d.index >= m_.tags.size()) invalid("unknown tag", at_);
+        pop(Types(m_.types[m_.tags[d.index]].params));
+        emit(Op::Throw).a = d.index;
+        set_unreachable();
+        break;
+      }
+      case Op::ThrowRef:
+        pop(ValType::exnref());
+        emit(Op::ThrowRef);
+        set_unreachable();
+        break;
 
       case Op::Br: {
         Ctrl& c = label(d.index);
@@ -782,6 +836,14 @@ void validate_module(Module& m) {
   }
   ConstContext cx{m, later_globals ? static_cast<u32>(m.globals.size()) : m.num_imported_globals,
                   &m.declared_funcs};
+
+  // Tables come before globals in a module's context, so a table initialiser
+  // may read imported globals only.
+  for (std::size_t i = 0; i < m.table_inits.size(); ++i) {
+    if (m.table_inits[i].instrs.empty()) continue;
+    ConstContext table_cx{m, m.num_imported_globals, &m.declared_funcs};
+    validate_const_expr(table_cx, m.table_inits[i], m.tables[m.num_imported_tables + i].elem);
+  }
 
   std::unordered_set<std::string_view> names;
   for (const Export& e : m.exports) {

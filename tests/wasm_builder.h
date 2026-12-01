@@ -119,6 +119,11 @@ class Module {
   void memory(u32 min) { memories_.push_back(cat({{0x00}, uleb(min)})); }
   void memory(u32 min, u32 max) { memories_.push_back(cat({{0x01}, uleb(min), uleb(max)})); }
   void table(u32 min) { tables_.push_back(cat({{kFuncref, 0x00}, uleb(min)})); }
+  // An exception tag whose parameters are those of function type `type_index`.
+  u32 tag(u32 type_index) {
+    tags_.push_back(cat({{0x00}, uleb(type_index)}));
+    return static_cast<u32>(tags_.size() - 1);
+  }
   void export_func(const std::string& name, u32 index) { export_(name, 0, index); }
   void export_memory(const std::string& name, u32 index) { export_(name, 2, index); }
   void export_table(const std::string& name, u32 index) { export_(name, 1, index); }
@@ -149,6 +154,7 @@ class Module {
     }
     section(out, 4, tables_);
     section(out, 5, memories_);
+    section(out, 13, tags_);
     section(out, 7, exports_);
     if (!start_.empty()) raw_section(out, 8, start_);
     section(out, 9, elems_);
@@ -188,7 +194,7 @@ class Module {
     raw_section(out, id, payload);
   }
 
-  std::vector<Bytes> types_, imports_, tables_, memories_, exports_, elems_, datas_;
+  std::vector<Bytes> types_, imports_, tables_, memories_, tags_, exports_, elems_, datas_;
   std::vector<Func> funcs_;
   Bytes start_;
   u32 num_imported_funcs_ = 0;

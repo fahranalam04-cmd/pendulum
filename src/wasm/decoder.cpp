@@ -334,7 +334,18 @@ class ModuleDecoder {
 
   void table_section(Reader& s) {
     const u32 n = read_count(s);
-    for (u32 i = 0; i < n; ++i) m_->tables.push_back(read_tabletype(s, f_));
+    for (u32 i = 0; i < n; ++i) {
+      // 0x40 0x00 introduces a table with an explicit initialiser expression.
+      if (f_.table_initializers && s.peek() == 0x40) {
+        s.byte();
+        if (s.byte() != 0x00) s.fail("malformed table");
+        m_->tables.push_back(read_tabletype(s, f_));
+        m_->table_inits.push_back(read_const_expr(s, f_));
+      } else {
+        m_->tables.push_back(read_tabletype(s, f_));
+        m_->table_inits.emplace_back();
+      }
+    }
   }
 
   void memory_section(Reader& s) {

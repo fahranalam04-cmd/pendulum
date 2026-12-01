@@ -93,14 +93,6 @@
       "tier": "wg-3.0",
       "category": "proposal:function-references",
       "match": {
-        "file": "global.wast"
-      },
-      "reason": "Proposal not implemented: typed function references."
-    },
-    {
-      "tier": "wg-3.0",
-      "category": "proposal:function-references",
-      "match": {
         "file": "linking.wast"
       },
       "reason": "Proposal not implemented: typed function references."
@@ -171,35 +163,41 @@
     },
     {
       "tier": "wg-3.0",
-      "category": "proposal:exception-handling",
-      "match": {
-        "file": "exceptions/*.wast"
-      },
-      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
-    },
-    {
-      "tier": "wg-3.0",
-      "category": "proposal:exception-handling",
-      "match": {
-        "file": "imports.wast"
-      },
-      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
-    },
-    {
-      "tier": "wg-3.0",
-      "category": "proposal:exception-handling",
-      "match": {
-        "file": "instance.wast"
-      },
-      "reason": "Proposal not implemented: exception handling (tags, try_table, throw)."
-    },
-    {
-      "tier": "wg-3.0",
       "category": "proposal:relaxed-simd",
       "match": {
         "file": "relaxed-simd/*.wast"
       },
       "reason": "Proposal not implemented: relaxed SIMD."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:function-references",
+      "match": {
+        "file": "exceptions/try_table.wast",
+        "lines": [
+          393,
+          437,
+          438,
+          439,
+          440,
+          441
+        ]
+      },
+      "reason": "The module at line 393 declares a tag with a typed function reference parameter, (ref $t); the five assertions that follow act on that module. Typed function references are not implemented."
+    },
+    {
+      "tier": "wg-3.0",
+      "category": "proposal:gc",
+      "match": {
+        "file": "exceptions/tag.wast",
+        "lines": [
+          30,
+          38,
+          40,
+          49
+        ]
+      },
+      "reason": "These modules declare their types in a recursion group (rec), which is GC proposal syntax; line 38 registers the module from line 30. GC types are not implemented."
     }
   ]
 }

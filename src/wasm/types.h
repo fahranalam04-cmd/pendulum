@@ -106,6 +106,9 @@ struct Features {
   bool multi_memory = false;
   bool memory64 = false;
   bool exceptions = false;
+  // The one part of the typed-function-references proposal implemented so
+  // far: a table may carry an initialiser expression for its elements.
+  bool table_initializers = false;
 
   static constexpr Features wasm2() { return {}; }
   // Every 3.0 proposal this build implements.
@@ -115,6 +118,8 @@ struct Features {
     f.extended_const = true;
     f.multi_memory = true;
     f.memory64 = true;
+    f.exceptions = true;
+    f.table_initializers = true;
     return f;
   }
 };
