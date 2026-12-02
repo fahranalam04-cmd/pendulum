@@ -161,7 +161,7 @@ def main() -> int:
 
     if not args.no_report:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True,
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO, capture_output=True,
                                     text=True).stdout.strip())
         report = {
             "meta": {

@@ -398,7 +398,7 @@ def main() -> int:
 
     if not args.no_report and not partial:
         commit = run(["git", "rev-parse", "HEAD"], cwd=REPO).stdout.strip()
-        dirty = bool(run(["git", "status", "--porcelain"], cwd=REPO).stdout.strip())
+        dirty = bool(run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO).stdout.strip())
         report_path = pathlib.Path(args.report)
         report = {}
         if report_path.exists():

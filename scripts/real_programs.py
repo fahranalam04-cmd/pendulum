@@ -192,7 +192,7 @@ def main() -> int:
     full_run = not args.only
     if full_run and not args.no_report:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True,
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO, capture_output=True,
                                     text=True).stdout.strip())
         programs = {}
         for name, prog in MANIFEST["programs"].items():

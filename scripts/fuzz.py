@@ -311,7 +311,7 @@ def main() -> int:
         path = pathlib.Path(args.report)
         report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=REPO, capture_output=True,
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO, capture_output=True,
                                     text=True).stdout.strip())
         result["meta"] = {
             "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
