@@ -120,8 +120,10 @@ def main() -> int:
 
     # The suite's runner is started from the suite's own directory, so an
     # interpreter given as a relative path must be made absolute first.
+    # abspath, not resolve(): a virtual environment's interpreter is a symbolic
+    # link to the system one, and following the link loses the environment.
     if pathlib.Path(args.python).exists():
-        args.python = str(pathlib.Path(args.python).resolve())
+        args.python = os.path.abspath(args.python)
 
     suite = data_dir() / "wasi-testsuite"
     if not (suite / "run-tests").exists():

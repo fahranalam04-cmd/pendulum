@@ -112,6 +112,9 @@ jobs:
           python3 scripts/fetch_wasi_testsuite.py
           python3 -m venv .venv
           .venv/bin/python -m pip install --quiet -r .data/wasi-testsuite/test-runner/requirements.txt
+          .venv/bin/python --version
+          .venv/bin/python -m pip list
+          .venv/bin/python -c "import colorama, requests; print('runner requirements import')"
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
