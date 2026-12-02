@@ -343,7 +343,12 @@ def main() -> int:
     ap.add_argument("--no-report", action="store_true")
     ap.add_argument("--report", default=str(REPO / "reports" / "conformance.json"))
     ap.add_argument("--engine", default="reference",
-                    help="engine label recorded in the report")
+                    help="engine to run (passed to the runner as --engine) and the name of its "
+                         "entry in the report. For any engine but the reference engine, every "
+                         "file's step count is compared with the reference entry of the report.")
+    ap.add_argument("--expect-step-mismatch", action="store_true",
+                    help="negative control for the step comparison: succeed only if every "
+                         "command passes and yet a step count differs from the reference engine's")
     ap.add_argument("--runner-arg", action="append", default=[],
                     help="extra argument passed to the runner (repeatable)")
     ap.add_argument("--show-failures", type=int, default=25)
@@ -363,6 +368,9 @@ def main() -> int:
         args.runner = str(runner.resolve())
 
     skips = load_skips()
+    user_runner_args = list(args.runner_arg)
+    if args.engine != "reference":
+        args.runner_arg = ["--engine", args.engine] + args.runner_arg
     tiers = args.tier or list(PINS["tiers"])
     results = {}
     for name in tiers:
@@ -371,8 +379,42 @@ def main() -> int:
         print("denominators match the pins")
         return 0
 
-    partial = bool(args.file) or bool(args.runner_arg)
+    partial = bool(args.file) or bool(user_runner_args)
     ok = True
+
+    # The step oracle: an engine other than the reference engine must take
+    # exactly the reference engine's number of steps on every file.
+    step_mismatches = 0
+    if args.engine != "reference":
+        report_path = pathlib.Path(args.report)
+        reference = {}
+        if report_path.exists():
+            reference = json.loads(report_path.read_text(encoding="utf-8")).get(
+                "engines", {}).get("reference", {})
+        for name, res in results.items():
+            ref_files = reference.get("tiers", {}).get(name, {}).get("per_file")
+            if not ref_files:
+                print(f"{name}: no reference-engine entry in {report_path} to compare steps with; "
+                      f"run the reference engine first", file=sys.stderr)
+                ok = False
+                continue
+            mismatches = [{"file": f, "steps": p["steps"], "reference_steps": ref_files[f]["steps"]}
+                          for f, p in sorted(res["per_file"].items())
+                          if f not in ref_files or p["steps"] != ref_files[f]["steps"]]
+            res["step_comparison"] = {
+                "against": "the reference engine's entry in this report",
+                "reference_git_commit": reference.get("meta", {}).get("git_commit"),
+                "files_compared": len(res["per_file"]),
+                "files_with_a_different_step_count": len(mismatches),
+                "mismatches": mismatches,
+            }
+            step_mismatches += len(mismatches)
+            print(f"{name}: step counts equal to the reference engine's on "
+                  f"{len(res['per_file']) - len(mismatches)} of {len(res['per_file'])} files")
+            for mm in mismatches[:args.show_failures]:
+                print(f"  STEPS DIFFER {mm['file']}: {mm['steps']} here, {mm['reference_steps']} on the reference engine")
+        if step_mismatches:
+            ok = False
     # A rule that matches nothing is stale and must be removed. Only checked
     # on a full run of the tiers the rule applies to.
     if not args.file:
@@ -389,6 +431,13 @@ def main() -> int:
                   f"known failures now pass; remove them from the skip list",
                   file=sys.stderr)
             ok = False
+
+    if args.expect_step_mismatch:
+        failed = sum(r["totals"]["failed"] for r in results.values())
+        caught = step_mismatches > 0 and failed == 0
+        print(f"negative control for the step comparison: {failed} commands failed, "
+              f"{step_mismatches} files differ in step count ({'caught' if caught else 'NOT caught'})")
+        return 0 if caught else 1
 
     if args.expect_failures:
         failed = sum(r["totals"]["failed"] for r in results.values())

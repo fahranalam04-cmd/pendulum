@@ -2,15 +2,15 @@
  "engines": {
   "reference": {
    "meta": {
-    "date": "2026-12-02T03:56:39+00:00",
+    "date": "2026-12-02T09:58:53+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.1.0 (reference engine)",
-    "git_commit": "14d6bf23a88717dd4d3fdb01e0d30e111d891ef7",
-    "git_dirty": false,
+    "git_commit": "4bee8379b0d007b697ff811f5c7a62bac3d5c3da",
+    "git_dirty": true,
     "command": "python scripts/conformance.py --runner build/pendulum-spectest"
    },
    "tiers": {
@@ -1309,7 +1309,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 8.6,
+     "elapsed_seconds": 9.2,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
