@@ -481,8 +481,13 @@ seeds and runs each on Pendulum and on wasmtime.
   never depends on either engine's own limits (the first campaign lacked this
   requirement and paid for it in timeouts; see the build log); modules canonicalise NaNs
   themselves and wasmtime is configured to as well; every module terminates
-  by construction (a fuel counter compiled into it), so no timeout is part of
-  the comparison.
+  by construction (a counter compiled into it by the generator, shared by all
+  calls on the module and started at 10,000; the generator's default of 100
+  turned out to end almost every call at once), so no timeout is part of the
+  comparison.
+- **Depth is reported, not assumed.** The report records the instructions
+  Pendulum executed and how calls ended. A count of modules or calls says
+  little by itself.
 - **Not every difference is a bug.** Stack depth is implementation-defined,
   so a stack-exhaustion trap on either side ends the comparison for that
   module and is counted as *incomparable*. A module Pendulum refuses as

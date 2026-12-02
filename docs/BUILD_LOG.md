@@ -166,3 +166,21 @@ wasmtime's are different numbers, which the specification allows. The lesson
 for the harness: a timeout is an outcome that needs an explanation, and
 "unbounded growth" belongs in the generator's configuration, not in luck.
 The generator now requires a declared maximum on every memory and table.
+
+**The fuzzer could not find two of its three planted bugs, and "calls
+compared" had been hiding why.** With the generator fixed (revision 2), the
+planted `br_table` bug was found after 111 modules, but the planted
+`i32.load16_s` and `min` bugs were not found in 20,000 modules each, although
+the spec suite catches both with a handful of commands. The first explanation
+written down was a guess about operand values. A review pointed at something
+already visible in the transcripts: `wasm-tools smith --ensure-termination`
+compiles a counter into each module, the counter starts at 100, and it is a
+global shared by every call the harness makes on that module. The first call
+or two used it up and every later call trapped after three instructions, so
+hundreds of thousands of "calls compared" were mostly comparisons of the same
+immediate trap. The generator has a `--fuel` option (missed at first because
+the option listing had been filtered for lines beginning with `--`, and this
+one has a short form). Revision 3 sets it to 10,000, and the fuzz report now
+records instructions executed and how calls ended, not just how many there
+were. Revision 3's results on the planted bugs are reported next to revision
+2's, with the caveat that the change was made after seeing the failures.
