@@ -144,3 +144,25 @@ cannot trap, which runs much deeper.
 test modules (`test_set`, 644 tests) took about ten minutes on the reference
 engine against six seconds on wasmtime's JIT. Correct, and far from usable;
 milestone 3 is the answer.
+
+**Real programs matched on the first run against the frozen list.** The list
+of 44 invocations was committed before Pendulum saw it, and the script was
+first checked with wasmtime in both roles. Pendulum then matched wasmtime on
+44 of 44: stdout, stderr, exit code and every file left behind, including
+thirteen of CPython's own test modules, a SQLite database file and the
+binaries `wat2wasm` wrote.
+
+**Nineteen fuzz modules timed out, and the timeouts were hiding a difference
+in limits.** The first campaign ended with no divergence but 19 modules where
+one side ran past the two-minute limit. Eighteen declare a memory with no
+maximum and call `memory.grow`: the generator's size options bound what a
+module declares, not what it may grow to, so those memories reached gigabytes
+and the per-call state hash, not the engines, was what took minutes. Capping
+Pendulum's memory at 16 MiB makes each of them finish in about a second. The
+nineteenth has no `memory.grow` at all, only a `table.grow` on a table with no
+maximum; Pendulum finishes it in milliseconds while wasmtime's side was
+stopped after four minutes holding 5.8 GB. Pendulum's table limit and
+wasmtime's are different numbers, which the specification allows. The lesson
+for the harness: a timeout is an outcome that needs an explanation, and
+"unbounded growth" belongs in the generator's configuration, not in luck.
+The generator now requires a declared maximum on every memory and table.

@@ -476,8 +476,10 @@ seeds and runs each on Pendulum and on wasmtime.
   reflection aborts on `v128` and borrowing Pendulum's decoder would make the
   oracle depend on the thing under test.
 - **Same semantics on both sides.** The generator is restricted to
-  implemented features and to modules without imports; memories are capped
-  at 1 MiB so growth never depends on a host limit; modules canonicalise NaNs
+  implemented features and to modules without imports; every memory and
+  table must declare a maximum (at most 1 MiB and 1,000 elements), so growth
+  never depends on either engine's own limits (the first campaign lacked this
+  requirement and paid for it in timeouts; see the build log); modules canonicalise NaNs
   themselves and wasmtime is configured to as well; every module terminates
   by construction (a fuel counter compiled into it), so no timeout is part of
   the comparison.
