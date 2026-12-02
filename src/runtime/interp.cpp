@@ -25,6 +25,7 @@ namespace planted {
 bool min_ignores_zero_sign = false;
 bool load16_s_zero_extends = false;
 bool br_table_wrong_default = false;
+Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
   if (n == "min-zero-sign") return min_ignores_zero_sign = true;
@@ -74,6 +75,10 @@ inline void set_v128(u64* p, const V128& v) { std::memcpy(p, v.bytes, 16); }
 
 template <class F>
 inline F min_op(F a, F b) {
+#if defined(PENDULUM_PLANTED_BUGS)
+  ++planted::observed.min_executed;
+  if (a == b && std::signbit(a) != std::signbit(b)) ++planted::observed.min_zeros_of_opposite_sign;
+#endif
   if (planted::min_ignores_zero_sign && a == b) return a;
   return num::fmin(a, b);
 }
@@ -377,6 +382,10 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         const u32 index = static_cast<u32>(*--sp);
         const u32 count = static_cast<u32>(ins.b);  // labels plus the default
         u32 chosen = index < count - 1 ? index : count - 1;
+#if defined(PENDULUM_PLANTED_BUGS)
+        ++planted::observed.br_table_executed;
+        if (index >= count - 1 && count >= 2) ++planted::observed.br_table_index_out_of_range;
+#endif
         if (planted::br_table_wrong_default && index >= count - 1 && count >= 2) chosen = count - 2;
         branch = &code->branches[ins.a + chosen];
         goto do_branch;
@@ -529,6 +538,10 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         EFFECTIVE_ADDRESS(mem, sp[-1], 2);
         i16 v;
         std::memcpy(&v, mem.read_ptr(ea), 2);
+#if defined(PENDULUM_PLANTED_BUGS)
+        ++planted::observed.load16_s_executed;
+        if (v < 0) ++planted::observed.load16_s_top_bit_set;
+#endif
         sp[-1] = planted::load16_s_zero_extends ? to_slot<u32>(static_cast<u16>(v))
                                                 : to_slot<i32>(static_cast<i32>(v));
         break;

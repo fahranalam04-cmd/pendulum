@@ -191,6 +191,17 @@ int main(int argc, char** argv) {
     }
     ++ordinal;
   }
+#if defined(PENDULUM_PLANTED_BUGS)
+  // A comment line (not compared): how often this module's execution was in
+  // a situation where each planted bug would have changed a result.
+  std::printf("# observable load16_s %llu/%llu min %llu/%llu br_table %llu/%llu\n",
+              static_cast<unsigned long long>(planted::observed.load16_s_top_bit_set),
+              static_cast<unsigned long long>(planted::observed.load16_s_executed),
+              static_cast<unsigned long long>(planted::observed.min_zeros_of_opposite_sign),
+              static_cast<unsigned long long>(planted::observed.min_executed),
+              static_cast<unsigned long long>(planted::observed.br_table_index_out_of_range),
+              static_cast<unsigned long long>(planted::observed.br_table_executed));
+#endif
   std::printf("done\n");
   return 0;
 }

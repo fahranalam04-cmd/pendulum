@@ -6,9 +6,25 @@
 // PENDULUM_PLANTED_BUGS is defined and are off unless a test turns one on.
 #pragma once
 
+#include <cstdint>
+
 namespace pendulum::planted {
 
 #if defined(PENDULUM_PLANTED_BUGS)
+// How often an execution could have told each planted bug apart from correct
+// behaviour, whether or not the bug is switched on. A checker that never
+// reaches these situations cannot find the bug, however many inputs it runs;
+// the counters let that be measured instead of guessed.
+struct Observability {
+  std::uint64_t load16_s_executed = 0;
+  std::uint64_t load16_s_top_bit_set = 0;    // the only case where the bug changes the result
+  std::uint64_t min_executed = 0;
+  std::uint64_t min_zeros_of_opposite_sign = 0;  // likewise
+  std::uint64_t br_table_executed = 0;
+  std::uint64_t br_table_index_out_of_range = 0;  // likewise (with at least two entries)
+};
+extern Observability observed;
+
 // f32.min / f64.min return the first operand when the operands compare equal,
 // so min(+0, -0) is +0 instead of -0.
 extern bool min_ignores_zero_sign;
