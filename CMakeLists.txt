@@ -60,6 +60,8 @@ add_library(pendulum STATIC
   src/runtime/store.cpp
   src/runtime/linker.cpp
   src/runtime/interp.cpp
+  src/runtime/fast_translate.cpp
+  src/runtime/fast_run.cpp
   src/runtime/exec.cpp
   src/wasi/hostfs_win.cpp
   src/wasi/hostfs_posix.cpp

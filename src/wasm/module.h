@@ -91,10 +91,17 @@ struct LocalGroup {
 // exhaustion); it keeps every slot offset inside 32 bits.
 inline constexpr u64 kMaxFrameSlots = 0x7FFF'FFFF;
 
+inline constexpr u32 kUnreachableHeight = 0xFFFF'FFFF;
+
 // The executable form of one function, produced by the validator.
 struct Code {
   std::vector<Instr> instrs;
   std::vector<u32> offsets;  // byte offset of each instruction in the binary
+  // Frame-relative height of the operand stack (in slots, locals included)
+  // just before each instruction, or kUnreachableHeight for an instruction
+  // the validator found unreachable. The fast engine's translator and its
+  // exits rely on it; the validator is the only place that computes it.
+  std::vector<u32> heights;
   std::vector<BranchTarget> branches;  // br_table entries and catch clauses
   std::vector<Handler> handlers;       // exception handlers, see Handler
   std::vector<CatchEntry> catches;

@@ -1,5 +1,7 @@
 #include "runtime/exec.h"
 
+#include "runtime/fast.h"
+
 #include <algorithm>
 #include <new>
 #include <optional>
@@ -126,7 +128,7 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
     out.trap = enter_function(store, *t, func_addr);
   }
   while (out.trap == Trap::None) {
-    const RunResult r = run_reference(store, *t, step_limit);
+    const RunResult r = run_engine(store, *t, step_limit);
     if (r.status == RunStatus::Finished) break;
     if (r.status == RunStatus::Trapped) {
       out.trap = r.trap;

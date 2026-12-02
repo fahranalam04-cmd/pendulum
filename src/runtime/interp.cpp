@@ -16,6 +16,7 @@
 #include "runtime/numeric.h"
 #include "runtime/planted.h"
 #include "runtime/simd.h"
+#include "runtime/slot_conv.h"
 #include "runtime/thread.h"
 
 namespace pendulum {
@@ -25,12 +26,16 @@ namespace planted {
 bool min_ignores_zero_sign = false;
 bool load16_s_zero_extends = false;
 bool br_table_wrong_default = false;
+bool fast_branch_signedness = false;
+bool fast_fused_branch_steps = false;
 Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
   if (n == "min-zero-sign") return min_ignores_zero_sign = true;
   if (n == "load16-s-zero-extends") return load16_s_zero_extends = true;
   if (n == "br-table-default") return br_table_wrong_default = true;
+  if (n == "fast-branch-signedness") return fast_branch_signedness = true;
+  if (n == "fast-fused-branch-steps") return fast_fused_branch_steps = true;
   return false;
 }
 #else
@@ -39,32 +44,6 @@ bool enable(const char*) { return false; }
 }  // namespace planted
 
 namespace {
-
-// Slot <-> typed value. Slots hold i32 and f32 zero-extended; floats are
-// bit patterns.
-template <class T>
-inline T from_slot(u64 s) {
-  if constexpr (std::is_same_v<T, f32>) {
-    return std::bit_cast<f32>(static_cast<u32>(s));
-  } else if constexpr (std::is_same_v<T, f64>) {
-    return std::bit_cast<f64>(s);
-  } else {
-    return static_cast<T>(s);
-  }
-}
-
-template <class T>
-inline u64 to_slot(T v) {
-  if constexpr (std::is_same_v<T, f32>) {
-    return std::bit_cast<u32>(v);
-  } else if constexpr (std::is_same_v<T, f64>) {
-    return std::bit_cast<u64>(v);
-  } else if constexpr (sizeof(T) == 8) {
-    return static_cast<u64>(v);
-  } else {
-    return static_cast<u32>(v);  // zero-extend, including from i32
-  }
-}
 
 inline V128 v128_at(const u64* p) {
   V128 v;
@@ -1116,6 +1095,10 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
     if (match.with_ref) *sp++ = exn_ref;
     pc = match.target->target;
     ++steps;
+    if (t.frames.size() <= t.yield_depth) {
+      SAVE();
+      return RunResult{RunStatus::Yielded, Trap::None};
+    }
     continue;
   }
 
@@ -1131,6 +1114,10 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       return RunResult{RunStatus::Finished, Trap::None};
     }
     load_frame();
+    if (t.frames.size() <= t.yield_depth) {
+      SAVE();
+      return RunResult{RunStatus::Yielded, Trap::None};
+    }
     continue;
   }
   }

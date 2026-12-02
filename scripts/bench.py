@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Benchmark harness for gate G3.
+
+Runs every (engine, workload) pair of bench/benchmarks.json the fixed number
+of times, checks each run's output against wasmtime's, and writes
+reports/benchmarks.json with the median, minimum and maximum of every pair,
+the ratios between engines and the three fixed targets as met or missed.
+
+The procedure is in bench/README.md and is not configurable here except for
+which engines and workloads to run (partial runs do not write the report
+unless --report is given). The script re-executes itself under
+`with-bench-lock.sh` when that is on PATH, so that nothing else on the
+machine is benchmarking at the same time.
+
+Usage:
+  python scripts/bench.py --pendulum build/pendulum [--only-engines a,b] [--only-workloads x,y]
+  python scripts/bench.py --pendulum build/pendulum --ablation   # the engine configurations
+
+Baseline binaries are found through these options or environment variables:
+  --wasm3 / WASM3, --iwasm-classic / IWASM_CLASSIC, --iwasm-fast / IWASM_FAST,
+  --wasmi / WASMI, --wasmtime / WASMTIME (default: on PATH).
+An engine whose binary is not found is recorded as not run.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import math
+import os
+import pathlib
+import platform
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+
+REPO = pathlib.Path(__file__).resolve().parent.parent
+SPEC = json.loads((REPO / "bench" / "benchmarks.json").read_text(encoding="utf-8"))
+RUNS = SPEC["procedure"]["runs"]
+TIMEOUT_S = SPEC["procedure"]["timeout_seconds"]
+
+# Engine configurations of Pendulum for the ablation, slowest design first.
+# Each is a set of `pendulum run` options; see docs/DESIGN.md section 6a.
+ABLATION = {name: ["--engine", name]
+            for name in ("reference", "fast-switch-plain", "fast-switch", "fast-goto", "fast-tail")}
+
+
+def data_dir() -> pathlib.Path:
+    return pathlib.Path(os.environ.get("PENDULUM_DATA", REPO / ".data"))
+
+
+def find_exe(given: str | None) -> str | None:
+    if not given:
+        return None
+    p = pathlib.Path(given)
+    for cand in (p, p.with_suffix(".exe")):
+        if cand.exists():
+            return os.path.abspath(cand)
+    return shutil.which(given)
+
+
+def version_line(cmd) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        return (r.stdout or r.stderr).strip().splitlines()[0]
+    except Exception:  # noqa: BLE001 - any failure just means "unknown"
+        return "unavailable"
+
+
+class Engine:
+    """How to start one engine. `style` says how it is given a directory:
+    'map' engines mount it at / (guest paths are /name); 'cwd' engines are
+    started inside it (guest paths are relative names)."""
+
+    def __init__(self, name, exe, style, prefix=(), dir_flag=None, env_flag=None, can_env=True, extra=()):
+        self.name, self.exe, self.style = name, exe, style
+        self.prefix, self.dir_flag, self.env_flag = list(prefix), dir_flag, env_flag
+        self.can_env, self.extra = can_env, list(extra)
+
+    def command(self, workload: dict, realprog: pathlib.Path):
+        """Returns (argv, cwd, stdin_path) or (None, reason, None)."""
+        def host(ref: str) -> pathlib.Path:
+            assert ref.startswith("@realprog/")
+            return realprog / ref[len("@realprog/"):]
+
+        program = host(workload["program"])
+        argv = [self.exe] + self.prefix + self.extra
+        cwd = None
+        if "dir" in workload:
+            d = host(workload["dir"])
+            if self.style == "map":
+                argv += self.dir_flag(str(d))
+            else:
+                cwd = str(d)
+                if self.dir_flag:
+                    argv += self.dir_flag(".")
+        if workload.get("env"):
+            if not self.can_env:
+                return None, "this engine's command line cannot set guest environment variables", None
+            for k, v in workload["env"].items():
+                argv += self.env_flag(k, v)
+        argv.append(str(program))
+        for a in workload["args"]:
+            if a.startswith("@file:"):
+                argv.append((REPO / "bench" / a[len("@file:"):]).read_text(encoding="utf-8"))
+            elif a.startswith("@guest:"):
+                name = a[len("@guest:"):]
+                argv.append("/" + name if self.style == "map" else name)
+            else:
+                argv.append(a)
+        stdin = host(workload["stdin"]) if "stdin" in workload else None
+        return argv, cwd, stdin
+
+
+def engines(args) -> dict[str, Engine | None]:
+    wt = find_exe(args.wasmtime)
+    pend = find_exe(args.pendulum)
+    out: dict[str, Engine | None] = {}
+
+    def pendulum(name, flags):
+        out[name] = Engine(name, pend, "map", prefix=["run"] + flags,
+                           dir_flag=lambda d: ["--dir", d + "::/"], env_flag=lambda k, v: ["--env", f"{k}={v}"]) if pend else None
+
+    if args.ablation:
+        for name, flags in ABLATION.items():
+            pendulum("pendulum:" + name, flags)
+    else:
+        pendulum("pendulum-fast", ["--engine", "fast"])
+        pendulum("pendulum-reference", ["--engine", "reference"])
+        w3 = find_exe(args.wasm3)
+        out["wasm3"] = Engine("wasm3", w3, "cwd", can_env=False) if w3 else None
+        for name, exe in (("wamr-classic", find_exe(args.iwasm_classic)), ("wamr-fast", find_exe(args.iwasm_fast))):
+            # Started inside the directory: on Windows, iwasm's --map-dir only
+            # resolves guest paths when the mapped directory is also the
+            # working directory.
+            out[name] = Engine(name, exe, "cwd", extra=["--stack-size=4194304"],
+                               dir_flag=lambda d: [f"--dir={d}"],
+                               env_flag=lambda k, v: [f"--env={k}={v}"]) if exe else None
+        wi = find_exe(args.wasmi)
+        out["wasmi"] = Engine("wasmi", wi, "cwd", dir_flag=lambda d: ["--dir", d],
+                              env_flag=lambda k, v: ["--env", f"{k}={v}"]) if wi else None
+        for name, extra in (("wasmtime-pulley", ["--target", "pulley64"]), ("wasmtime-cranelift", [])):
+            out[name] = Engine(name, wt, "map", prefix=["run"] + extra, dir_flag=lambda d: ["--dir", d + "::/"],
+                               env_flag=lambda k, v: ["--env", f"{k}={v}"]) if wt else None
+    return out
+
+
+SCORE = re.compile(rb"CoreMark 1\.0 : ([0-9.]+)")
+
+
+def run_once(engine: Engine, workload: dict, realprog: pathlib.Path):
+    argv, cwd, stdin = engine.command(workload, realprog)
+    if argv is None:
+        return {"status": "cannot-run", "reason": cwd}
+    t0 = time.perf_counter()
+    try:
+        with (open(stdin, "rb") if stdin else open(os.devnull, "rb")) as fin:
+            r = subprocess.run(argv, cwd=cwd, stdin=fin, capture_output=True, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return {"status": "timeout", "seconds": TIMEOUT_S}
+    seconds = time.perf_counter() - t0
+    res = {"status": "ok", "seconds": seconds, "exit": r.returncode, "stdout": r.stdout, "stderr": r.stderr[-300:]}
+    if workload["kind"] == "score":
+        m = SCORE.search(r.stdout)
+        if not m or b"Correct operation validated" not in r.stdout:
+            res["status"] = "failed"
+        else:
+            res["score"] = float(m.group(1))
+    return res
+
+
+def summarise(values: list[float]) -> dict:
+    return {"median": statistics.median(values), "min": min(values), "max": max(values), "runs": values}
+
+
+def machine() -> dict:
+    info = {"machine": platform.machine(), "processor": platform.processor(), "os": platform.platform(),
+            "logical_cpus": os.cpu_count(), "python": platform.python_version()}
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                  "(Get-CimInstance Win32_Processor).Name; "
+                                  "[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory/1GB)"],
+                                 capture_output=True, text=True, timeout=30).stdout.strip().splitlines()
+            info["cpu_name"], info["ram_gb"] = out[0].strip(), int(out[1])
+        except Exception:  # noqa: BLE001
+            pass
+    return info
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--pendulum", required=True)
+    ap.add_argument("--wasmtime", default=os.environ.get("WASMTIME", "wasmtime"))
+    ap.add_argument("--wasm3", default=os.environ.get("WASM3"))
+    ap.add_argument("--iwasm-classic", default=os.environ.get("IWASM_CLASSIC"))
+    ap.add_argument("--iwasm-fast", default=os.environ.get("IWASM_FAST"))
+    ap.add_argument("--wasmi", default=os.environ.get("WASMI"))
+    ap.add_argument("--ablation", action="store_true", help="measure Pendulum's engine configurations instead")
+    ap.add_argument("--only-engines")
+    ap.add_argument("--only-workloads")
+    ap.add_argument("--runs", type=int, default=RUNS, help="for trial runs only; the report requires the fixed number")
+    ap.add_argument("--report")
+    args = ap.parse_args()
+
+    # Serialise with every other benchmark on the machine.
+    lock = shutil.which("with-bench-lock.sh")
+    if lock and not os.environ.get("PENDULUM_BENCH_LOCKED"):
+        env = dict(os.environ, PENDULUM_BENCH_LOCKED="1")
+        bash = shutil.which("bash") or "bash"
+        return subprocess.call([bash, lock, sys.executable, *sys.argv], env=env)
+    locked = bool(os.environ.get("PENDULUM_BENCH_LOCKED"))
+
+    realprog = data_dir() / "realprog"
+    if not (realprog / "bench" / "coremark.wasm").exists():
+        sys.exit(f"{realprog}/bench is missing: run scripts/fetch_real_programs.py first")
+    all_engines = engines(args)
+    names = [n for n in all_engines if not args.only_engines or n in args.only_engines.split(",")]
+    workloads = {k: v for k, v in SPEC["workloads"].items()
+                 if not args.only_workloads or k in args.only_workloads.split(",")}
+    if args.ablation and not args.only_workloads:
+        workloads = {k: SPEC["workloads"][k] for k in ("coremark", "sqlite")}
+
+    # The expected output of every workload comes from wasmtime's JIT.
+    oracle_exe = find_exe(args.wasmtime)
+    oracle = Engine("oracle", oracle_exe, "map", prefix=["run"], dir_flag=lambda d: ["--dir", d + "::/"],
+                    env_flag=lambda k, v: ["--env", f"{k}={v}"]) if oracle_exe else None
+    expected = {}
+    for wname, w in workloads.items():
+        if w["kind"] == "time" and oracle:
+            expected[wname] = run_once(oracle, w, realprog).get("stdout")
+
+    results: dict[str, dict] = {}
+    for ename in names:
+        eng = all_engines[ename]
+        results[ename] = {}
+        for wname, w in workloads.items():
+            if eng is None:
+                results[ename][wname] = {"status": "not-run", "reason": "binary not found"}
+                continue
+            values, cell = [], None
+            for _ in range(args.runs):
+                r = run_once(eng, w, realprog)
+                if r["status"] == "timeout":
+                    # Recorded as a bound; the remaining runs are not attempted.
+                    cell = {"status": "timeout", "at_least_seconds": TIMEOUT_S,
+                            "runs_completed_before_it": values}
+                    break
+                if r["status"] != "ok":
+                    reason = r.get("reason") or (r.get("stderr") or b"").decode("utf-8", "replace")[-200:]
+                    cell = {"status": r["status"], "reason": reason}
+                    break
+                if w["kind"] == "time" and wname in expected and r["stdout"] != expected[wname]:
+                    cell = {"status": "wrong-output",
+                            "reason": f"exit {r['exit']}; output differs from wasmtime's: "
+                                      + r["stderr"].decode("utf-8", "replace")[-200:]}
+                    break
+                values.append(r["score"] if w["kind"] == "score" else r["seconds"])
+            if cell is None:
+                cell = {"status": "ok", "unit": "iterations/s" if w["kind"] == "score" else "seconds",
+                        **summarise(values)}
+            results[ename][wname] = cell
+            if cell["status"] == "ok":
+                shown = f"median {cell['median']:.3f} (min {cell['min']:.3f}, max {cell['max']:.3f}) {cell['unit']}"
+            elif cell["status"] == "timeout":
+                shown = f"timeout: stopped after {TIMEOUT_S} s"
+            else:
+                shown = f"{cell['status']}: {str(cell.get('reason'))[:120]}"
+            print(f"{ename:24} {wname:9} {shown}", flush=True)
+
+    def speedup(a: str, b: str, wname: str) -> float | None:
+        """How many times faster engine a is than engine b on a workload. If b
+        was stopped at the timeout, the timeout stands in for its time, so the
+        result is a lower bound (see is_bound)."""
+        ca, cb = results.get(a, {}).get(wname), results.get(b, {}).get(wname)
+        if not ca or not cb or ca["status"] != "ok":
+            return None
+        if cb["status"] == "timeout":
+            return TIMEOUT_S / ca["median"]
+        if cb["status"] != "ok":
+            return None
+        if SPEC["workloads"][wname]["kind"] == "score":
+            return ca["median"] / cb["median"]
+        return cb["median"] / ca["median"]
+
+    def is_bound(b: str, wname: str) -> bool:
+        return results.get(b, {}).get(wname, {}).get("status") == "timeout"
+
+    def gm(ratios: dict):
+        return math.exp(sum(math.log(r) for r in ratios.values()) / len(ratios)) if ratios else None
+
+    def geomean(a: str, b: str):
+        ratios = {w: speedup(a, b, w) for w in workloads}
+        used = {w: r for w, r in ratios.items() if r}
+        if not used:
+            return None
+        bounds = sorted(w for w in used if is_bound(b, w))
+        out = {"geometric_mean_speedup": gm(used), "workloads_used": sorted(used),
+               "per_workload": {w: round(r, 4) for w, r in used.items()}}
+        if bounds:
+            # The other engine was stopped at the timeout on these, so their
+            # ratios, and with them the mean, are lower bounds.
+            out["is_lower_bound_because_of_timeouts_on"] = bounds
+            out["geometric_mean_speedup_without_those"] = gm({w: r for w, r in used.items() if w not in bounds})
+        return out
+
+    summary = {}
+    if not args.ablation:
+        me = "pendulum-fast"
+        summary["pendulum_fast_versus"] = {b: geomean(me, b) for b in names if b != me}
+        cm_vs_classic = speedup(me, "wamr-classic", "coremark")
+        gm_vs_classic = geomean(me, "wamr-classic")
+        cm_vs_wasm3 = speedup(me, "wasm3", "coremark")
+        summary["targets"] = {
+            "beat WAMR classic on CoreMark": {"ratio": cm_vs_classic, "met": bool(cm_vs_classic and cm_vs_classic > 1)},
+            "beat WAMR classic on the geometric mean": {
+                "ratio": gm_vs_classic and gm_vs_classic["geometric_mean_speedup"],
+                "workloads_used": gm_vs_classic and gm_vs_classic["workloads_used"],
+                "met": bool(gm_vs_classic and gm_vs_classic["geometric_mean_speedup"] > 1)},
+            "at least 70% of wasm3 on CoreMark": {"ratio": cm_vs_wasm3, "met": bool(cm_vs_wasm3 and cm_vs_wasm3 >= 0.7)},
+        }
+        for k, v in summary["targets"].items():
+            print(f"target: {k}: {'MET' if v['met'] else 'MISSED'} (ratio {v['ratio']})")
+    else:
+        base = "pendulum:reference"
+        summary["speedup_over_reference"] = {n: {w: speedup(n, base, w) for w in workloads} for n in names}
+
+    full = not args.only_engines and not args.only_workloads and args.runs == RUNS
+    if args.report or full:
+        path = pathlib.Path(args.report or REPO / "reports" / ("ablation.json" if args.ablation else "benchmarks.json"))
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO,
+                                    capture_output=True, text=True).stdout.strip())
+        versions = {}
+        for ename in names:
+            eng = all_engines[ename]
+            if eng is not None:
+                versions[ename] = version_line([eng.exe, "--version"])
+        report = {
+            "meta": {
+                "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+                **machine(),
+                "git_commit": commit, "git_dirty": dirty,
+                "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+                "ran_under_bench_lock": locked,
+                "runs_per_pair": args.runs,
+                "engine_versions": versions,
+                "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
+                "timeout_seconds": TIMEOUT_S,
+                "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process "
+                        "wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better.",
+            },
+            "procedure": SPEC["procedure"],
+            "results": results,
+            "summary": summary,
+        }
+        if args.ablation:
+            report["configurations"] = ABLATION
+        path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print(f"wrote {path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

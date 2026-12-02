@@ -1,6 +1,6 @@
 // pendulum-fuzz-run: Pendulum's half of the differential fuzzer.
 //
-//   pendulum-fuzz-run [--plant <bug>] module.wasm
+//   pendulum-fuzz-run [--engine <name>] [--plant <bug>] module.wasm
 //
 // Prints the transcript described in transcript.h. Always exits 0 unless it
 // could not read the file; a crash is therefore a finding in itself.
@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "runtime/exec.h"
+#include "runtime/fast.h"
 #include "runtime/linker.h"
 #include "runtime/planted.h"
 #include "transcript.h"
@@ -95,12 +96,15 @@ std::string state_hash(const Store& store, const Instance& inst) {
 int main(int argc, char** argv) {
   std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
   std::string path;
+  std::string engine = "reference";
   StoreLimits limits;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
     if (a == "--max-memory-pages" && i + 1 < argc) {
       // For diagnosing a slow module only: a cap changes memory.grow results.
       limits.max_memory_pages = std::strtoull(argv[++i], nullptr, 0);
+    } else if (a == "--engine" && i + 1 < argc) {
+      engine = argv[++i];
     } else if (a == "--plant" && i + 1 < argc) {
       if (!planted::enable(argv[++i])) {
         std::fprintf(stderr, "unknown planted bug (or planted bugs not compiled in): %s\n", argv[i]);
@@ -112,7 +116,7 @@ int main(int argc, char** argv) {
   }
   std::ifstream in(path, std::ios::binary);
   if (path.empty() || !in) {
-    std::fprintf(stderr, "usage: pendulum-fuzz-run [--plant <bug>] module.wasm\n");
+    std::fprintf(stderr, "usage: pendulum-fuzz-run [--engine <name>] [--plant <bug>] module.wasm\n");
     return 2;
   }
   const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -127,6 +131,10 @@ int main(int argc, char** argv) {
   std::printf("load ok\n");
 
   Store store(limits);
+  if (!select_engine(store, engine)) {
+    std::fprintf(stderr, "unknown or unavailable engine: %s\n", engine.c_str());
+    return 2;
+  }
   Linker linker;
   const Instantiation inst = linker.instantiate(store, *loaded, kStepLimit);
   if (inst.error) {

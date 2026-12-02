@@ -1,6 +1,6 @@
 // pendulum-spectest: runs one converted spec-test script.
 //
-//   pendulum-spectest [--features wasm2|wasm3] [--plant <bug>] file.json
+//   pendulum-spectest [--features wasm2|wasm3] [--engine <name>] [--plant <bug>] file.json
 //
 // The input is the JSON that `wasm-tools json-from-wast` writes for a .wast
 // script, next to the .wasm files it refers to. Every command produces one
@@ -28,6 +28,7 @@
 #include "compare.h"
 #include "json.h"
 #include "runtime/exec.h"
+#include "runtime/fast.h"
 #include "runtime/linker.h"
 #include "runtime/planted.h"
 #include "wasm/module.h"
@@ -75,6 +76,8 @@ class Runner {
   Runner(std::string dir, Features features) : dir_(std::move(dir)), features_(features) {
     define_spectest();
   }
+
+  bool select_engine(const std::string& name) { return pendulum::select_engine(store_, name); }
 
   u64 steps() const { return steps_; }
 
@@ -353,6 +356,7 @@ class Runner {
 int main(int argc, char** argv) {
   Features features = Features::wasm3();
   std::string path;
+  std::string engine = "reference";
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--version") {
@@ -366,6 +370,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "unknown feature level: %s\n", level.c_str());
         return 2;
       }
+    } else if (arg == "--engine" && i + 1 < argc) {
+      engine = argv[++i];
     } else if (arg == "--plant" && i + 1 < argc) {
       if (!planted::enable(argv[++i])) {
         std::fprintf(stderr, "unknown planted bug (or planted bugs not compiled in): %s\n", argv[i]);
@@ -376,7 +382,7 @@ int main(int argc, char** argv) {
     }
   }
   if (path.empty()) {
-    std::fprintf(stderr, "usage: pendulum-spectest [--features wasm2|wasm3] [--plant <bug>] file.json\n");
+    std::fprintf(stderr, "usage: pendulum-spectest [--features wasm2|wasm3] [--engine <name>] [--plant <bug>] file.json\n");
     return 2;
   }
 
@@ -399,6 +405,10 @@ int main(int argc, char** argv) {
   }
 
   Runner runner(dirname(path), features);
+  if (!runner.select_engine(engine)) {
+    std::fprintf(stderr, "unknown or unavailable engine: %s\n", engine.c_str());
+    return 2;
+  }
   for (std::size_t i = 0; i < commands->array.size(); ++i) {
     const json::Value& cmd = commands->array[i];
     Outcome o;

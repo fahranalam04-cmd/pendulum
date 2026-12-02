@@ -22,6 +22,7 @@ namespace pendulum {
 class Store;
 struct Instance;
 class Thread;
+struct FastState;
 
 // Limits on canonical state (docs/DESIGN.md section 7). They are part of the
 // definition of an execution: two runs with different limits may differ.
@@ -170,6 +171,11 @@ class Store {
   u32 add_global(const GlobalType& type, Value init);
 
   Value global_value(u32 addr) const;
+
+  // The fast engine's options and translated code; null means every
+  // invocation runs on the reference engine. Set with use_fast_engine()
+  // (runtime/fast.h).
+  std::unique_ptr<FastState> fast;
 
   // Execution support (see exec.cpp).
   std::unique_ptr<Thread> main_thread;

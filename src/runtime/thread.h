@@ -28,6 +28,7 @@ class Thread {
     frames.clear();
     sp = 0;
     steps = 0;
+    yield_depth = 0;
   }
 
   // One contiguous value stack for all frames. A frame's slots are
@@ -43,6 +44,12 @@ class Thread {
   // Number of instructions completed (docs/DESIGN.md section 4.1).
   u64 steps = 0;
 
+  // When non-zero, the reference engine stops with RunStatus::Yielded as soon
+  // as a return or a caught exception leaves this many frames or fewer. The
+  // driver uses it to run one function on the reference engine and take over
+  // again when that function is done. Not part of the canonical state.
+  u32 yield_depth = 0;
+
   // Set when an engine returns RunStatus::HostCall. The host function's
   // arguments are the top slots of the stack. For an ordinary call the
   // calling frame's pc still points at the call instruction and the driver
@@ -57,6 +64,11 @@ enum class RunStatus : u8 {
   Trapped,
   Paused,    // steps == step_limit; resumable
   HostCall,  // the driver must service thread.pending_host, then resume
+  // Internal to the engines and the driver (run_engine); never returned to
+  // an embedder:
+  Yielded,      // the reference engine returned to Thread::yield_depth
+  Reenter,      // the fast engine stopped at a canonical point; pick an engine again
+  NeedPrecise,  // the step limit falls inside the next segment; finish on the reference engine
 };
 
 struct RunResult {

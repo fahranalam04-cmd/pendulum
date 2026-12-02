@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "runtime/exec.h"
+#include "runtime/fast.h"
 #include "runtime/linker.h"
 #include "wasi/wasi.h"
 #include "wasm/module.h"
@@ -131,10 +132,15 @@ struct RunOptions {
   u64 fuel = kNoStepLimit;
   StoreLimits limits;
   bool trace_wasi = false;
+  std::string engine = "reference";
 };
 
 int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
   Store store(opt.limits);
+  if (!select_engine(store, opt.engine)) {
+    std::fprintf(stderr, "pendulum: unknown or unavailable engine: %s\n", opt.engine.c_str());
+    return 2;
+  }
   Linker linker;
   WasiConfig config;
   // argv[0] is the file's name without its directory, as wasmtime does it;
@@ -225,6 +231,10 @@ int main(int argc, char** argv) {
     auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
     if (a == "--wasm2") {
       features = Features::wasm2();
+    } else if (a == "--engine") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.engine = v;
     } else if (a == "--trace-wasi") {
       opt.trace_wasi = true;
     } else if (a == "--code") {

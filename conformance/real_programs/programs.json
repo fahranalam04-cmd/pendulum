@@ -39,6 +39,31 @@
       "url": "https://github.com/python/cpython/archive/refs/tags/v3.15.2.tar.gz",
       "sha256": "4e35a9145e728fa51c4950d3fe490c419dc1587c7ea21757a50cb5f393762893",
       "what": "CPython 3.15.2 source tag. Only Lib/test/*.py and Lib/test/support are used: the WASI build above ships the standard library without its test package, and the comparison runs some of CPython's own test modules."
+    },
+    "coremark.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/coremark/coremark.wasm",
+      "sha256": "97dbf73f3da4c9d836ce1354f28ec8cb53b4fd63c0fad5ae3f4955de9ea246f6",
+      "what": "CoreMark 1.0 compiled to WASI, from the wasm3 repository's test programs (benchmark)"
+    },
+    "brotli.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/brotli/brotli.wasm",
+      "sha256": "c3ad98281cf7fb1c72edaa862348042564208c6f0c6a821cc676f5ed3454ac35",
+      "what": "Brotli 1.2.0 compiled to WASI, same source (benchmark; Brotli is MIT)"
+    },
+    "alice29.txt": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/brotli/alice29.txt",
+      "sha256": "7467306ee0feed4971260f3c87421154a05be571d944e9cb021a5713700c38f0",
+      "what": "Canterbury corpus text used as Brotli's input"
+    },
+    "c-ray.wasm": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/c-ray/c-ray.wasm",
+      "sha256": "8fb3196efad1c2104555baca67e746da345da7aa8198f69545c0f28c485fa6d8",
+      "what": "c-ray ray tracer compiled to WASI, same source (benchmark)"
+    },
+    "c-ray-scene": {
+      "url": "https://raw.githubusercontent.com/wasm3/wasm3/28ecb9af6d2040e474a70f7cb7f43666740141fb/test/wasi/c-ray/scene",
+      "sha256": "a50d2d8effe6b2372830780db80131bd655708a9b645ad6c895d16590cce4515",
+      "what": "c-ray's input scene"
     }
   },
   "builds": {

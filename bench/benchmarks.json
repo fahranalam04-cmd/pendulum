@@ -8,13 +8,15 @@
    "min",
    "max"
   ],
-  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timeout_seconds": 600,
+    "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+    "lock": "the whole harness runs under with-bench-lock.sh",
   "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used"
  },
  "workloads": {
   "coremark": {
    "kind": "score",
-   "program": "@wasm3/test/wasi/coremark/coremark.wasm",
+   "program": "@realprog/bench/coremark.wasm",
    "args": [],
    "what": "CoreMark 1.0 as built in the wasm3 repository (wasi-sdk, -O3); the reported number is iterations per second, higher is better"
   },
@@ -53,24 +55,24 @@
   },
   "brotli": {
    "kind": "time",
-   "program": "@wasm3/test/wasi/brotli/brotli.wasm",
+   "program": "@realprog/bench/brotli/brotli.wasm",
    "args": [
     "-c",
     "-q",
     "11",
     "@guest:alice29.txt"
    ],
-   "dir": "@wasm3/test/wasi/brotli",
+   "dir": "@realprog/bench/brotli",
    "what": "Brotli 1.2.0 compressing alice29.txt (152,089 bytes) at quality 11 (compression workload)"
   },
   "c-ray": {
    "kind": "time",
-   "program": "@wasm3/test/wasi/c-ray/c-ray.wasm",
+   "program": "@realprog/bench/c-ray.wasm",
    "args": [
     "-s",
     "640x480"
    ],
-   "stdin": "@wasm3/test/wasi/c-ray/scene",
+   "stdin": "@realprog/bench/c-ray-scene",
    "what": "c-ray ray tracer, 640x480, double-precision floating point (numeric kernel)"
   }
  },

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <new>
 
+#include "runtime/fast.h"
 #include "runtime/thread.h"
 
 namespace pendulum {

@@ -33,10 +33,19 @@ extern bool load16_s_zero_extends;
 // br_table with an out-of-range index takes the last listed label instead of
 // the default label.
 extern bool br_table_wrong_default;
+// The next two exist only in the fast engine, so only a comparison of the
+// fast engine with something else can find them.
+// A fused "i32.lt_u; br_if" compares as signed. Wrong results.
+extern bool fast_branch_signedness;
+// A fused compare-and-branch counts one step instead of two. Right results,
+// wrong step count: only the step-count comparison can see it.
+extern bool fast_fused_branch_steps;
 #else
 inline constexpr bool min_ignores_zero_sign = false;
 inline constexpr bool load16_s_zero_extends = false;
 inline constexpr bool br_table_wrong_default = false;
+inline constexpr bool fast_branch_signedness = false;
+inline constexpr bool fast_fused_branch_steps = false;
 #endif
 
 // Switches a planted bug on by name. Returns false if the name is unknown or

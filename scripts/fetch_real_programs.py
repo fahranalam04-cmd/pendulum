@@ -89,6 +89,14 @@ def main() -> None:
     for tool in ("wat2wasm.wasm", "wasm-objdump.wasm", "wasm2wat.wasm"):
         shutil.copyfile(download(tool, cache), root / "wabt" / tool)
 
+    # Benchmark programs (bench/benchmarks.json).
+    (root / "bench" / "brotli").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(download("coremark.wasm", cache), root / "bench" / "coremark.wasm")
+    shutil.copyfile(download("brotli.wasm", cache), root / "bench" / "brotli" / "brotli.wasm")
+    shutil.copyfile(download("alice29.txt", cache), root / "bench" / "brotli" / "alice29.txt")
+    shutil.copyfile(download("c-ray.wasm", cache), root / "bench" / "c-ray.wasm")
+    shutil.copyfile(download("c-ray-scene", cache), root / "bench" / "c-ray-scene")
+
     # CPython: unpack once. Compiled bytecode caches are removed so that
     # every run starts from the same tree.
     py_zip = download("python-3.15.2-wasi_sdk-33.zip", cache)

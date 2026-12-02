@@ -147,6 +147,7 @@ class FuncValidator {
     if (body_.size >= kPoolBit) invalid("function body too large", body_.offset);
     code_.instrs.reserve(body_.size / 2 + 1);
     code_.offsets.reserve(body_.size / 2 + 1);
+    code_.heights.reserve(body_.size / 2 + 1);
 
     Ctrl fn;
     fn.op = Op::Block;
@@ -277,6 +278,7 @@ class FuncValidator {
   Instr& emit(Op op) {
     code_.instrs.emplace_back();
     code_.offsets.push_back(static_cast<u32>(at_));
+    code_.heights.push_back(height_before_);
     Instr& ins = code_.instrs.back();
     ins.op = static_cast<u16>(op);
     return ins;
@@ -350,6 +352,7 @@ class FuncValidator {
   // ---- one instruction ----
   void step(const DecodedInstr& d) {
     at_ = d.offset;
+    height_before_ = ctrls_.back().unreachable ? kUnreachableHeight : saturate_slots(slot_height_);
     const OpInfo& info = op_info(d.op);
     if (info.sig[0] != '*') {
       simple(d, info);
@@ -399,8 +402,10 @@ class FuncValidator {
         if (vals_.size() != c.val_height) invalid("type mismatch", at_);
         ctrls_.pop_back();
         if (ctrls_.empty()) {
-          // The function's own label: branches to it land on this instruction.
+          // The function's own label: branches to it land on this instruction,
+          // so it has a height even when the code just before it is dead.
           const u32 index = here();
+          height_before_ = saturate_slots(c.slot_height + slot_count_of(c.result_types()));
           emit(Op::FuncEnd);
           patch(c.end_fixups, index);
           break;
@@ -791,6 +796,7 @@ class FuncValidator {
   u64 slot_height_ = 0;  // frame-relative height of the operand stack top
   u64 max_height_ = 0;
   u32 num_locals_ = 0;
+  u32 height_before_ = 0;  // operand height before the instruction being validated
   std::size_t at_ = 0;  // offset of the instruction being validated
 };
 

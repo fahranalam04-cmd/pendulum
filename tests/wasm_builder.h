@@ -124,6 +124,11 @@ class Module {
     tags_.push_back(cat({{0x00}, uleb(type_index)}));
     return static_cast<u32>(tags_.size() - 1);
   }
+  // A global: `init` is its initialiser without the final end, e.g. i32_const(7).
+  u32 global(u8 type, bool mutable_, Bytes init) {
+    globals_.push_back(cat({{type, static_cast<u8>(mutable_ ? 1 : 0)}, init, {kEnd}}));
+    return static_cast<u32>(globals_.size() - 1);
+  }
   void export_func(const std::string& name, u32 index) { export_(name, 0, index); }
   void export_memory(const std::string& name, u32 index) { export_(name, 2, index); }
   void export_table(const std::string& name, u32 index) { export_(name, 1, index); }
@@ -155,6 +160,7 @@ class Module {
     section(out, 4, tables_);
     section(out, 5, memories_);
     section(out, 13, tags_);
+    section(out, 6, globals_);
     section(out, 7, exports_);
     if (!start_.empty()) raw_section(out, 8, start_);
     section(out, 9, elems_);
@@ -194,7 +200,7 @@ class Module {
     raw_section(out, id, payload);
   }
 
-  std::vector<Bytes> types_, imports_, tables_, memories_, tags_, exports_, elems_, datas_;
+  std::vector<Bytes> types_, imports_, tables_, memories_, tags_, globals_, exports_, elems_, datas_;
   std::vector<Func> funcs_;
   Bytes start_;
   u32 num_imported_funcs_ = 0;

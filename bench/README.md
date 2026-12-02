@@ -42,6 +42,14 @@ it is not replaced by an estimate.
   score, which is used as is.
 - Geometric means are over the workloads that both engines being compared
   could run, as ratios of medians.
+- A run still going after 600 seconds is stopped. The pair is recorded as a
+  timeout and its remaining runs are not attempted. A ratio against a timed-out
+  engine uses 600 seconds as that engine's time, so it is a lower bound, and
+  every mean that contains one is reported both with and without those
+  workloads. (This rule was added when the first trial of the baselines, made
+  before the fast engine existed, found WAMR's classic interpreter needing 882
+  seconds for one run of the SQLite workload and more than 17 minutes for
+  QuickJS; see docs/BUILD_LOG.md.)
 - These are relative comparisons on one shared laptop, not capacity claims.
 
 ## Targets, fixed in the project brief before any of this was measured

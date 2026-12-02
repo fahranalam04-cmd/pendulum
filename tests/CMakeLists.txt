@@ -5,6 +5,7 @@ add_executable(pendulum-tests
   test_simd.cpp
   test_module.cpp
   test_interp.cpp
+  test_fast.cpp
   test_linker.cpp
   test_exceptions.cpp
   test_limits.cpp
