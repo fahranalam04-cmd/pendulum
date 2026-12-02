@@ -6,15 +6,19 @@ running program can be stopped at any instruction, checkpointed, and stepped
 
 > **How this was built.** This project is being built by its owner directing AI
 > coding agents; the code was not typed by hand. What stands behind it is
-> outside verification: the official WebAssembly spec test suites at pinned
-> commits, with every number below reproducible by a script in this repository
-> and traceable to a file in `reports/`.
+> outside verification: the official WebAssembly spec test suites and the WASI
+> test suite at pinned commits, real unmodified programs compared byte for
+> byte with wasmtime, and differential fuzzing against wasmtime. Every number
+> below is reproducible by a script in this repository and traceable to a file
+> in `reports/`.
 
-> **Status: milestone 1 of 5.** What exists today is the decoder, validator,
-> linker, a reference interpreter and the conformance harness. There is no
-> WASI, no fast engine, no record/replay and no debugger yet; those are
-> milestones 2 to 5 and are designed in [docs/DESIGN.md](docs/DESIGN.md). Do not
-> read the feature list of the finished product into this README.
+> **Status: milestone 2 of 5.** What exists today is the decoder, validator,
+> linker, a reference interpreter, WASI preview 1, the conformance and
+> comparison harnesses and a differential fuzzer. It runs real programs
+> (CPython, SQLite, QuickJS, Lua) correctly and slowly. There is no fast
+> engine, no record/replay and no debugger yet; those are milestones 3 to 5
+> and are designed in [docs/DESIGN.md](docs/DESIGN.md). Do not read the feature
+> list of the finished product into this README.
 
 ## Quickstart
 
@@ -31,17 +35,139 @@ python scripts/fetch_spec.py                # clone the two pinned spec suites
 python scripts/conformance.py --runner build/pendulum-spectest
                                             # run all 119,205 commands, write reports/conformance.json
 
+build/pendulum run --dir .::/ python.wasm -c "print(6 * 7)"   # a WASI program; --dir HOST::GUEST
+build/pendulum run --invoke fib module.wasm 20                # or call one export with numbers
+build/pendulum run --fuel 1000000 --max-memory-pages 256 untrusted.wasm
 build/pendulum validate module.wasm
 build/pendulum inspect --code module.wasm   # the pre-decoded code with resolved branches
-build/pendulum run module.wasm --invoke fib 20
 ```
 
-Set `PENDULUM_DATA` to choose where the suites are kept (default `./.data`).
+Set `PENDULUM_DATA` to choose where suites and programs are kept (default
+`./.data`). The other harnesses:
+
+```sh
+python scripts/fetch_wasi_testsuite.py && python scripts/wasi_testsuite.py --pendulum build/pendulum
+python scripts/fetch_real_programs.py  && python scripts/real_programs.py  --pendulum build/pendulum
+python scripts/fuzz.py --pendulum-run build/pendulum-fuzz-run --wasmtime-run build/wasmtime-fuzz-run        --label campaign --cpu-hours 2      # needs -DPENDULUM_WASMTIME_C_API=<wasmtime C API dir>
+```
 
 ## Results
 
-Spec conformance of the **reference engine**, over the whole of both pinned
-suites. A "command" is one module, assertion or action of a `.wast` script.
+All results are for the **reference engine**, the only engine so far. It is a
+plain interpreter built for clarity; nothing here is a speed claim.
+
+### Real programs, byte for byte against wasmtime
+
+Unmodified WASI binaries, each run under wasmtime 51.0.0 and under Pendulum with a
+private copy of the fixtures. A run matches only if stdout, stderr, the exit
+code and every file it left behind are byte-identical. The list of invocations
+was committed before Pendulum was first run against it.
+
+**43 of 44 invocations identical to wasmtime** [7], 0 mismatches,
+1 unusable. The unusable one is `lua-program`: it prints the address of a
+Lua table, and Lua seeds its hashing from the clock, so wasmtime's own two
+runs printed different addresses. The harness runs the oracle twice for
+exactly this reason and refuses to judge an invocation the oracle cannot
+repeat. It stays in the list and in the denominator.
+
+| Program | Identical | Invocations |
+|---|---:|---:|
+| CPython 3.15.2, scripts and one-liners | 12 | 12 |
+| CPython 3.15.2, its own test modules | 13 | 13 |
+| SQLite 3.54.1 | 5 | 5 |
+| QuickJS-ng 0.18.0 | 5 | 5 |
+| Lua 5.5.1 (needs exception handling) | 3 | 4 |
+| wabt `wat2wasm` | 3 | 3 |
+| wabt `wasm-objdump` | 1 | 1 |
+| wabt `wasm2wat` | 1 | 1 |
+
+The thirteen CPython test modules are `test_int`, `test_float`, `test_bool`,
+`test_list`, `test_tuple`, `test_dict`, `test_set`, `test_bisect`,
+`test_heapq`, `test_textwrap`, `test_struct`, `test_operator` and `test_long`,
+from the CPython 3.15.2 source tag. "Identical" there means the same tests
+pass, fail and are skipped as under wasmtime; it does not mean every test
+passes on WASI. Several invocations exist to compare failure paths: uncaught
+exceptions, non-zero exit codes, a type error from `wat2wasm`. Three others
+end in an error without having been written to (`py-bigint` hits CPython's
+integer-to-string digit limit, `lua-coroutines` resumes a finished coroutine,
+and `test_float` has two errors on WASI); they fail identically under both
+runtimes and were left in, since the list is never edited after the fact.
+
+This is correctness, not speed. The reference interpreter took tens of times
+as long as wasmtime's JIT on these programs; the report has the incidental
+wall-clock seconds of both, which were not measured under benchmark
+conditions and are not a result [8].
+
+### WASI test suite
+
+`WebAssembly/wasi-testsuite` at commit `de056c6`. The denominator is the 72
+preview-1 tests; the 55 preview-3 tests need the component model and are out
+of scope. All three runtimes were run in one session on this machine [9].
+
+| Runtime | AssemblyScript | C | Rust | Total |
+|---|---:|---:|---:|---:|
+| Pendulum (this repository) | 12/12 | 14/14 | 41/46 | **67/72** |
+| wasmtime 51.0.0 | 12/12 | 14/14 | 41/46 | **67/72** |
+| WAMR 2.4.3 (fast interpreter) | 10/12 | 13/14 | 36/46 | **59/72** |
+
+Pendulum's 5 failures are the same tests wasmtime fails here
+(`nofollow_errors`, `path_exists`, `readlink`, `symlink_create`, `symlink_filestat`). Each creates a
+symbolic link, which Windows refuses without Developer Mode or administrator
+rights. They are reported as failures, not excused: on this machine they
+fail.
+
+### Differential fuzzing against wasmtime
+
+Modules from `wasm-tools smith`, run on Pendulum and on wasmtime (through its C
+API), comparing the outcome of loading and instantiation, the result or trap
+class of every call, and a hash of all exported memories, globals and tables
+after every call.
+
+| Run | Modules compared | Calls compared | Instructions executed | Divergences | Not compared | CPU-hours |
+|---|---:|---:|---:|---:|---:|---:|
+| Campaign 1 (generator revision 1) [10] | 14,981 | 222,267 | not recorded | 0 | 19 | 2.09 |
+| Campaign 2 (revision 2) [11] | 20,480 | 302,574 | not recorded | 0 | 0 | 0.50 |
+| Campaign 3 (revision 3) [11] | 11,472 | 168,477 | 1,213,254,676 | 0 | 0 | 0.30 |
+
+Together: 46,933 modules, 693,318 calls, 2.89 CPU-hours, **no
+divergence found**. Zero is a statement about this generator and this budget,
+not a proof, and the generator needed two corrections on the way:
+
+- Campaign 1 left 19 modules uncompared (timeouts). All trace to memories and
+  tables without a declared maximum growing without bound; revision 2 requires
+  a maximum.
+- The generated modules stop themselves with a counter that starts at 100 and
+  is shared by every call, so in campaigns 1 and 2 most calls trapped after a
+  few instructions. A call count alone hid that. Revision 3 starts the
+  counter at 10,000; in campaign 3, 40,510 of 170,436 calls returned normally
+  and the rest trapped. 147 of its modules ended in stack exhaustion on one
+  engine, where the limit is implementation-defined; they are compared up to
+  that point and counted as compared.
+
+Negative controls [12]: can the fuzzer find a bug that is known to be there?
+Three were planted in the engine and switched on one at a time. Revision 3
+was introduced *after* revision 2 had failed to find two of them, so its
+column is not an independent result.
+
+| Planted bug | Generator revision 2 | Revision 3 |
+|---|---|---|
+| `br_table` takes the last label instead of the default | found after 111 modules | found after 360 modules |
+| `i32.load16_s` zero-extends | **not found** in 20,000 modules | **not found** in 20,000 modules |
+| `f32.min`/`f64.min` ignore the sign of zero | **not found** in 20,000 modules | found after 7,428 modules |
+
+The spec suite catches each of the three (2 to 61 failing commands).
+
+Why `i32.load16_s` is never found was measured rather than guessed [13]: in
+1,242 generated modules that ran to completion the instruction executed
+73,472 times, and the loaded value had its top bit set, the only case in
+which the planted bug changes anything, 0 times. By contrast `br_table` got
+an out-of-range index 81,792 times, in 51 of those modules. Differential fuzzing with random modules and a hand-written
+conformance suite cover different things; this fuzzer is blind to
+data-dependent bugs of that kind.
+
+### Spec conformance
+
+Over the whole of both pinned suites. A "command" is one module, assertion or action of a `.wast` script.
 Tier A is run under WebAssembly 2.0 rules, Tier B under 3.0 rules.
 
 | Suite | Passed | Failed | Skipped | Total |
@@ -84,6 +210,13 @@ command are in `engines.reference.meta`.
 4. `["wg-3.0"].skipped_by_category`, keys `proposal:function-references`, `proposal:gc`, `proposal:relaxed-simd`
 5. `["wg-3.0"].by_directory`
 6. `["wg-2.0"].by_directory`
+7. `reports/real_programs.json`: `summary.identical_to_wasmtime`, `summary.invocations`, `summary.by_program`; each invocation's hashes are under `invocations`
+8. `reports/real_programs.json`: `invocations[*].pendulum.seconds_incidental` and `.wasmtime.seconds_incidental`. One run on a shared laptop with other work in progress, outside the benchmark lock
+9. `reports/wasi_testsuite.json`: `runtimes.<name>.preview1`, `.preview1_by_language`, `.preview1_failing_tests`
+10. `reports/fuzz.json`: `runs["campaign-1"]` (`modules_executed_on_both_engines`, `calls_compared`, `divergences`, `crashes_and_timeouts`, `cpu_hours`, `note`)
+11. `reports/fuzz.json`: `runs["campaign-2"]`, `runs["campaign-3"]` (also `pendulum_instructions_executed` and `how_calls_ended_on_pendulum`, which the earlier runs did not record)
+12. `reports/fuzz.json`: `runs["planted:<bug>"]` (revision 2) and `runs["planted-rev3:<bug>"]`: `.detected`, `.modules_until_detected`, `.seeds_tried`
+13. `reports/fuzz_observability.json`: `per_instruction` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 
 How to read these numbers honestly:
 
@@ -109,6 +242,10 @@ How to read these numbers honestly:
 
 ## What is implemented
 
+- **WASI preview 1**: all 46 functions, on Windows and POSIX, sandboxed to
+  pre-opened directories. `..`, absolute paths, symbolic links and (on
+  Windows) drive letters, device names and backslashes cannot leave the
+  directory a path is relative to.
 - **Decoder** for the binary format, with every "malformed" check.
 - **Validator** implementing the specification's algorithm. It also emits the
   code the engine runs: one 16-byte pre-decoded instruction per source
@@ -117,11 +254,18 @@ How to read these numbers honestly:
 - **Reference interpreter** for all of WebAssembly 2.0 including fixed-width
   SIMD, plus from 3.0: tail calls, extended constant expressions, multiple
   memories, 64-bit memories and tables, and exception handling.
-- **Limits**: call depth, value-stack size, memory pages, table size and a
-  step budget ("fuel"). Runaway recursion ends in a trap, not a host stack
-  overflow, because no WebAssembly call uses the host stack.
-- **Conformance harness** and a CI workflow (GCC release; Clang with ASan and
-  UBSan).
+- **Limits** against hostile modules: call depth, value-stack size, pages per
+  memory and in total, table sizes, object counts and a step budget ("fuel")
+  that also covers start functions. Runaway recursion ends in a trap, not a
+  host stack overflow, because no WebAssembly call uses the host stack. A
+  corpus of modules written to exhaust each resource is part of the unit
+  tests (`tests/test_hostile.cpp`).
+- **Memories** reserve address space and commit on growth, so the base never
+  moves and a large maximum costs nothing until used.
+- **Harnesses**: spec conformance, the WASI suite, the real-program
+  comparison, the differential fuzzer, and CI on Linux (GCC release; Clang
+  with ASan and UBSan; the WASI suite on the POSIX backend; a manually
+  started libFuzzer job for the decoder and validator).
 
 ## Architecture in one picture
 
@@ -145,19 +289,27 @@ The reasons for each choice, and the alternatives rejected, are in
 
 ## Limitations
 
-- No WASI yet, so real programs cannot run; `pendulum run` can only call an
-  export with numeric arguments.
-- One engine only (the reference interpreter), and it has not been
-  benchmarked. Expect it to be several times slower than tuned interpreters.
+- **It is slow.** One engine only, the reference interpreter, and it has not
+  been benchmarked under controlled conditions. In the real-program runs
+  above it took tens of times as long as wasmtime's JIT [8]. A fast engine is
+  the next milestone; until then no speed claim is made.
+- The WASI sandbox is sound against the guest but is not race-free against a
+  hostile process on the host changing the directory tree during a call.
+  Sockets, CPU-time clocks and `fd_allocate` are not provided; `poll_oneoff`
+  only waits on clocks.
+- Creating symbolic links on Windows needs Developer Mode or administrator
+  rights. Without them five WASI tests fail, for Pendulum and wasmtime alike.
 - Not implemented from WebAssembly 3.0: typed function references, GC,
   relaxed SIMD. No threads, no component model, no text format.
 - Exception objects captured by `catch_ref` are never reclaimed.
-- A linear memory is one `realloc`ed block: growing can move it, and a module
-  that declares a multi-gigabyte minimum makes the host try to allocate it
-  (bounded by `StoreLimits::max_memory_pages`).
-- The CI workflow has not been run yet; Clang, Linux, ASan and MSVC builds are
-  unverified. Locally the suite passes with GCC 16.2 on Windows, in a release
-  build and under trap-mode UBSan.
+- The fuzzer is blind to at least one kind of bug: a planted sign-extension
+  error in `i32.load16_s` survived 20,000 modules under two generator
+  settings (see the results above for why). It also generates no
+  exception-handling code yet, and "both engines" in the fuzzing plan means
+  one engine until the fast engine exists.
+- CI has built and tested the milestone 1 code on Linux with GCC and Clang
+  (ASan, UBSan). The milestone 2 code, including the POSIX filesystem backend,
+  had not been through CI when this was written. MSVC is untested.
 - Every number above was measured on one laptop.
 
 ## Repository map
@@ -166,10 +318,12 @@ The reasons for each choice, and the alternatives rejected, are in
 |---|---|
 | `src/wasm` | types, the instruction table (`opcodes.def`), decoder, validator |
 | `src/runtime` | store, linker, thread, reference interpreter, numeric and SIMD semantics, driver |
+| `src/wasi` | WASI preview 1 and the host filesystem backends |
 | `tools/pendulum` | the command-line tool |
 | `tools/spectest` | the spec-script runner used by the harness |
-| `scripts` | `fetch_spec.py`, `conformance.py` |
-| `conformance` | pins and the skip list |
+| `tools/fuzz` | the two transcript programs of the differential fuzzer, and the libFuzzer entry point |
+| `scripts` | fetch scripts and the four harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`) |
+| `conformance` | pins, the skip list, the WASI adapter, the real-program manifest and fixtures |
 | `tests` | unit tests (`ctest`) |
 | `reports` | machine-written results |
 | `docs` | design, build log |

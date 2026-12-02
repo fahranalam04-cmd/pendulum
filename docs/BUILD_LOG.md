@@ -184,3 +184,26 @@ one has a short form). Revision 3 sets it to 10,000, and the fuzz report now
 records instructions executed and how calls ended, not just how many there
 were. Revision 3's results on the planted bugs are reported next to revision
 2's, with the caveat that the change was made after seeing the failures.
+
+**The fuzzer's blind spot was measured.** Raising the counter (revision 3)
+made the planted `min` bug findable (7,428 modules) but not the planted
+`i32.load16_s` bug (still nothing in 20,000). Instead of guessing again, the
+interpreter was given counters, compiled in only with the planted bugs, for
+the one situation in which each bug changes a result. Over 1,500 generated
+modules `i32.load16_s` executed 73,472 times and never once loaded a value
+with its top bit set; `br_table` received an out-of-range index 81,792 times.
+An earlier attempt to explain it by inspection ("no module has a non-empty
+data segment") came from a wrong regular expression and was discarded before
+it reached any document. The honest conclusion is that random modules from
+this generator cannot see that class of bug, and that the spec suite and the
+fuzzer are complements rather than substitutes.
+
+**The oracle disagreed with itself, and the harness was built for that.**
+The first run against the frozen list matched 44 of 44. The final run, on a
+busier machine, reported 43 matches and one invocation as unusable:
+`lua-program` prints the address of a Lua table, Lua seeds its hash from the
+clock, and this time wasmtime's two runs fell either side of a second and
+printed different addresses. Because the script always runs wasmtime twice,
+this showed up as "the oracle cannot repeat itself" instead of as a Pendulum
+mismatch. The invocation stays in the list, as the rule fixed in advance
+requires, and the count is reported as 43 of 44 with one unusable.

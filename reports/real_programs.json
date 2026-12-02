@@ -1,0 +1,1202 @@
+{
+ "meta": {
+  "date": "2026-12-02T04:30:27+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "python": "3.14.2",
+  "pendulum": "pendulum 0.2.0",
+  "wasmtime": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
+  "git_commit": "8d585fed07ebff54d82d68c00f54dcd28a62a02d",
+  "git_dirty": false,
+  "command": "python scripts/real_programs.py --pendulum build/pendulum --keep-output",
+  "note": "Times are incidental wall-clock seconds for one run on a shared laptop, not benchmarks. Pendulum here is the reference interpreter."
+ },
+ "summary": {
+  "invocations": 44,
+  "identical_to_wasmtime": 43,
+  "mismatches": 0,
+  "unusable": 1,
+  "programs_missing": 0,
+  "by_program": {
+   "cpython": {
+    "match": 12,
+    "total": 12
+   },
+   "cpython-tests": {
+    "match": 13,
+    "total": 13
+   },
+   "sqlite": {
+    "match": 5,
+    "total": 5
+   },
+   "quickjs": {
+    "match": 5,
+    "total": 5
+   },
+   "lua": {
+    "match": 3,
+    "total": 4
+   },
+   "wat2wasm": {
+    "match": 3,
+    "total": 3
+   },
+   "wasm-objdump": {
+    "match": 1,
+    "total": 1
+   },
+   "wasm2wat": {
+    "match": 1,
+    "total": 1
+   }
+  }
+ },
+ "programs": {
+  "cpython": {
+   "wasm": "cpython/python.wasm",
+   "bytes": 32444705,
+   "sha256": "dd076791fb6d1286a5dfe105852dfb3367e10562de68ca0a618e615625cdf636"
+  },
+  "cpython-tests": {
+   "wasm": "cpython/python.wasm",
+   "bytes": 32444705,
+   "sha256": "dd076791fb6d1286a5dfe105852dfb3367e10562de68ca0a618e615625cdf636"
+  },
+  "sqlite": {
+   "wasm": "sqlite/sqlite3.wasm",
+   "bytes": 2148733,
+   "sha256": "849aff24d3dd79d0553c5ebaf2dfdf17cfde3af32094d71472ca6b915fad26f1"
+  },
+  "quickjs": {
+   "wasm": "quickjs/qjs-wasi.wasm",
+   "bytes": 1571399,
+   "sha256": "2c218412cb8b17e46ee91bea7556ec38f5b9b6bd6312fddd3ceeed14aa71eaaa"
+  },
+  "lua": {
+   "wasm": "lua/lua.wasm",
+   "bytes": 735699,
+   "sha256": "43d3a53328bc36331ff9118f67fde92f5ca99d49199c64c2cd4f37d301bcfd83"
+  },
+  "wat2wasm": {
+   "wasm": "wabt/wat2wasm.wasm",
+   "bytes": 1526071,
+   "sha256": "ec365944cb1ebeb07f18140c66118c1b64fb49ca90d5a024ddb0dc82e35cbae8"
+  },
+  "wasm-objdump": {
+   "wasm": "wabt/wasm-objdump.wasm",
+   "bytes": 939560,
+   "sha256": "3b5557c1278cad3258ae65ce93323559ac5f487618d5e417640d23c7cbefb285"
+  },
+  "wasm2wat": {
+   "wasm": "wabt/wasm2wat.wasm",
+   "bytes": 1285885,
+   "sha256": "f1df016503f9b7cc56044009364ce6959dbe97c04998f41b310bec780e51620d"
+  }
+ },
+ "invocations": [
+  {
+   "id": "py-version",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 34,
+    "stdout_sha256": "57ec828db5dcdf14cfd515a604334b45c7b213568ad4db46c64b8e47dd30e5d1",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.42
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 34,
+    "stdout_sha256": "57ec828db5dcdf14cfd515a604334b45c7b213568ad4db46c64b8e47dd30e5d1",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 1.58,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-json",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 261,
+    "stdout_sha256": "f002ab78b88e42c4036f0df0afef24cd710f48ed02a0d3c5b0f823b4374c54f0",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.85
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 261,
+    "stdout_sha256": "f002ab78b88e42c4036f0df0afef24cd710f48ed02a0d3c5b0f823b4374c54f0",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 9.83,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-hashlib",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 502,
+    "stdout_sha256": "9305b817872c6de5f77b85042a28296d625e80e11b9c783c397b7266bad3747c",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.43
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 502,
+    "stdout_sha256": "9305b817872c6de5f77b85042a28296d625e80e11b9c783c397b7266bad3747c",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 5.01,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-decimal",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 180,
+    "stdout_sha256": "7c3a8d5c02035bce29f6d586e1109459fd0d093cc4fa4b1eac6e2e471dccef42",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.92
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 180,
+    "stdout_sha256": "7c3a8d5c02035bce29f6d586e1109459fd0d093cc4fa4b1eac6e2e471dccef42",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 14.58,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-bigint",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 41,
+    "stdout_sha256": "a204e8d29f37bffde2b9a1882a650c9b4dbf941a760997ddf940c3f14278385a",
+    "stderr_bytes": 429,
+    "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
+    "files_in_work": 13,
+    "seconds_incidental": 1.18
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 41,
+    "stdout_sha256": "a204e8d29f37bffde2b9a1882a650c9b4dbf941a760997ddf940c3f14278385a",
+    "stderr_bytes": 429,
+    "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
+    "files_in_work": 13,
+    "seconds_incidental": 17.96,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-float",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 281,
+    "stdout_sha256": "33f037cdb3e046a8286677b982623cac0518ebf723a9b57f944ff7b72e30095d",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.31
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 281,
+    "stdout_sha256": "33f037cdb3e046a8286677b982623cac0518ebf723a9b57f944ff7b72e30095d",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 3.92,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-binary-stdout",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 266,
+    "stdout_sha256": "b338982fe4f26f24d0246ffde52f0b72b37a0beb5d08606b38c09b7be2e28ee3",
+    "stderr_bytes": 8,
+    "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
+    "files_in_work": 13,
+    "seconds_incidental": 0.28
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 266,
+    "stdout_sha256": "b338982fe4f26f24d0246ffde52f0b72b37a0beb5d08606b38c09b7be2e28ee3",
+    "stderr_bytes": 8,
+    "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
+    "files_in_work": 13,
+    "seconds_incidental": 1.46,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-files",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 249,
+    "stdout_sha256": "1d92a8e6486380c9b1996e6ecc6f81149d8d9a185be4a713b6e4821676632ad7",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 15,
+    "seconds_incidental": 0.32
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 249,
+    "stdout_sha256": "1d92a8e6486380c9b1996e6ecc6f81149d8d9a185be4a713b6e4821676632ad7",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 15,
+    "seconds_incidental": 1.54,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-uncaught-exception",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 17,
+    "stdout_sha256": "c40839b85001e6112c4122ae8d0c8055e328eb915195c4313dd7b060c7ec6934",
+    "stderr_bytes": 282,
+    "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
+    "files_in_work": 13,
+    "seconds_incidental": 0.9
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 17,
+    "stdout_sha256": "c40839b85001e6112c4122ae8d0c8055e328eb915195c4313dd7b060c7ec6934",
+    "stderr_bytes": 282,
+    "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
+    "files_in_work": 13,
+    "seconds_incidental": 19.53,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-exit-code",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 7,
+    "stdout_bytes": 4,
+    "stdout_sha256": "abc6fd595fc079d3114d4b71a4d84b1d1d0f79df1e70f8813212f2a65d8916df",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.31
+   },
+   "pendulum": {
+    "exit": 7,
+    "stdout_bytes": 4,
+    "stdout_sha256": "abc6fd595fc079d3114d4b71a4d84b1d1d0f79df1e70f8813212f2a65d8916df",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 1.6,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-stdlib-mix",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 208,
+    "stdout_sha256": "743d04e22a71c3912468bd32ea28afd361789b0c224d64ea8420182d98629f67",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 1.08
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 208,
+    "stdout_sha256": "743d04e22a71c3912468bd32ea28afd361789b0c224d64ea8420182d98629f67",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 17.07,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-sieve",
+   "program": "cpython",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 93,
+    "stdout_sha256": "c09b51d396868669ea74fcce6a3dc90126a2b472d2aa7bc34873671d9ef21348",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.44
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 93,
+    "stdout_sha256": "c09b51d396868669ea74fcce6a3dc90126a2b472d2aa7bc34873671d9ef21348",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 6.8,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-int",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 366,
+    "stdout_sha256": "f0e2c390e8edcc875838125c62284fd5fb56108a3568ae6632e601ed1184f83f",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 7.95
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 366,
+    "stdout_sha256": "f0e2c390e8edcc875838125c62284fd5fb56108a3568ae6632e601ed1184f83f",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 337.89,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-float",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 245,
+    "stdout_sha256": "d86fe19583958acfd4a48e423f0da5c1dfd2bee26786e6d2fac41ccb48a95895",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.58
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 245,
+    "stdout_sha256": "d86fe19583958acfd4a48e423f0da5c1dfd2bee26786e6d2fac41ccb48a95895",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 53.62,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-bool",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "c54930b456f031093d13393252bef7820b51b3abfd72c49f025be5cd0f18298a",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.04
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "c54930b456f031093d13393252bef7820b51b3abfd72c49f025be5cd0f18298a",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 42.62,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-list",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 285,
+    "stdout_sha256": "00b843def9bef8ed041c9642fc878c5fe79f4981f794d3a8289bc1b925061d88",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.49
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 285,
+    "stdout_sha256": "00b843def9bef8ed041c9642fc878c5fe79f4981f794d3a8289bc1b925061d88",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 52.43,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-tuple",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 134,
+    "stdout_sha256": "322a3bb0f1798a207002bef577fddb440c7e2379464b75bea06ac6cf711c1794",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 3.62
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 134,
+    "stdout_sha256": "322a3bb0f1798a207002bef577fddb440c7e2379464b75bea06ac6cf711c1794",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 52.61,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-dict",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 209,
+    "stdout_sha256": "0b2fc50997859e2d16dd249f5fa1becaf0354e04e9dc566df6ce4f7fa4dbd431",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.57
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 209,
+    "stdout_sha256": "0b2fc50997859e2d16dd249f5fa1becaf0354e04e9dc566df6ce4f7fa4dbd431",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 56.27,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-set",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "baa43bfbf20aa98ccad197dbaf051d938492188b651ba8d154f6c50418735981",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 9.49
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "baa43bfbf20aa98ccad197dbaf051d938492188b651ba8d154f6c50418735981",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 504.3,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-bisect",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 54,
+    "stdout_sha256": "c8579877a2e9b0e1d2762c82466392182a96d84703d0f26faaf0dc8c14d4bb90",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.08
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 54,
+    "stdout_sha256": "c8579877a2e9b0e1d2762c82466392182a96d84703d0f26faaf0dc8c14d4bb90",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 45.21,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-heapq",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 53,
+    "stdout_sha256": "5e5c8605fb898126f3262b1aadb61a618ed4da9212f9766e18ff8cad4d277b75",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 4.12
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 53,
+    "stdout_sha256": "5e5c8605fb898126f3262b1aadb61a618ed4da9212f9766e18ff8cad4d277b75",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 138.55,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-textwrap",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 56,
+    "stdout_sha256": "c4ccad0ef88084f066fd87f18336e32f7f77b6cbd4d702afc72601776011f158",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.1
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 56,
+    "stdout_sha256": "c4ccad0ef88084f066fd87f18336e32f7f77b6cbd4d702afc72601776011f158",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 39.34,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-struct",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 364,
+    "stdout_sha256": "6f84abd610771e8902b88756d36d96ca9eba5d6814ef18e240647f8d4ac6875a",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 3.52
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 364,
+    "stdout_sha256": "6f84abd610771e8902b88756d36d96ca9eba5d6814ef18e240647f8d4ac6875a",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 86.02,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-operator",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 57,
+    "stdout_sha256": "4f3b978e59fbaa916dd2425e4611dc348f596abde5c11cdc25a67182dff47dfd",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 2.47
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 57,
+    "stdout_sha256": "4f3b978e59fbaa916dd2425e4611dc348f596abde5c11cdc25a67182dff47dfd",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 58.41,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "py-own-tests-long",
+   "program": "cpython-tests",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "17f955f50bd11161ddd6357a06cc9e06a1b71f798aa6671d255bef113cd8889e",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 6.33
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 52,
+    "stdout_sha256": "17f955f50bd11161ddd6357a06cc9e06a1b71f798aa6671d255bef113cd8889e",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 264.25,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "sqlite-inline",
+   "program": "sqlite",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 24,
+    "stdout_sha256": "5df9c8983cbc621e049225a5d77b815843368d4258de1f701b28e84b34311645",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 0.13
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 24,
+    "stdout_sha256": "5df9c8983cbc621e049225a5d77b815843368d4258de1f701b28e84b34311645",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 0.09,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "sqlite-queries",
+   "program": "sqlite",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 558,
+    "stdout_sha256": "3dc0655acc0601df3b068708f6e58c19dcad46f2af7080a82eb9d649327ba492",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 0.18
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 558,
+    "stdout_sha256": "3dc0655acc0601df3b068708f6e58c19dcad46f2af7080a82eb9d649327ba492",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 6.36,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "sqlite-file-database",
+   "program": "sqlite",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 25,
+    "stdout_sha256": "324339523a11ce7b365de75ad94d908b8a27d9b7c4392f5bf249a1d2dab89919",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 14,
+    "seconds_incidental": 0.14
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 25,
+    "stdout_sha256": "324339523a11ce7b365de75ad94d908b8a27d9b7c4392f5bf249a1d2dab89919",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 14,
+    "seconds_incidental": 0.79,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "sqlite-error",
+   "program": "sqlite",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 2,
+    "stdout_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "stderr_bytes": 135,
+    "stderr_sha256": "67b70c950031699e95253e3d852b6dc23ea0fd582b2acc26594cd5b6d75b3cf9",
+    "files_in_work": 13,
+    "seconds_incidental": 0.06
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 2,
+    "stdout_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "stderr_bytes": 135,
+    "stderr_sha256": "67b70c950031699e95253e3d852b6dc23ea0fd582b2acc26594cd5b6d75b3cf9",
+    "files_in_work": 13,
+    "seconds_incidental": 0.07,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "sqlite-dump",
+   "program": "sqlite",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 204,
+    "stdout_sha256": "89988ba0d497ea85e1cd282f1b3bbf21d87a63fbb003bf4819323d3339294849",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 0.07
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 204,
+    "stdout_sha256": "89988ba0d497ea85e1cd282f1b3bbf21d87a63fbb003bf4819323d3339294849",
+    "stderr_bytes": 64,
+    "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
+    "files_in_work": 13,
+    "seconds_incidental": 0.11,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "qjs-program",
+   "program": "quickjs",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 694,
+    "stdout_sha256": "ec638e439d92ebfd9f65a813edffc46dc60bc357ab7770c4a182122fe19bfada",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.13
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 694,
+    "stdout_sha256": "ec638e439d92ebfd9f65a813edffc46dc60bc357ab7770c4a182122fe19bfada",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 4.71,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "qjs-uncaught-exception",
+   "program": "quickjs",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 15,
+    "stdout_sha256": "d7159afdc392a391f7cbcab35335a13fa71ea02f56da0e514d0743462278aa6e",
+    "stderr_bytes": 95,
+    "stderr_sha256": "45f47ef1bb2b633c3e7b439137da9e0230fe9d9a2af182e4f972af946ea3531f",
+    "files_in_work": 13,
+    "seconds_incidental": 0.06
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 15,
+    "stdout_sha256": "d7159afdc392a391f7cbcab35335a13fa71ea02f56da0e514d0743462278aa6e",
+    "stderr_bytes": 95,
+    "stderr_sha256": "45f47ef1bb2b633c3e7b439137da9e0230fe9d9a2af182e4f972af946ea3531f",
+    "files_in_work": 13,
+    "seconds_incidental": 0.09,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "qjs-eval",
+   "program": "quickjs",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 94,
+    "stdout_sha256": "c2a4805296410baf325822f2bb8342cc11eecb98aed85d79fb4e987f4b67e671",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.06
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 94,
+    "stdout_sha256": "c2a4805296410baf325822f2bb8342cc11eecb98aed85d79fb4e987f4b67e671",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.1,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "qjs-std-files",
+   "program": "quickjs",
+   "wasmtime": {
+    "exit": 5,
+    "stdout_bytes": 31,
+    "stdout_sha256": "36e19242c3c3d994301e585b342de290468a96a045833ed9735b268c63e8428d",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 14,
+    "seconds_incidental": 0.07
+   },
+   "pendulum": {
+    "exit": 5,
+    "stdout_bytes": 31,
+    "stdout_sha256": "36e19242c3c3d994301e585b342de290468a96a045833ed9735b268c63e8428d",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 14,
+    "seconds_incidental": 0.1,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "qjs-strings-sort",
+   "program": "quickjs",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 44,
+    "stdout_sha256": "4e2ba4a25131cc16c43fe9d1fb80263a76de09cc58453676ce52c84c0ea63890",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.08
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 44,
+    "stdout_sha256": "4e2ba4a25131cc16c43fe9d1fb80263a76de09cc58453676ce52c84c0ea63890",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 1.93,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "lua-program",
+   "program": "lua",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 519,
+    "stdout_sha256": "1a35a74a4b8b8bf350ea821b502ac325b5a2bf12d785c62a5e66134370051def",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.37
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 519,
+    "stdout_sha256": "795276a3f8469c0fcc4d20a5834dae85ac778771295aedd8f0af952bbbac369d",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 7.8,
+    "timeout": false
+   },
+   "status": "oracle-not-deterministic",
+   "differs_in": [
+    "stdout"
+   ]
+  },
+  {
+   "id": "lua-coroutines",
+   "program": "lua",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 115,
+    "stdout_sha256": "66a6ca3b79097bfdf388878cc740c27b906ea616b7d8a4a86b0ed4b1ac5402e3",
+    "stderr_bytes": 151,
+    "stderr_sha256": "e2d44b8fd89ec1dffebb8448aab5b77bf754267c429272a0e8818532e1a70272",
+    "files_in_work": 13,
+    "seconds_incidental": 0.05
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 115,
+    "stdout_sha256": "66a6ca3b79097bfdf388878cc740c27b906ea616b7d8a4a86b0ed4b1ac5402e3",
+    "stderr_bytes": 151,
+    "stderr_sha256": "e2d44b8fd89ec1dffebb8448aab5b77bf754267c429272a0e8818532e1a70272",
+    "files_in_work": 13,
+    "seconds_incidental": 0.04,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "lua-files-then-error",
+   "program": "lua",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 139,
+    "stdout_sha256": "c1b9435781cc0d82b97155e16ff8abb1aa9afc9efcf9fe26423fb205f962823a",
+    "stderr_bytes": 148,
+    "stderr_sha256": "4db3694baaab02ca9eb8b037f0cacbd443fc50d6a31691ada51613696aa36aaf",
+    "files_in_work": 14,
+    "seconds_incidental": 0.05
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 139,
+    "stdout_sha256": "c1b9435781cc0d82b97155e16ff8abb1aa9afc9efcf9fe26423fb205f962823a",
+    "stderr_bytes": 148,
+    "stderr_sha256": "4db3694baaab02ca9eb8b037f0cacbd443fc50d6a31691ada51613696aa36aaf",
+    "files_in_work": 14,
+    "seconds_incidental": 0.05,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "lua-exit-code",
+   "program": "lua",
+   "wasmtime": {
+    "exit": 3,
+    "stdout_bytes": 34,
+    "stdout_sha256": "e99957a8e6bf2e790650a7cebb5342ac7ee87d54bb571123be17ebf2db0cc012",
+    "stderr_bytes": 10,
+    "stderr_sha256": "272537450a808cf739a0a1ff9f5301ad60f1cd8544643363f0288ec56400f31d",
+    "files_in_work": 13,
+    "seconds_incidental": 0.05
+   },
+   "pendulum": {
+    "exit": 3,
+    "stdout_bytes": 34,
+    "stdout_sha256": "e99957a8e6bf2e790650a7cebb5342ac7ee87d54bb571123be17ebf2db0cc012",
+    "stderr_bytes": 10,
+    "stderr_sha256": "272537450a808cf739a0a1ff9f5301ad60f1cd8544643363f0288ec56400f31d",
+    "files_in_work": 13,
+    "seconds_incidental": 0.04,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "wabt-wat2wasm",
+   "program": "wat2wasm",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 14,
+    "seconds_incidental": 0.08
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 14,
+    "seconds_incidental": 0.09,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "wabt-wat2wasm-debug-names",
+   "program": "wat2wasm",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 15483,
+    "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
+    "files_in_work": 14,
+    "seconds_incidental": 0.16
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 15483,
+    "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
+    "files_in_work": 14,
+    "seconds_incidental": 0.11,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "wabt-wat2wasm-type-error",
+   "program": "wat2wasm",
+   "wasmtime": {
+    "exit": 1,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 127,
+    "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
+    "files_in_work": 13,
+    "seconds_incidental": 0.05
+   },
+   "pendulum": {
+    "exit": 1,
+    "stdout_bytes": 0,
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_bytes": 127,
+    "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
+    "files_in_work": 13,
+    "seconds_incidental": 0.06,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "wabt-objdump",
+   "program": "wasm-objdump",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 2982,
+    "stdout_sha256": "5207faa4e1d17ba1b055b0a48a9919d1da91d3871d9af1ccffab49a7752ccdbe",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.07
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 2982,
+    "stdout_sha256": "5207faa4e1d17ba1b055b0a48a9919d1da91d3871d9af1ccffab49a7752ccdbe",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.04,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  },
+  {
+   "id": "wabt-wasm2wat",
+   "program": "wasm2wat",
+   "wasmtime": {
+    "exit": 0,
+    "stdout_bytes": 1265,
+    "stdout_sha256": "fd88a6c533e08e4f4525fdd665d47d59ad16de2487e924fe6d29021c4999f56e",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.08
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 1265,
+    "stdout_sha256": "fd88a6c533e08e4f4525fdd665d47d59ad16de2487e924fe6d29021c4999f56e",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 0.05,
+    "timeout": false
+   },
+   "status": "match",
+   "differs_in": []
+  }
+ ]
+}
