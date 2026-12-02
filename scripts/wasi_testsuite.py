@@ -118,6 +118,11 @@ def main() -> int:
                     help="exit non-zero if Pendulum fails more than this many preview-1 tests")
     args = ap.parse_args()
 
+    # The suite's runner is started from the suite's own directory, so an
+    # interpreter given as a relative path must be made absolute first.
+    if pathlib.Path(args.python).exists():
+        args.python = str(pathlib.Path(args.python).resolve())
+
     suite = data_dir() / "wasi-testsuite"
     if not (suite / "run-tests").exists():
         sys.exit(f"{suite} is missing: run scripts/fetch_wasi_testsuite.py first")
