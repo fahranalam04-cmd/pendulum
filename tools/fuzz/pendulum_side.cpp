@@ -4,7 +4,9 @@
 //
 // Prints the transcript described in transcript.h. Always exits 0 unless it
 // could not read the file; a crash is therefore a finding in itself.
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <vector>
 
@@ -93,9 +95,13 @@ std::string state_hash(const Store& store, const Instance& inst) {
 int main(int argc, char** argv) {
   std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
   std::string path;
+  StoreLimits limits;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
-    if (a == "--plant" && i + 1 < argc) {
+    if (a == "--max-memory-pages" && i + 1 < argc) {
+      // For diagnosing a slow module only: a cap changes memory.grow results.
+      limits.max_memory_pages = std::strtoull(argv[++i], nullptr, 0);
+    } else if (a == "--plant" && i + 1 < argc) {
       if (!planted::enable(argv[++i])) {
         std::fprintf(stderr, "unknown planted bug (or planted bugs not compiled in): %s\n", argv[i]);
         return 2;
@@ -120,7 +126,7 @@ int main(int argc, char** argv) {
   }
   std::printf("load ok\n");
 
-  Store store;
+  Store store(limits);
   Linker linker;
   const Instantiation inst = linker.instantiate(store, *loaded, kStepLimit);
   if (inst.error) {
@@ -162,7 +168,13 @@ int main(int argc, char** argv) {
           default: args.push_back(Value::null_ref(t)); break;
         }
       }
+      const auto started = std::chrono::steady_clock::now();
       const InvokeResult r = invoke(store, addr, args, kStepLimit);
+      const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
+      // Comment lines are not compared; they are there for a human reading a
+      // saved transcript.
+      std::printf("# %llu steps, %lld ms\n", static_cast<unsigned long long>(r.steps),
+                  static_cast<long long>(ms.count()));
       std::string line = "call " + std::to_string(ordinal) + " " + std::to_string(call);
       if (r.trap != Trap::None) {
         line += std::string(" trap ") + trap_class(r.trap);

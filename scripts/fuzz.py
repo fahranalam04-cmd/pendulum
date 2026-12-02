@@ -122,11 +122,24 @@ def module_bytes_for_seed(seed: int) -> bytes:
     return rng.randbytes(rng.choice([1024, 4096, 16384, 65536]))
 
 
-def smith_flags_for_seed(seed: int) -> list[str]:
+# Generator revision 2 adds a declared maximum to every memory and table.
+# Revision 1 (the first campaign) lacked it: --max-memory64-bytes bounds only
+# what a module declares, so a memory declared without a maximum could grow
+# to gigabytes, and hashing it then exceeded the per-module timeout on both
+# engines. Revision 1 is kept so that the first campaign's seeds still
+# regenerate the same modules.
+REVISION_2_FLAGS = ["--memory-max-size-required", "true", "--table-max-size-required", "true"]
+GENERATOR_REVISION = 2
+
+
+def smith_flags_for_seed(seed: int, revision: int | None = None) -> list[str]:
     """Odd seeds ask the generator for code that cannot trap (it masks
     addresses and guards divisions), which runs much deeper before stopping;
     even seeds keep traps, which exercises the trap paths themselves."""
-    return SMITH_FLAGS + ["--disallow-traps", "true" if seed % 2 else "false"]
+    flags = SMITH_FLAGS + ["--disallow-traps", "true" if seed % 2 else "false"]
+    if (revision or GENERATOR_REVISION) >= 2:
+        flags += REVISION_2_FLAGS
+    return flags
 
 
 def lines_of(transcript: bytes) -> list[str]:
@@ -174,7 +187,8 @@ class Campaign:
         # (every lower seed has been tried).
         tmp = self.work / f"seed-{seed}.wasm"
         spent = 0.0
-        rc, _, s = child(["wasm-tools", "smith", *smith_flags_for_seed(seed), "-o", str(tmp)],
+        rc, _, s = child(["wasm-tools", "smith", *smith_flags_for_seed(seed, self.args.generator_revision),
+                          "-o", str(tmp)],
                          stdin=module_bytes_for_seed(seed))
         spent += s
         outcome, detail = "smith-failed", ""
@@ -280,6 +294,8 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--plant", default=None, help="switch on a planted bug in Pendulum (negative control)")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
+    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2],
+                    help="1 reproduces the first campaign's modules; 2 (default) bounds memory growth")
     ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
     ap.add_argument("--no-report", action="store_true")
     args = ap.parse_args()
@@ -309,7 +325,10 @@ def main() -> int:
             "git_commit": commit,
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
-            "smith_flags": SMITH_FLAGS + ["--disallow-traps", "<true for odd seeds, false for even>"],
+            "generator_revision": args.generator_revision,
+            "smith_flags": smith_flags_for_seed(0, args.generator_revision)[:-len(REVISION_2_FLAGS) - 2 if args.generator_revision >= 2 else -2]
+                           + ["--disallow-traps", "<true for odd seeds, false for even>"]
+                           + (REVISION_2_FLAGS if args.generator_revision >= 2 else []),
             "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed",
         }
         report.setdefault("runs", {})[args.label] = result
