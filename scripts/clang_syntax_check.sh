@@ -10,6 +10,7 @@ clang="${1:-${WASI_SDK_CLANG:-clang++}}"
 status=0
 cd "$here"
 for f in src/*/*.cpp tools/*/*.cpp tests/*.cpp; do
+  case "$f" in tools/fuzz/wasmtime_side.cpp) continue ;; esac  # needs the wasmtime C API headers
   out="$("$clang" --target=wasm32-wasip1 -std=c++20 -fsyntax-only -fexceptions -Wall -Wextra \
          -DPENDULUM_PLANTED_BUGS=1 -Isrc -Itests -Itools/spectest -Itools/fuzz "$f" 2>&1)"
   if [ -n "$out" ]; then
