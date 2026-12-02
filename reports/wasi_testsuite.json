@@ -1,0 +1,147 @@
+{
+ "meta": {
+  "date": "2026-12-02T03:57:20+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "python": "3.14.2",
+  "suite_commit": "de056c60895ff589996da758c91200cda41feebe",
+  "git_commit": "14d6bf23a88717dd4d3fdb01e0d30e111d891ef7",
+  "git_dirty": false,
+  "command": "python scripts/wasi_testsuite.py --pendulum build/pendulum --iwasm D:/tools/wamr/build-fast/iwasm.exe --python D:/tools/wasi-venv/Scripts/python.exe",
+  "note": "All runtimes were run in this one session on this machine. Failures are reported as failures whatever their cause; on Windows without Developer Mode, creating a symbolic link is refused by the system for every runtime."
+ },
+ "denominator": {
+  "preview1_tests": 72,
+  "preview1_by_language": {
+   "assemblyscript": 12,
+   "c": 14,
+   "rust": 46
+  },
+  "preview3_tests_out_of_scope": 55
+ },
+ "runtimes": {
+  "pendulum": {
+   "ran": true,
+   "version": "0.2.0",
+   "preview1": {
+    "passed": 67,
+    "failed": 5,
+    "skipped": 0,
+    "total": 72
+   },
+   "preview1_by_language": {
+    "assemblyscript": {
+     "passed": 12,
+     "failed": 0,
+     "skipped": 0,
+     "total": 12
+    },
+    "c": {
+     "passed": 14,
+     "failed": 0,
+     "skipped": 0,
+     "total": 14
+    },
+    "rust": {
+     "passed": 41,
+     "failed": 5,
+     "skipped": 0,
+     "total": 46
+    }
+   },
+   "preview1_failing_tests": [
+    "rust/nofollow_errors",
+    "rust/path_exists",
+    "rust/readlink",
+    "rust/symlink_create",
+    "rust/symlink_filestat"
+   ],
+   "preview3_tests_not_in_denominator": 55
+  },
+  "wasmtime": {
+   "ran": true,
+   "version": "51.0.0",
+   "preview1": {
+    "passed": 67,
+    "failed": 5,
+    "skipped": 0,
+    "total": 72
+   },
+   "preview1_by_language": {
+    "assemblyscript": {
+     "passed": 12,
+     "failed": 0,
+     "skipped": 0,
+     "total": 12
+    },
+    "c": {
+     "passed": 14,
+     "failed": 0,
+     "skipped": 0,
+     "total": 14
+    },
+    "rust": {
+     "passed": 41,
+     "failed": 5,
+     "skipped": 0,
+     "total": 46
+    }
+   },
+   "preview1_failing_tests": [
+    "rust/nofollow_errors",
+    "rust/path_exists",
+    "rust/readlink",
+    "rust/symlink_create",
+    "rust/symlink_filestat"
+   ],
+   "preview3_tests_not_in_denominator": 55
+  },
+  "wamr": {
+   "ran": true,
+   "version": "2.4.3",
+   "preview1": {
+    "passed": 59,
+    "failed": 13,
+    "skipped": 0,
+    "total": 72
+   },
+   "preview1_by_language": {
+    "assemblyscript": {
+     "passed": 10,
+     "failed": 2,
+     "skipped": 0,
+     "total": 12
+    },
+    "c": {
+     "passed": 13,
+     "failed": 1,
+     "skipped": 0,
+     "total": 14
+    },
+    "rust": {
+     "passed": 36,
+     "failed": 10,
+     "skipped": 0,
+     "total": 46
+    }
+   },
+   "preview1_failing_tests": [
+    "assemblyscript/environ_get-multiple-variables",
+    "assemblyscript/environ_sizes_get-multiple-variables",
+    "c/sock_shutdown-not_sock",
+    "rust/nofollow_errors",
+    "rust/path_exists",
+    "rust/path_open_preopen",
+    "rust/path_rename",
+    "rust/path_symlink_trailing_slashes",
+    "rust/poll_oneoff_stdio",
+    "rust/readlink",
+    "rust/symlink_create",
+    "rust/symlink_filestat",
+    "rust/unlink_file_trailing_slashes"
+   ],
+   "preview3_tests_not_in_denominator": 55
+  }
+ }
+}
