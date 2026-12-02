@@ -1,0 +1,122 @@
+{
+ "about": "The benchmark set and procedure for gate G3. Fixed before any optimisation of the fast engine; see bench/README.md.",
+ "procedure": {
+  "runs": 5,
+  "dropped_runs": 0,
+  "statistics": [
+   "median",
+   "min",
+   "max"
+  ],
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used"
+ },
+ "workloads": {
+  "coremark": {
+   "kind": "score",
+   "program": "@wasm3/test/wasi/coremark/coremark.wasm",
+   "args": [],
+   "what": "CoreMark 1.0 as built in the wasm3 repository (wasi-sdk, -O3); the reported number is iterations per second, higher is better"
+  },
+  "sqlite": {
+   "kind": "time",
+   "program": "@realprog/sqlite/sqlite3.wasm",
+   "args": [
+    ":memory:",
+    "@file:workloads/workload.sql"
+   ],
+   "what": "SQLite 3.54.1: 200,000-row insert through a recursive CTE, index build, aggregates, a self-join, update and delete"
+  },
+  "cpython": {
+   "kind": "time",
+   "program": "@realprog/cpython/python.wasm",
+   "args": [
+    "-c",
+    "@file:workloads/workload.py"
+   ],
+   "dir": "@realprog/cpython",
+   "env": {
+    "PYTHONHOME": "/",
+    "PYTHONHASHSEED": "0",
+    "PYTHONDONTWRITEBYTECODE": "1"
+   },
+   "what": "CPython 3.15.2: fannkuch(8), dictionary and string work, sorting, integer and float loops"
+  },
+  "quickjs": {
+   "kind": "time",
+   "program": "@realprog/quickjs/qjs-wasi.wasm",
+   "args": [
+    "-e",
+    "@file:workloads/workload.js"
+   ],
+   "what": "QuickJS-ng 0.18.0: recursion, Map, string building, typed-array sort, object allocation"
+  },
+  "brotli": {
+   "kind": "time",
+   "program": "@wasm3/test/wasi/brotli/brotli.wasm",
+   "args": [
+    "-c",
+    "-q",
+    "11",
+    "@guest:alice29.txt"
+   ],
+   "dir": "@wasm3/test/wasi/brotli",
+   "what": "Brotli 1.2.0 compressing alice29.txt (152,089 bytes) at quality 11 (compression workload)"
+  },
+  "c-ray": {
+   "kind": "time",
+   "program": "@wasm3/test/wasi/c-ray/c-ray.wasm",
+   "args": [
+    "-s",
+    "640x480"
+   ],
+   "stdin": "@wasm3/test/wasi/c-ray/scene",
+   "what": "c-ray ray tracer, 640x480, double-precision floating point (numeric kernel)"
+  }
+ },
+ "engines": {
+  "pendulum-fast": {
+   "role": "this project, fast engine",
+   "interpreter": true
+  },
+  "pendulum-reference": {
+   "role": "this project, reference engine",
+   "interpreter": true
+  },
+  "wasm3": {
+   "role": "baseline interpreter",
+   "interpreter": true,
+   "version": "0.9.2, commit 28ecb9a, built locally (Release)"
+  },
+  "wamr-classic": {
+   "role": "baseline interpreter",
+   "interpreter": true,
+   "version": "WAMR 2.4.3, commit fd3c104, classic interpreter, built locally (Release)"
+  },
+  "wamr-fast": {
+   "role": "baseline interpreter",
+   "interpreter": true,
+   "version": "WAMR 2.4.3, commit fd3c104, fast interpreter, built locally (Release)"
+  },
+  "wasmi": {
+   "role": "baseline interpreter",
+   "interpreter": true,
+   "version": "2.0.4 release binary"
+  },
+  "wasmtime-pulley": {
+   "role": "baseline interpreter",
+   "interpreter": true,
+   "version": "wasmtime 51.0.0 --target pulley64"
+  },
+  "wasmtime-cranelift": {
+   "role": "JIT, shown for context only",
+   "interpreter": false,
+   "version": "wasmtime 51.0.0"
+  }
+ },
+ "targets_fixed_in_the_brief": [
+  "beat WAMR's classic interpreter on CoreMark",
+  "beat WAMR's classic interpreter on the geometric mean of the set",
+  "reach at least 70% of wasm3's CoreMark score"
+ ]
+}

@@ -27,7 +27,7 @@ def words(n):
     return out
 
 print(fannkuch(8))
-ws = words(120000)
+ws = words(60000)
 freq = {}
 for w in ws:
     freq[w] = freq.get(w, 0) + 1
@@ -35,7 +35,7 @@ top = sorted(freq.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
 print(len(freq), top)
 print(len("".join(sorted(set(ws)))), sum(len(w) for w in ws))
 acc = 0
-for i in range(300000):
+for i in range(150000):
     acc = (acc * 31 + i * i) % 1000000007
 print(acc)
-print(sum(x * 0.5 for x in range(200000)), sorted([(i * 7919) % 10007 for i in range(60000)])[30000])
+print(sum(x * 0.5 for x in range(100000)), sorted([(i * 7919) % 10007 for i in range(30000)])[15000])

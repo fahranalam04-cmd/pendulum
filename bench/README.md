@@ -1,0 +1,67 @@
+# Benchmarks (gate G3)
+
+This file and `benchmarks.json` were committed before the fast engine was
+written or tuned. They fix what is measured and how.
+
+## The set
+
+| Workload | Program | What it stresses |
+|---|---|---|
+| `coremark` | CoreMark 1.0 (the binary in the wasm3 repository) | integer code, calls, small loops |
+| `sqlite` | SQLite 3.54.1, `workloads/workload.sql` | a large C program: B-trees, a bytecode VM, memory traffic |
+| `cpython` | CPython 3.15.2, `workloads/workload.py` | an interpreter in the guest: indirect calls, reference counting |
+| `quickjs` | QuickJS-ng 0.18.0, `workloads/workload.js` | another guest interpreter with a different shape |
+| `brotli` | Brotli 1.2.0, quality 11, `alice29.txt` | compression: table lookups, bit manipulation |
+| `c-ray` | c-ray ray tracer, 640x480 | double-precision floating point |
+
+The workloads read no clock and print checksums; the harness checks that every
+engine prints the same output as wasmtime before it accepts a timing.
+
+## Engines
+
+Pendulum's fast engine and reference engine; the interpreters wasm3, WAMR
+(classic and fast), wasmi and wasmtime's Pulley; and wasmtime's Cranelift JIT,
+which is shown **for context only** and is not a peer.
+
+Every baseline is a release build at the version in `conformance/PINS.md`,
+run with its default settings, with two documented exceptions that are needed
+for the programs to run at all: WAMR is given a larger operand stack
+(`--stack-size`), since its 64 KiB default overflows on CPython, and Brotli
+reads its input from a file because WAMR on Windows cannot read a piped
+standard input. If an engine cannot run a workload, the cell says so and why;
+it is not replaced by an estimate.
+
+## Procedure
+
+- Five runs of every (engine, workload) pair, none dropped. Report the median,
+  the minimum and the maximum.
+- The whole harness runs under `with-bench-lock.sh`, which serialises
+  benchmarks across everything else on the machine.
+- Timings are the wall-clock time of the whole process (so they include
+  loading, validation and, for the JIT, compilation). CoreMark reports its own
+  score, which is used as is.
+- Geometric means are over the workloads that both engines being compared
+  could run, as ratios of medians.
+- These are relative comparisons on one shared laptop, not capacity claims.
+
+## Targets, fixed in the project brief before any of this was measured
+
+1. Beat WAMR's classic interpreter on CoreMark.
+2. Beat WAMR's classic interpreter on the geometric mean of the set.
+3. Reach at least 70% of wasm3's CoreMark score.
+
+They are reported as met or missed with the numbers, whichever way they land.
+
+## Tuning disclosure
+
+CoreMark and the workloads above are the only programs the fast engine's
+performance has been looked at on. Any optimisation that was chosen because
+of what one of these benchmarks showed is listed in the README's results
+section. There is no held-out benchmark set; that is a limitation.
+
+## Ablation
+
+Each step of the fast engine's design is a configuration that can be selected
+at run time, and each configuration must pass the whole conformance suite
+before its numbers count. Every configuration is measured on CoreMark and on
+the SQLite workload.
