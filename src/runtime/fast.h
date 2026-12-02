@@ -87,7 +87,8 @@ enum class Dispatch : u8 {
 // Whether this build contains the given dispatch variant.
 bool dispatch_available(Dispatch d);
 const char* dispatch_name(Dispatch d);
-// The fastest variant this build contains.
+// The variant "fast" means in this build: computed goto, else tail calls,
+// else the switch.
 Dispatch best_dispatch();
 
 struct FastOptions {

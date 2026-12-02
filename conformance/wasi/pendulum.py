@@ -1,7 +1,8 @@
 """wasi-testsuite runtime adapter for Pendulum.
 
 Used as:  run-tests -r conformance/wasi/pendulum.py
-The binary is taken from $PENDULUM (default: "pendulum" on PATH).
+The binary is taken from $PENDULUM (default: "pendulum" on PATH) and the
+engine from $PENDULUM_ENGINE (default: the reference engine).
 """
 import os
 import shlex
@@ -35,7 +36,7 @@ def compute_argv(test_path: str,
                  wasi_world: str,
                  wasi_version: str) -> List[str]:
     args, env, root = args_env_root
-    argv = PENDULUM + ["run"]
+    argv = PENDULUM + ["run", "--engine", os.getenv("PENDULUM_ENGINE", "reference")]
     for k, v in env.items():
         argv += ["--env", f"{k}={v}"]
     if root:

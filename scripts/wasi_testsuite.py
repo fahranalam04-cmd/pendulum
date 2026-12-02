@@ -60,11 +60,12 @@ def resolve_exe(path: str) -> str | None:
 
 
 def run_runtime(name: str, adapter: pathlib.Path, env_var: str, exe: str, py: str,
-                suite: pathlib.Path) -> dict:
+                suite: pathlib.Path, extra_env: dict | None = None) -> dict:
     """Run the suite's runner for one runtime and summarise its JSON."""
     out = pathlib.Path(tempfile.mkdtemp(prefix="pendulum-wasi-", dir=str(data_dir()))) / "out.json"
     env = dict(os.environ)
     env[env_var] = exe
+    env.update(extra_env or {})
     cmd = [py, str(suite / "run-tests"), "-r", str(adapter), "--json-output-location", str(out),
            "--disable-colors"]
     # The runner computes relative paths and cannot cross drives on Windows,
@@ -132,19 +133,23 @@ def main() -> int:
     if head != PIN["commit"]:
         sys.exit(f"{suite} is at {head}, the pin is {PIN['commit']}")
 
+    # Pendulum runs twice: on the reference engine and on the fast engine.
     runtimes = [
-        ("pendulum", REPO / "conformance" / "wasi" / "pendulum.py", "PENDULUM", args.pendulum),
-        ("wasmtime", suite / "adapters" / "wasmtime.py", "WASMTIME", args.wasmtime),
-        ("wamr", suite / "adapters" / "wasm-micro-runtime.py", "IWASM", args.iwasm),
+        ("pendulum", REPO / "conformance" / "wasi" / "pendulum.py", "PENDULUM", args.pendulum,
+         {"PENDULUM_ENGINE": "reference"}),
+        ("pendulum-fast", REPO / "conformance" / "wasi" / "pendulum.py", "PENDULUM", args.pendulum,
+         {"PENDULUM_ENGINE": "fast"}),
+        ("wasmtime", suite / "adapters" / "wasmtime.py", "WASMTIME", args.wasmtime, {}),
+        ("wamr", suite / "adapters" / "wasm-micro-runtime.py", "IWASM", args.iwasm, {}),
     ]
     results = {}
-    for name, adapter, env_var, exe in runtimes:
+    for name, adapter, env_var, exe, extra_env in runtimes:
         resolved = resolve_exe(exe)
         if not resolved:
             results[name] = {"ran": False, "error": f"binary not found: {exe}"}
             print(f"{name}: not run ({exe} not found)")
             continue
-        res = run_runtime(name, adapter, env_var, resolved, args.python, suite)
+        res = run_runtime(name, adapter, env_var, resolved, args.python, suite, extra_env)
         results[name] = res
         if not res["ran"]:
             print(f"{name}: runner failed: {res['error']}")
@@ -194,6 +199,13 @@ def main() -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {path}")
+
+    # The fast engine must pass and fail exactly the tests the reference engine does.
+    fast = results.get("pendulum-fast", {})
+    if not fast.get("ran") or fast["preview1"] != pend["preview1"] or \
+            fast["preview1_failing_tests"] != pend["preview1_failing_tests"]:
+        print("the fast engine's results differ from the reference engine's", file=sys.stderr)
+        return 1
 
     if args.max_failures is not None and pend["preview1"]["failed"] > args.max_failures:
         print(f"pendulum failed {pend['preview1']['failed']} preview-1 tests "

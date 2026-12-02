@@ -77,7 +77,8 @@ def tree_digest(root: pathlib.Path) -> dict[str, str]:
     return out
 
 
-def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch: pathlib.Path) -> dict:
+def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch: pathlib.Path,
+             engine: str | None = None) -> dict:
     prog = MANIFEST["programs"][inv["program"]]
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"{inv['id']}-{runtime}-", dir=str(scratch)))
     shutil.copytree(FIXTURES, work, dirs_exist_ok=True)
@@ -85,8 +86,14 @@ def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch:
     dirs.append((str(work), "/work"))
     env = dict(prog.get("env", {}))
     cmd = [exe, "run"]
+    stats_file = None
     if runtime == "wasmtime":
         cmd += prog.get("wasmtime_flags", [])
+    else:
+        # Outside the directory the program sees, so it is not part of the
+        # file tree that gets compared.
+        stats_file = pathlib.Path(str(work) + ".stats.json")
+        cmd += ["--engine", engine or "reference", "--stats", str(stats_file)]
     for host, guest in dirs:
         cmd += ["--dir", f"{host}::{guest}"]
     for k, v in env.items():
@@ -99,6 +106,10 @@ def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch:
     except subprocess.TimeoutExpired as e:
         result = {"exit": None, "stdout": e.stdout or b"", "stderr": e.stderr or b"", "timeout": True}
     result["seconds"] = round(time.time() - t0, 2)
+    result["stats"] = None
+    if stats_file is not None and stats_file.exists():
+        result["stats"] = json.loads(stats_file.read_text(encoding="utf-8"))
+        stats_file.unlink()
     result["tree"] = tree_digest(work)
     shutil.rmtree(work, ignore_errors=True)
     return result
@@ -117,12 +128,20 @@ def main() -> int:
     ap.add_argument("--pendulum", required=True)
     ap.add_argument("--wasmtime", default="wasmtime")
     ap.add_argument("--only", action="append", help="only invocations whose id matches this glob")
-    ap.add_argument("--report", default=str(REPO / "reports" / "real_programs.json"))
+    ap.add_argument("--engine", default="reference",
+                    help="Pendulum engine to run. For any engine but the reference engine, each "
+                         "invocation is also run on the reference engine and the two must agree "
+                         "on output and on the number of steps.")
+    ap.add_argument("--report", help="default: reports/real_programs.json for the reference engine, "
+                                     "reports/real_programs.<engine>.json for another")
     ap.add_argument("--no-report", action="store_true")
     ap.add_argument("--keep-output", action="store_true",
                     help="write both runtimes' output for mismatches under $PENDULUM_DATA/real-out")
     args = ap.parse_args()
 
+    if not args.report:
+        name = "real_programs.json" if args.engine == "reference" else f"real_programs.{args.engine}.json"
+        args.report = str(REPO / "reports" / name)
     pendulum = resolve_exe(args.pendulum)
     wasmtime = resolve_exe(args.wasmtime)
     realprog = data_dir() / "realprog"
@@ -138,6 +157,7 @@ def main() -> int:
     rows = []
     matched = 0
     unusable = 0
+    steps_equal = steps_unequal = steps_not_comparable = engines_differ = 0
     for inv in invocations:
         wasm = realprog / MANIFEST["programs"][inv["program"]]["wasm"]
         if not wasm.exists():
@@ -146,7 +166,7 @@ def main() -> int:
             continue
         ref = run_once("wasmtime", wasmtime, inv, realprog, scratch)
         again = run_once("wasmtime", wasmtime, inv, realprog, scratch)
-        mine = run_once("pendulum", pendulum, inv, realprog, scratch)
+        mine = run_once("pendulum", pendulum, inv, realprog, scratch, args.engine)
         row = {
             "id": inv["id"],
             "program": inv["program"],
@@ -156,8 +176,36 @@ def main() -> int:
             "pendulum": {"exit": mine["exit"], "stdout_bytes": len(mine["stdout"]), "stdout_sha256": sha(mine["stdout"]),
                          "stderr_bytes": len(mine["stderr"]), "stderr_sha256": sha(mine["stderr"]),
                          "files_in_work": len(mine["tree"]), "seconds_incidental": mine["seconds"],
-                         "timeout": mine["timeout"]},
+                         "timeout": mine["timeout"], "stats": mine["stats"]},
         }
+        if args.engine != "reference":
+            # The step oracle on real programs: the reference engine must
+            # produce the same output in the same number of steps.
+            other = run_once("pendulum", pendulum, inv, realprog, scratch, "reference")
+            a = (mine["stats"] or {}).get("steps")
+            b = (other["stats"] or {}).get("steps")
+            cmp = {"reference_steps": b, "output_differs_in": differences(other, mine)}
+            if cmp["output_differs_in"]:
+                engines_differ += 1
+            if a is not None and a == b:
+                cmp["steps"] = "equal"
+                steps_equal += 1
+            else:
+                # A program that reads the clock or random bytes need not take
+                # the same path twice; ask the reference engine again.
+                again_ref = run_once("pendulum", pendulum, inv, realprog, scratch, "reference")
+                c = (again_ref["stats"] or {}).get("steps")
+                if b is not None and b == c:
+                    cmp["steps"] = "DIFFERENT"
+                    steps_unequal += 1
+                else:
+                    cmp["steps"] = "not comparable: the reference engine takes a different number of steps each run"
+                    cmp["reference_steps_second_run"] = c
+                    steps_not_comparable += 1
+            row["compared_with_reference_engine"] = cmp
+            if cmp["steps"] == "DIFFERENT" or cmp["output_differs_in"]:
+                print(f"ENGINES DIFFER {inv['id']}: steps {a} vs {b}, output differs in {cmp['output_differs_in']}",
+                      flush=True)
         oracle_diff = differences(ref, again)
         if oracle_diff or ref["timeout"]:
             row["status"] = "oracle-not-deterministic"
@@ -188,6 +236,10 @@ def main() -> int:
     total = len(rows)
     print(f"real programs: {matched} of {total} invocations identical to wasmtime"
           + (f"; {unusable} unusable" if unusable else ""))
+    if args.engine != "reference":
+        print(f"{args.engine} against the reference engine: step counts equal on {steps_equal} of {total}, "
+              f"different on {steps_unequal}, not comparable on {steps_not_comparable}; "
+              f"output differs on {engines_differ}")
 
     full_run = not args.only
     if full_run and not args.no_report:
@@ -217,9 +269,14 @@ def main() -> int:
                 "git_dirty": dirty,
                 "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
                 "note": "Times are incidental wall-clock seconds for one run on a shared laptop, "
-                        "not benchmarks. Pendulum here is the reference interpreter.",
+                        "not benchmarks.",
+                "pendulum_engine": args.engine,
             },
             "summary": {"invocations": total, "identical_to_wasmtime": matched,
+                        **({"against_the_reference_engine": {
+                            "step_counts_equal": steps_equal, "step_counts_different": steps_unequal,
+                            "step_counts_not_comparable": steps_not_comparable,
+                            "output_differs": engines_differ}} if args.engine != "reference" else {}),
                         "mismatches": sum(r["status"] == "mismatch" for r in rows),
                         "unusable": unusable,
                         "programs_missing": sum(r["status"] == "program-missing" for r in rows),
@@ -232,7 +289,7 @@ def main() -> int:
         path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {path}")
     shutil.rmtree(scratch, ignore_errors=True)
-    return 0 if matched == total else 1
+    return 0 if matched == total and not steps_unequal and not engines_differ else 1
 
 
 if __name__ == "__main__":

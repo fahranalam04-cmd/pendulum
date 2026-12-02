@@ -386,9 +386,12 @@ const char* dispatch_name(Dispatch d) {
   return "?";
 }
 
+// Computed goto first: on the one machine this was measured on (GCC, x86-64
+// Windows) it ran CoreMark about 10% faster than tail calls. The order is a
+// default, not a claim about other compilers; see reports/ablation.json.
 Dispatch best_dispatch() {
-  if (dispatch_available(Dispatch::Tail)) return Dispatch::Tail;
   if (dispatch_available(Dispatch::Goto)) return Dispatch::Goto;
+  if (dispatch_available(Dispatch::Tail)) return Dispatch::Tail;
   return Dispatch::Switch;
 }
 

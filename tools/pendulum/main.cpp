@@ -31,6 +31,9 @@ int usage() {
                "      --fuel N               stop after N instructions\n"
                "      --max-memory-pages N   per-memory limit (64 KiB pages)\n"
                "      --max-call-depth N     call stack limit in frames\n"
+               "      --engine NAME          reference (default), fast, or one fast variant:\n"
+               "                             fast-switch, fast-goto, fast-tail, each also with -plain\n"
+               "      --stats FILE           write the step count and engine statistics to FILE\n"
                "      --trace-wasi           log every WASI call and its result to stderr\n"
                "      --wasm2                accept WebAssembly 2.0 only\n"
                "  pendulum --version\n");
@@ -133,7 +136,33 @@ struct RunOptions {
   StoreLimits limits;
   bool trace_wasi = false;
   std::string engine = "reference";
+  std::string stats_file;
 };
+
+// Writes what `--stats` asks for: one JSON object. The step count is exact
+// for both engines, so equal counts are evidence the engines took the same
+// path through the program.
+void write_stats(const RunOptions& opt, const Store& store, const InvokeResult& r) {
+  if (opt.stats_file.empty()) return;
+  std::FILE* f = std::fopen(opt.stats_file.c_str(), "w");
+  if (!f) return;
+  std::fprintf(f, "{\"engine\": \"%s\", \"steps\": %llu", opt.engine.c_str(),
+               static_cast<unsigned long long>(r.steps));
+  if (const FastState* fs = store.fast.get()) {
+    std::fprintf(f,
+                 ", \"dispatch\": \"%s\", \"fusion\": %s, \"functions_translated\": %llu, "
+                 "\"functions_left_to_reference\": %llu, \"source_instructions\": %llu, "
+                 "\"fast_instructions\": %llu, \"source_instructions_left_to_reference\": %llu",
+                 dispatch_name(fs->options.dispatch), fs->options.fusion ? "true" : "false",
+                 static_cast<unsigned long long>(fs->functions_translated),
+                 static_cast<unsigned long long>(fs->functions_unusable),
+                 static_cast<unsigned long long>(fs->source_instrs),
+                 static_cast<unsigned long long>(fs->fast_instrs),
+                 static_cast<unsigned long long>(fs->fallback_instrs));
+  }
+  std::fprintf(f, "}\n");
+  std::fclose(f);
+}
 
 int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
   Store store(opt.limits);
@@ -195,6 +224,7 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
     return 1;
   }
   const InvokeResult r = invoke(store, ext->addr, args, opt.fuel);
+  write_stats(opt, store, r);
   if (r.exited) return static_cast<int>(r.exit_code);
   if (r.trap != Trap::None) {
     std::fprintf(stderr, "trap: %s (after %llu steps)\n", trap_message(r.trap),
@@ -235,6 +265,10 @@ int main(int argc, char** argv) {
       const char* v = value();
       if (!v) return usage();
       opt.engine = v;
+    } else if (a == "--stats") {
+      const char* v = value();
+      if (!v) return usage();
+      opt.stats_file = v;
     } else if (a == "--trace-wasi") {
       opt.trace_wasi = true;
     } else if (a == "--code") {
