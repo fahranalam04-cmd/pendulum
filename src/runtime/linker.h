@@ -10,8 +10,11 @@
 namespace pendulum {
 
 // The outcome of instantiating a module. Exactly one of three cases:
-//   - error is set: an import could not be resolved or did not match
-//     (the module is "unlinkable"); nothing was added to the store;
+//   - error is set: the module was refused. If an import could not be
+//     resolved or did not match (the module is "unlinkable"), or a declared
+//     minimum exceeds a per-object limit, nothing was added to the store. If
+//     a store-wide budget ran out part-way through allocation, the objects
+//     already allocated stay in the store, unreachable, until it is destroyed;
 //   - trap != None: a segment was out of bounds or the start function
 //     trapped. The instance exists and stays alive: writes made before the
 //     trap persist and its functions may already be referenced from shared

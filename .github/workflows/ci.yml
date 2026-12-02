@@ -110,13 +110,16 @@ jobs:
       - name: Fetch the pinned wasi-testsuite
         run: |
           python3 scripts/fetch_wasi_testsuite.py
-          python3 -m pip install --quiet -r .data/wasi-testsuite/test-runner/requirements.txt
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --quiet -r .data/wasi-testsuite/test-runner/requirements.txt
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
           cmake --build build -j4 --target pendulum-cli
       - name: wasi-testsuite (72 preview-1 tests)
-        run: python3 scripts/wasi_testsuite.py --pendulum build/pendulum --report ci-wasi.json --max-failures 0
+        run: >
+          python3 scripts/wasi_testsuite.py --pendulum build/pendulum --python .venv/bin/python
+          --report ci-wasi.json --max-failures 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

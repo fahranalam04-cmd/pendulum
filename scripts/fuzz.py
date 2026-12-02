@@ -129,21 +129,49 @@ def module_bytes_for_seed(seed: int) -> bytes:
 # engines. Revision 1 is kept so that the first campaign's seeds still
 # regenerate the same modules.
 REVISION_2_FLAGS = ["--memory-max-size-required", "true", "--table-max-size-required", "true"]
-GENERATOR_REVISION = 2
+# Generator revision 3 raises the termination counter from the generator's
+# default of 100 to 10,000. The counter is one global shared by every call
+# made on a module, so with 100 the first call or two used it up and every
+# later call trapped after a few instructions. This was changed after two of
+# the three planted bugs were not found with revision 2; both sets of results
+# are kept in the report.
+REVISION_3_FLAGS = ["--fuel", "10000"]
+GENERATOR_REVISION = 3
 
 
 def smith_flags_for_seed(seed: int, revision: int | None = None) -> list[str]:
     """Odd seeds ask the generator for code that cannot trap (it masks
     addresses and guards divisions), which runs much deeper before stopping;
     even seeds keep traps, which exercises the trap paths themselves."""
+    revision = revision or GENERATOR_REVISION
     flags = SMITH_FLAGS + ["--disallow-traps", "true" if seed % 2 else "false"]
-    if (revision or GENERATOR_REVISION) >= 2:
+    if revision >= 2:
         flags += REVISION_2_FLAGS
+    if revision >= 3:
+        flags += REVISION_3_FLAGS
     return flags
 
 
 def lines_of(transcript: bytes) -> list[str]:
     return [l for l in transcript.decode("utf-8", "replace").splitlines() if l and not l.startswith("#")]
+
+
+def depth_of(p_transcript: bytes) -> tuple[int, Counter]:
+    """How much actually ran: the instructions Pendulum executed (from its
+    '# N steps' comment lines) and how each call ended. A count of calls alone
+    says little when most of them trap after three instructions."""
+    steps = 0
+    ends = Counter()
+    for line in p_transcript.decode("utf-8", "replace").splitlines():
+        if line.startswith("# ") and " steps" in line:
+            try:
+                steps += int(line.split()[1])
+            except ValueError:
+                pass
+        elif line.startswith("call "):
+            parts = line.split()
+            ends["returned" if parts[3] == "ok" else "trap " + parts[4]] += 1
+    return steps, ends
 
 
 def compare(p_lines: list[str], w_lines: list[str]) -> tuple[str, str]:
@@ -176,6 +204,8 @@ class Campaign:
         self.findings = []
         self.cpu_seconds = 0.0
         self.calls_compared = 0
+        self.steps_executed = 0
+        self.call_endings = Counter()
         self.modules_done = 0
         self.stop = False
         self.first_divergence_at = None
@@ -193,6 +223,7 @@ class Campaign:
         spent += s
         outcome, detail = "smith-failed", ""
         calls = 0
+        steps, ends = 0, Counter()
         if rc == 0 and tmp.exists():
             p_cmd = [self.pendulum] + (["--plant", self.args.plant] if self.args.plant else []) + [str(tmp)]
             p_rc, p_out, s = child(p_cmd)
@@ -211,6 +242,7 @@ class Campaign:
                 p_lines, w_lines = lines_of(p_out), lines_of(w_out)
                 outcome, detail = compare(p_lines, w_lines)
                 calls = sum(1 for a, b in zip(p_lines, w_lines) if a == b and a.startswith("call "))
+                steps, ends = depth_of(p_out)
             if outcome in ("DIVERGENCE", "pendulum-crash", "pendulum-timeout"):
                 keep = self.work / f"finding-{seed}"
                 keep.mkdir(exist_ok=True)
@@ -223,6 +255,8 @@ class Campaign:
             self.counts[outcome] += 1
             self.cpu_seconds += spent
             self.calls_compared += calls
+            self.steps_executed += steps
+            self.call_endings.update(ends)
             if outcome == "incomparable":
                 self.incomparable[detail] += 1
             if outcome == "DIVERGENCE":
@@ -257,6 +291,8 @@ class Campaign:
             "outcomes": dict(sorted(self.counts.items())),
             "modules_executed_on_both_engines": self.counts["agree"] + self.counts["DIVERGENCE"] + self.counts["incomparable"],
             "calls_compared": self.calls_compared,
+            "pendulum_instructions_executed": self.steps_executed,
+            "how_calls_ended_on_pendulum": dict(sorted(self.call_endings.items())),
             "incomparable_by_reason": dict(sorted(self.incomparable.items())),
             "divergences": sorted(self.divergences, key=lambda d: d["seed"]),
             "crashes_and_timeouts": self.findings,
@@ -294,8 +330,9 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--plant", default=None, help="switch on a planted bug in Pendulum (negative control)")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
-    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2],
-                    help="1 reproduces the first campaign's modules; 2 (default) bounds memory growth")
+    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3],
+                    help="1: the first campaign; 2: memory and table growth bounded; "
+                         "3 (default): also a larger termination counter")
     ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
     ap.add_argument("--no-report", action="store_true")
     args = ap.parse_args()
@@ -326,9 +363,9 @@ def main() -> int:
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
             "generator_revision": args.generator_revision,
-            "smith_flags": smith_flags_for_seed(0, args.generator_revision)[:-len(REVISION_2_FLAGS) - 2 if args.generator_revision >= 2 else -2]
-                           + ["--disallow-traps", "<true for odd seeds, false for even>"]
-                           + (REVISION_2_FLAGS if args.generator_revision >= 2 else []),
+            "smith_flags": SMITH_FLAGS + ["--disallow-traps", "<true for odd seeds, false for even>"]
+                           + (REVISION_2_FLAGS if args.generator_revision >= 2 else [])
+                           + (REVISION_3_FLAGS if args.generator_revision >= 3 else []),
             "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed",
         }
         report.setdefault("runs", {})[args.label] = result
