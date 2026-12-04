@@ -191,38 +191,68 @@ before executing the next instruction. That one comparison implements:
 - the checkpoint interval;
 - time slices in the browser, so the worker can yield to its event loop.
 
-### 4.3 How the fast engine keeps the same count (M3, planned)
+### 4.3 How the fast engine keeps the same count (M3)
 
 The fast engine does not count per instruction. Its translator cuts each
-function into **segments**: maximal straight-line runs of source instructions.
-A segment ends at every branch, every label, every call (direct, indirect or
-host) and every `return`. The first internal instruction of a segment adds the
-segment's source-instruction count to `steps`.
+function into **segments**: straight-line runs of source instructions. A
+segment ends at every branch (taken or not), every label a branch can reach,
+every call (direct, indirect or host), every `return`, and before and after
+every instruction the fast engine leaves to the reference engine. The *last*
+internal instruction of a segment, which is the branch, call or return
+itself, adds the segment's source-instruction count to the step counter; a
+segment that simply runs into a label ends in a `Charge` instruction that
+does only that.
 
-Rules the fast engine must obey; each one is a test in M3:
+Rules the fast engine obeys, and the test that holds it to each:
 
-1. **Canonical points.** At every segment boundary the thread is in exactly
-   the canonical state of section 3.1: every live operand is in its own stack
-   slot in canonical form, and `pc` maps to a source instruction. This forbids
-   carrying a cached top-of-stack register, an aliased local or a fused
-   compare across a boundary. Inside a segment the translator is free.
-2. **Never overshoot.** If `steps + segment_length > step_limit` at a segment
-   head, the fast engine does not enter the segment. It returns to the driver,
-   which runs the remaining instructions on the reference engine (the state is
-   canonical, so the hand-over is a no-op) and pauses at exactly `step_limit`.
-3. **Exact counts at traps.** Each instruction that can trap mid-segment
-   records how many source instructions of the segment precede it; on a trap
-   the count is corrected before the trap is reported.
+1. **Canonical points.** At every segment head the thread is in exactly the
+   canonical state of section 3.1: every live operand is in its own stack
+   slot in canonical form, `steps` is exact, and the position is a source
+   instruction index. Inside a segment the translator is free.
+   (`fast_engine_stops_on_every_step_in_the_reference_engines_state` compares
+   slots, frames, steps and memory with the reference engine at thousands of
+   stopping points, for every dispatch variant, with and without fusion.)
+2. **Never overshoot.** The engine checks the step limit only where control
+   goes backwards or changes frame: on a taken branch, a call and a return.
+   Between two checks it can only move forwards inside one function, so it
+   completes at most as many steps as that function has instructions. The
+   driver therefore keeps the fast engine `slack` steps away from the limit,
+   where `slack` is the length of the longest function translated so far, and
+   lets the reference engine take the remaining steps one by one. A run stops
+   on the exact step whichever engine ran most of it. With no step limit the
+   check never fires.
+3. **Exact counts at traps.** For every internal instruction the translator
+   records the source instruction it implements and the first source
+   instruction of its segment. On a trap, their difference is added to the
+   count: the steps the segment had completed, which no terminator had
+   charged yet. (`fast_engine_traps_at_the_reference_engines_position`.)
 4. **Host calls are boundaries**, because the input log is keyed by step.
 5. **Limits are defined on canonical state** (section 7), so every engine
    traps at the same step.
 
-Consequence: "hash the state at step N" gives the same answer on every engine
-configuration whenever N is a canonical point, and the driver can always reach
-an arbitrary N exactly. The conformance report already records the total step
-count per spec file for the reference engine (`per_file[*].steps` in
-`reports/conformance.json`); in M3 the fast engine must reproduce every one of
-those numbers.
+One thing is deliberately *not* canonical: after a trap, the operand slots of
+the trapping frame. An operand that was still "in" a local when the trap
+happened was never copied to its stack slot. Frames, positions, locals,
+memories, globals, tables and the step count are exact; `hash_state` must not
+be given a thread that trapped on the fast engine. Milestone 4's answer to
+"show me the operand stack at the trap" is to replay to that step on the
+reference engine, which it has to be able to do anyway.
+
+How this differs from the plan written in milestone 1: the plan charged a
+segment at its head and refused to enter a segment that would pass the limit.
+That needs one extra dispatched instruction per basic block, in every loop
+iteration. Charging at the end costs an addition inside an instruction that
+is executed anyway, and the slack rule gives the same exactness.
+
+The oracle for all of this is the step count itself. `scripts/conformance.py`
+compares the step total of every spec file with the reference engine's and
+fails on any difference; the fuzzer compares the step count of every call;
+`scripts/real_programs.py` compares the step count and a hash of the final
+state of every real-program invocation, with the program's clock, entropy and
+file metadata fixed (`pendulum run --deterministic`) so that nothing but the
+engine differs. Two planted bugs that exist only in the fast engine check the
+checkers: one produces wrong results, the other a right result in the wrong
+number of steps, which nothing but the step comparison can see.
 
 ## 5. Decoder (M1)
 
@@ -309,6 +339,78 @@ Float rules:
 - `min`/`max`, `nearest`, and every float-to-integer conversion are written
   out explicitly with range checks before the cast, because the C++ cast is
   undefined out of range.
+
+## 6a. Fast engine (M3)
+
+`src/runtime/fast_translate.cpp`, `fast_run.cpp`, `fast_ops.def`,
+`fast_ops.inc`. The reference engine stays the definition of behaviour; the
+fast engine is checked against it, never the other way round.
+
+**Code form.** 16 bytes per internal instruction: a 64-bit `op` (an opcode
+number for switch dispatch, a handler address for threaded dispatch) and four
+16-bit fields that are frame slot numbers or immediates. It is a *register*
+form over the same frame the reference engine uses: `i32.add` is
+`fp[a] = fp[b] + fp[c]`, where `b` and `c` may be locals. There is no second
+register file to keep in step with the canonical one, which is the point:
+between segments nothing has to be converted.
+
+**Translation**, one forward pass per function, on first call. The translator
+keeps a picture of the operand stack in which each slot is *in place*, *a
+local* (the value is still in that local's slot) or *a constant*. An
+instruction reads each operand from wherever the picture says it is:
+
+- `local.get` emits nothing;
+- a constant on the right of an integer operation becomes an immediate form
+  (`i32.add` + `i32.const` is one instruction);
+- an i32 comparison followed by `br_if` or `if` becomes one
+  compare-and-branch;
+- a result that the next instruction stores with `local.set` is written to
+  the local directly, and likewise a single function result to slot 0.
+
+The picture is flushed (every pending value written to its own slot)
+wherever control can leave or join. The cases that make this subtle, each
+covered by a unit test: a local overwritten while an older operand still
+names it (the older operand is copied out first, and the direct write is then
+not used, since the copy must read the old value); results that land on the
+locals they are read from (`swap`); a conditional branch that carries values
+past other operands (the moves are placed on the taken path only); and
+`br_table` whose targets need different moves (left to the reference engine).
+
+The translator never derives stack heights from types. The validator records
+the operand height before every instruction (`Code::heights`), and the
+translator starts every segment from that number and follows only the fixed
+stack effect of the instructions it handles. If its own count ever disagrees
+with the validator's at a label, the function is marked unusable and runs on
+the reference engine; no real program has triggered this.
+
+**What is native.** Control flow, calls, locals, one-slot globals and
+`select`, every integer and float operation of WebAssembly 1.0 plus sign
+extension and saturating truncation, and loads and stores on memory 0 with
+32-bit addresses. Everything else (SIMD, bulk memory, tables, references,
+exceptions, memory64, multi-memory, `memory.size`/`grow`) is a `Fallback`
+instruction: the engine writes the thread back and calls the reference engine
+for exactly those source instructions, in place. Each fallback costs a call
+into the reference engine's loop, so SIMD-heavy code is no faster than on the
+reference engine (not measured separately; no benchmark in the set is SIMD
+code). A function whose frame needs more than 65,535 slots runs
+entirely on the reference engine. `pendulum run --stats` reports how many
+source instructions were left to the reference engine.
+
+**Dispatch.** The handlers are written once (`fast_ops.inc`) and compiled
+three ways: as the cases of a `switch` (every compiler, and the only form on
+MSVC), as labels reached by computed `goto` (GCC, Clang), and as functions
+chained by guaranteed tail calls (`[[clang::musttail]]`/`[[gnu::musttail]]`;
+under Emscripten only with `-mtail-call`). All three are in one binary where
+the compiler allows and are selected at run time, which is how the ablation
+measures them. `-DPENDULUM_PORTABLE_DISPATCH_ONLY=ON` builds what MSVC would.
+
+**Hand-over.** Frames hold source positions, never internal code addresses,
+so any engine can continue any frame. A return finds the caller's internal
+position through `entry_of[source pc]`; if the caller is not at a segment
+head (it was paused mid-segment earlier) or is not translatable, the fast
+engine stops and the driver (`run_engine`) continues on the reference engine
+until a head is reached. Memory writes go through `Memory::write_ptr`, the
+same single hook the reference engine uses.
 
 ## 7. Limits and hostile modules (M1 core, M2 completes)
 
@@ -518,9 +620,10 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
   is emitted eagerly. Mitigation designed in: emission is per function and can
   be deferred to first call.
 - **Canonical points cost speed.** Flushing operands at every segment boundary
-  forbids some optimisations (top-of-stack caching across branches). The M3
-  ablation will measure what that costs; the design accepts it because it is
-  what makes time travel exact.
+  forbids some optimisations (top-of-stack caching across branches, keeping a
+  deferred local read alive past a conditional branch). The design accepts
+  that because it is what makes time travel exact; section 6a and
+  `reports/ablation.json` show what the engine achieves within it.
 - **Exception objects** are the one kind of heap object referenced from
   untyped stack slots. They are index-addressed in the store like everything
   else, but today they are never reclaimed. Because slots carry no type tags,
@@ -530,9 +633,9 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
   `catch_all_ref`, not by every throw, and that the store caps the number of
   live objects (section 7), so a leak ends in a trap rather than in host
   memory exhaustion.
-- **The reference engine is slow, and M2 ran real programs on it.** CPython's
-  own test modules take minutes each. That is acceptable for a correctness
-  oracle, and it is what M3 exists to change.
+- **The reference engine is slow.** CPython's own test modules take minutes
+  each on it. That is acceptable for a correctness oracle; the fast engine
+  (section 6a) is what programs normally run on.
 - **The WASI sandbox is not race-free** (section 10). It is sound against the
   guest, not against a hostile process on the host changing the directory
   tree underneath it.

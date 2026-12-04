@@ -17,7 +17,7 @@ jobs:
   # pinned suites. This is the build the committed report numbers describe.
   gcc-release:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
@@ -42,6 +42,21 @@ jobs:
         run: ctest --test-dir build --output-on-failure
       - name: Conformance (Tier A wg-2.0, Tier B wg-3.0)
         run: python3 scripts/conformance.py --runner build/pendulum-spectest --report ci-conformance.json
+      # The fast engine must pass the same suites and take exactly the
+      # reference engine's number of steps on every file.
+      - name: Conformance and step counts, fast engine
+        run: |
+          for engine in fast fast-switch fast-switch-plain; do
+            python3 scripts/conformance.py --runner build/pendulum-spectest --engine $engine --report ci-conformance.json
+          done
+      # What a compiler without computed goto or guaranteed tail calls (MSVC)
+      # builds: switch dispatch only.
+      - name: Portable-dispatch build, unit tests and conformance
+        run: |
+          cmake -S . -B build-portable -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ -DPENDULUM_PORTABLE_DISPATCH_ONLY=ON
+          cmake --build build-portable -j4
+          ctest --test-dir build-portable --output-on-failure
+          python3 scripts/conformance.py --runner build-portable/pendulum-spectest --engine fast --report ci-conformance.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -54,7 +69,7 @@ jobs:
   # controls (each planted bug must be reported by the harness).
   clang-sanitizers:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: Install build tools
@@ -84,13 +99,29 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
       - name: Conformance under ASan and UBSan
-        run: python3 scripts/conformance.py --runner build/pendulum-spectest --no-report
+        run: python3 scripts/conformance.py --runner build/pendulum-spectest --report ci-sanitizers.json
+      # Clang builds all three dispatch variants; each runs the suites under
+      # the sanitizers and must reproduce the reference engine's step counts.
+      - name: Conformance and step counts under ASan and UBSan, fast engine
+        run: |
+          for engine in fast-goto fast-tail fast-switch-plain; do
+            python3 scripts/conformance.py --runner build/pendulum-spectest --engine $engine --report ci-sanitizers.json
+          done
       - name: Negative controls (the harness must report each planted bug)
         run: |
           for bug in min-zero-sign load16-s-zero-extends br-table-default; do
             python3 scripts/conformance.py --runner build/pendulum-spectest --tier wg-2.0 \
               --runner-arg=--plant --runner-arg=$bug --expect-failures --show-failures 3
+            python3 scripts/conformance.py --runner build/pendulum-spectest --tier wg-2.0 --engine fast \
+              --report ci-sanitizers.json --runner-arg=--plant --runner-arg=$bug --expect-failures --show-failures 3
           done
+      # A bug that changes no result, only the step count: the step
+      # comparison must report it while every command still passes.
+      - name: Negative control for the step comparison
+        run: >
+          python3 scripts/conformance.py --runner build/pendulum-spectest --engine fast
+          --report ci-sanitizers.json --runner-arg=--plant --runner-arg=fast-fused-branch-steps
+          --expect-step-mismatch --show-failures 3
 
   # WASI preview 1 on Linux: the pinned wasi-testsuite against the POSIX
   # filesystem backend, which the development machine (Windows) cannot run.
