@@ -136,7 +136,94 @@ REVISION_2_FLAGS = ["--memory-max-size-required", "true", "--table-max-size-requ
 # the three planted bugs were not found with revision 2; both sets of results
 # are kept in the report.
 REVISION_3_FLAGS = ["--fuel", "10000"]
-GENERATOR_REVISION = 3
+# Generator revision 4 makes the generator data-aware: after wasm-tools smith
+# has produced a module, fill_memory() appends an active data segment that
+# fills the first 64 KiB of memory 0 with pseudo-random bytes. The generator's
+# own memories are almost entirely zero, so loads nearly always read zero and
+# a bug in how a loaded value is extended (the planted i32.load16_s bug) is
+# invisible however many modules run; reports/fuzz_observability.json has the
+# measurement for both revisions.
+GENERATOR_REVISION = 4
+FILL_BYTES = 65536
+
+
+def _uleb(data: bytes, at: int) -> tuple[int, int]:
+    value = shift = 0
+    while True:
+        b = data[at]
+        at += 1
+        value |= (b & 0x7F) << shift
+        shift += 7
+        if not b & 0x80:
+            return value, at
+
+
+def _enc(value: int) -> bytes:
+    out = bytearray()
+    while True:
+        b = value & 0x7F
+        value >>= 7
+        out.append(b | (0x80 if value else 0))
+        if not value:
+            return bytes(out)
+
+
+def fill_memory(module: bytes, seed: int) -> bytes:
+    """Returns `module` with one more active data segment: FILL_BYTES
+    pseudo-random bytes (a function of the seed) at address 0 of memory 0.
+    The module is returned unchanged if it has no memory of its own with at
+    least one page, or is laid out in a way this function does not expect."""
+    try:
+        sections = []  # (id, payload)
+        at = 8
+        while at < len(module):
+            sid = module[at]
+            size, at = _uleb(module, at + 1)
+            sections.append((sid, module[at:at + size]))
+            at += size
+        if at != len(module) or any(sid == 2 for sid, _ in sections):
+            return module  # truncated, or has imports (the generator is told to make none)
+        memory = next((p for sid, p in sections if sid == 5), None)
+        if memory is None:
+            return module
+        count, pos = _uleb(memory, 0)
+        flags = memory[pos]
+        minimum, _ = _uleb(memory, pos + 1)
+        if count == 0 or minimum == 0 or flags & ~0x07:
+            return module
+        fill = random.Random(seed ^ 0x5EED).randbytes(FILL_BYTES)
+        # i64.const 0 or i32.const 0, then end; an active segment for memory 0 has flag 0.
+        offset = bytes([0x42 if flags & 0x04 else 0x41, 0x00, 0x0B])
+        segment = bytes([0x00]) + offset + _enc(len(fill)) + fill
+        out = []
+        placed = False
+        for sid, payload in sections:
+            if sid == 12:  # data count
+                n, _ = _uleb(payload, 0)
+                payload = _enc(n + 1)
+            elif sid == 11:  # data
+                n, pos = _uleb(payload, 0)
+                payload = _enc(n + 1) + payload[pos:] + segment
+                placed = True
+            out.append((sid, payload))
+        if not placed:
+            # The data section is the last of the ordered sections: it goes
+            # after the last section that is not a custom section.
+            last = max((i for i, (sid, _) in enumerate(out) if sid != 0), default=-1)
+            out.insert(last + 1, (11, _enc(1) + segment))
+        return module[:8] + b"".join(bytes([sid]) + _enc(len(p)) + p for sid, p in out)
+    except (IndexError, ValueError):
+        return module
+
+
+def generate(seed: int, revision: int, path: pathlib.Path) -> tuple[int | None, float]:
+    """Writes the module of `seed` to `path`. Returns (wasm-tools smith's exit
+    code, seconds spent)."""
+    rc, _, seconds = child(["wasm-tools", "smith", *smith_flags_for_seed(seed, revision), "-o", str(path)],
+                           stdin=module_bytes_for_seed(seed))
+    if rc == 0 and path.exists() and revision >= 4:
+        path.write_bytes(fill_memory(path.read_bytes(), seed))
+    return rc, seconds
 
 
 def smith_flags_for_seed(seed: int, revision: int | None = None) -> list[str]:
@@ -246,9 +333,7 @@ class Campaign:
         # (every lower seed has been tried).
         tmp = self.work / f"seed-{seed}.wasm"
         spent = 0.0
-        rc, _, s = child(["wasm-tools", "smith", *smith_flags_for_seed(seed, self.args.generator_revision),
-                          "-o", str(tmp)],
-                         stdin=module_bytes_for_seed(seed))
+        rc, s = generate(seed, self.args.generator_revision, tmp)
         spent += s
         outcome, detail = "smith-failed", ""
         calls = 0
@@ -402,7 +487,7 @@ def main() -> int:
                          "module is also run on the reference engine and the two transcripts must be "
                          "identical, step counts included.")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
-    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3],
+    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3, 4],
                     help="1: the first campaign; 2: memory and table growth bounded; "
                          "3 (default): also a larger termination counter")
     ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
@@ -438,6 +523,8 @@ def main() -> int:
             "smith_flags": SMITH_FLAGS + ["--disallow-traps", "<true for odd seeds, false for even>"]
                            + (REVISION_2_FLAGS if args.generator_revision >= 2 else [])
                            + (REVISION_3_FLAGS if args.generator_revision >= 3 else []),
+            "memory_fill": (f"{FILL_BYTES} pseudo-random bytes at address 0 of memory 0, as an appended active "
+                            "data segment" if args.generator_revision >= 4 else None),
             "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed",
         }
         report.setdefault("runs", {})[args.label] = result

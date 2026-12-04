@@ -53,8 +53,9 @@ def main() -> int:
     modules_executing, modules_observing = Counter(), Counter()
     counted = stopped_early = timeouts = 0
     for seed in range(args.seed_start, args.seed_start + args.modules):
-        subprocess.run(["wasm-tools", "smith", *fuzz.smith_flags_for_seed(seed, args.generator_revision),
-                        "-o", str(wasm)], input=fuzz.module_bytes_for_seed(seed), check=True)
+        rc, _ = fuzz.generate(seed, args.generator_revision, wasm)
+        if rc != 0:
+            raise SystemExit(f"wasm-tools smith failed for seed {seed}")
         try:
             r = subprocess.run([exe, str(wasm)], capture_output=True, text=True, timeout=fuzz.CHILD_TIMEOUT_S,
                                **fuzz.low_priority_kwargs())
