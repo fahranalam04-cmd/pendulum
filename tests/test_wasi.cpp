@@ -312,3 +312,41 @@ TEST(wasi_proc_exit_ends_the_run_without_being_a_trap) {
   REQUIRE(s.wasi->exit_code().has_value());
   CHECK_EQ(*s.wasi->exit_code(), 42u);
 }
+
+// The host used to compare engines step for step has no outside inputs: two
+// instances answer every question identically.
+TEST(deterministic_host_gives_the_same_answers_every_time) {
+  DeterministicWasiHost a, b;
+  u8 ra[64], rb[64];
+  a.random_bytes(ra, sizeof ra);
+  b.random_bytes(rb, sizeof rb);
+  CHECK(std::equal(ra, ra + sizeof ra, rb));
+  CHECK(!std::all_of(ra, ra + sizeof ra, [&](u8 x) { return x == ra[0]; }));  // not a constant
+  u8 more[64];
+  a.random_bytes(more, sizeof more);
+  CHECK(!std::equal(ra, ra + sizeof ra, more));  // a stream, not a repeat
+
+  const u64 t0 = a.realtime_ns();
+  CHECK_EQ(t0, b.realtime_ns());
+  CHECK(a.realtime_ns() > t0);  // time passes, by being read
+  const u64 m0 = a.monotonic_ns();
+  a.sleep_ns(5'000'000'000ull);  // returns at once
+  CHECK(a.monotonic_ns() >= m0 + 5'000'000'000ull);
+
+  // Files are numbered in the order they are first seen, whatever the file
+  // system calls them, and all carry one timestamp.
+  hostfs::Stat x, y, x_again;
+  x.dev = 77, x.ino = 123456789, x.atim = 5, x.mtim = 6, x.ctim = 7, x.type = hostfs::FileType::Regular, x.size = 10;
+  y.dev = 77, y.ino = 42, y.type = hostfs::FileType::Unknown, y.size = 999, y.nlink = 3;
+  x_again = x;
+  a.adjust_stat(x);
+  a.adjust_stat(y);
+  a.adjust_stat(x_again);
+  CHECK_EQ(x.ino, 1ull);
+  CHECK_EQ(y.ino, 2ull);
+  CHECK_EQ(x_again.ino, 1ull);
+  CHECK(x.atim == x.mtim && x.mtim == x.ctim && x.mtim == y.mtim);
+  CHECK_EQ(x.size, 10ull);  // a file keeps its size
+  CHECK_EQ(y.size, 0ull);   // a pipe or terminal has none
+  CHECK_EQ(y.nlink, 1ull);
+}
