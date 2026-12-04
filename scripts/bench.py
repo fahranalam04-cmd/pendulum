@@ -193,6 +193,59 @@ def summarise(values: list[float]) -> dict:
     return {"median": statistics.median(values), "min": min(values), "max": max(values), "runs": values}
 
 
+def cpu_load() -> float | None:
+    """The machine's CPU load in percent, averaged over all logical CPUs, as
+    the operating system reports it at this moment; None if unknown. Sampled
+    between runs (never during one) so the report can say how busy the shared
+    laptop was with other people's work."""
+    try:
+        if os.name == "nt":
+            out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                  "(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"],
+                                 capture_output=True, text=True, timeout=30).stdout.strip()
+            return float(out)
+        return round(100.0 * os.getloadavg()[0] / (os.cpu_count() or 1), 1)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def average_load(seconds: int = 30) -> float | None:
+    """The machine's CPU load in percent averaged over `seconds`; None if it
+    cannot be measured."""
+    try:
+        if os.name == "nt":
+            n = max(1, seconds // 5)
+            out = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 r"((Get-Counter '\Processor(_Total)\% Processor Time' -SampleInterval 5 "
+                 f"-MaxSamples {n}).CounterSamples | Measure-Object CookedValue -Average).Average"],
+                capture_output=True, text=True, timeout=seconds + 60).stdout.strip()
+            return round(float(out), 1)
+        time.sleep(seconds)
+        return round(100.0 * os.getloadavg()[0] / (os.cpu_count() or 1), 1)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def wait_for_quiet(max_load: float, give_up_after_hours: float) -> dict:
+    """Waits until the machine's CPU load, averaged over 30 seconds, is below
+    `max_load` percent. The benchmark lock keeps other benchmarks away but not
+    other work on a shared laptop. If the machine does not become quiet in
+    time, the measurement goes ahead and the report says so."""
+    deadline = time.time() + give_up_after_hours * 3600
+    samples = []
+    while True:
+        load = average_load(30)
+        samples.append(load)
+        if load is None or load < max_load:
+            return {"threshold_percent": max_load, "samples_percent": samples, "measured_under_load": False}
+        print(f"machine busy: {load}% CPU over 30 s (threshold {max_load}%); waiting", flush=True)
+        if time.time() > deadline:
+            print("still busy; measuring anyway, and the report will say so", flush=True)
+            return {"threshold_percent": max_load, "samples_percent": samples, "measured_under_load": True}
+        time.sleep(90)
+
+
 def machine() -> dict:
     info = {"machine": platform.machine(), "processor": platform.processor(), "os": platform.platform(),
             "logical_cpus": os.cpu_count(), "python": platform.python_version()}
@@ -221,10 +274,18 @@ def main() -> int:
     ap.add_argument("--only-workloads")
     ap.add_argument("--runs", type=int, default=RUNS, help="for trial runs only; the report requires the fixed number")
     ap.add_argument("--report")
+    ap.add_argument("--max-load", type=float, default=SPEC["procedure"]["quiet_machine"]["max_cpu_load_percent"],
+                    help="start only when the machine's CPU load over 30 s is below this percentage")
+    ap.add_argument("--quiet-wait-hours", type=float, default=SPEC["procedure"]["quiet_machine"]["give_up_after_hours"],
+                    help="measure anyway (flagged in the report) if the machine is not quiet after this long")
     args = ap.parse_args()
 
     # Serialise with every other benchmark on the machine.
     lock = shutil.which("with-bench-lock.sh")
+    if not os.environ.get("PENDULUM_BENCH_QUIET"):
+        # Before taking the lock, so that waiting does not hold up anyone else.
+        os.environ["PENDULUM_BENCH_QUIET"] = json.dumps(wait_for_quiet(args.max_load, args.quiet_wait_hours))
+    quiet = json.loads(os.environ["PENDULUM_BENCH_QUIET"])
     if lock and not os.environ.get("PENDULUM_BENCH_LOCKED"):
         env = dict(os.environ, PENDULUM_BENCH_LOCKED="1")
         bash = shutil.which("bash") or "bash"
@@ -253,35 +314,41 @@ def main() -> int:
             if why:
                 sys.exit(f"{wname}: the oracle (wasmtime) did not produce the expected output: {why}")
 
-    results: dict[str, dict] = {}
-    for ename in names:
-        eng = all_engines[ename]
-        results[ename] = {}
-        for wname, w in workloads.items():
-            if eng is None:
-                results[ename][wname] = {"status": "not-run", "reason": "binary not found"}
-                continue
-            values, cell = [], None
-            for _ in range(args.runs):
-                r = run_once(eng, w, realprog)
+    # Runs are interleaved: for each workload, run 1 of every engine, then
+    # run 2 of every engine, and so on. The laptop is shared, and whatever
+    # else it is doing changes over the hour a full measurement takes; this
+    # way a slow or fast spell falls on every engine alike instead of on
+    # whichever engine happened to be running.
+    results: dict[str, dict] = {ename: {} for ename in names}
+    load_samples = [cpu_load()]
+    for wname, w in workloads.items():
+        values = {ename: [] for ename in names}
+        cells: dict[str, dict] = {}
+        for ename in names:
+            if all_engines[ename] is None:
+                cells[ename] = {"status": "not-run", "reason": "binary not found"}
+        for _ in range(args.runs):
+            for ename in names:
+                if ename in cells:
+                    continue  # this pair has already failed, timed out or cannot run
+                r = run_once(all_engines[ename], w, realprog)
                 if r["status"] == "timeout":
                     # Recorded as a bound; the remaining runs are not attempted.
-                    cell = {"status": "timeout", "at_least_seconds": TIMEOUT_S,
-                            "runs_completed_before_it": values}
-                    break
-                if r["status"] != "ok":
+                    cells[ename] = {"status": "timeout", "at_least_seconds": TIMEOUT_S,
+                                    "runs_completed_before_it": values[ename]}
+                elif r["status"] != "ok":
                     reason = r.get("reason") or (r.get("stderr") or b"").decode("utf-8", "replace")[-200:]
-                    cell = {"status": r["status"], "reason": reason}
-                    break
-                if w["kind"] == "time" and wname in expected and r["stdout"] != expected[wname]:
-                    cell = {"status": "wrong-output",
-                            "reason": f"exit {r['exit']}; output differs from wasmtime's: "
-                                      + r["stderr"].decode("utf-8", "replace")[-200:]}
-                    break
-                values.append(r["score"] if w["kind"] == "score" else r["seconds"])
-            if cell is None:
-                cell = {"status": "ok", "unit": "iterations/s" if w["kind"] == "score" else "seconds",
-                        **summarise(values)}
+                    cells[ename] = {"status": r["status"], "reason": reason}
+                elif w["kind"] == "time" and wname in expected and r["stdout"] != expected[wname]:
+                    cells[ename] = {"status": "wrong-output",
+                                    "reason": f"exit {r['exit']}; output differs from wasmtime's: "
+                                              + r["stderr"].decode("utf-8", "replace")[-200:]}
+                else:
+                    values[ename].append(r["score"] if w["kind"] == "score" else r["seconds"])
+            load_samples.append(cpu_load())
+        for ename in names:
+            cell = cells.get(ename) or {"status": "ok", "unit": "iterations/s" if w["kind"] == "score" else "seconds",
+                                        **summarise(values[ename])}
             results[ename][wname] = cell
             if cell["status"] == "ok":
                 shown = f"median {cell['median']:.3f} (min {cell['min']:.3f}, max {cell['max']:.3f}) {cell['unit']}"
@@ -370,6 +437,17 @@ def main() -> int:
                 "engine_versions": versions,
                 "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
                 "timeout_seconds": TIMEOUT_S,
+                "run_order": "interleaved: for each workload, one run of every engine in turn, repeated",
+                "quiet_machine_check_before_starting": quiet,
+                "background_cpu_load_percent": {
+                    "what": "CPU load of the whole machine sampled between rounds, while no benchmark process "
+                            "was running: work that is not this benchmark's",
+                    "samples": len([x for x in load_samples if x is not None]),
+                    "min": min((x for x in load_samples if x is not None), default=None),
+                    "median": (statistics.median([x for x in load_samples if x is not None])
+                               if any(x is not None for x in load_samples) else None),
+                    "max": max((x for x in load_samples if x is not None), default=None),
+                },
                 "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process "
                         "wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better.",
             },

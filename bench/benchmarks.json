@@ -12,7 +12,13 @@
   "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
   "lock": "the whole harness runs under with-bench-lock.sh",
   "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
-  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed"
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed",
+  "run_order": "interleaved: for each workload, one run of every engine in turn, five times over",
+  "quiet_machine": {
+   "max_cpu_load_percent": 15,
+   "give_up_after_hours": 3,
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness waits and retries, and if the machine is still busy when it gives up it measures anyway and the report's meta block says the numbers were taken under load"
+  }
  },
  "workloads": {
   "coremark": {
