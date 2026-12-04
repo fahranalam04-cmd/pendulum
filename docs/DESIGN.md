@@ -597,11 +597,21 @@ seeds and runs each on Pendulum and on wasmtime.
   divergence, saved with both transcripts.
 - **Process isolation.** Each engine runs in its own child process per
   module, so a crash is a recorded finding rather than the end of the run.
-- **Negative controls.** The three planted bugs (`src/runtime/planted.h`) are
+- **Negative controls.** The planted bugs (`src/runtime/planted.h`) are
   switched on one at a time; the fuzzer must find each, and the report states how many
-  modules it took.
-
-Until M3 "Pendulum" here means the reference interpreter only.
+  modules it took, or that it did not.
+- **Data, not only code (generator revision 4, M3).** The generator's
+  memories are almost entirely zero, which made a whole class of bug
+  invisible (the planted `i32.load16_s` bug; the counters in `planted.h`
+  measured it). `scripts/fuzz.py` now appends a data segment of 64 KiB of
+  seed-derived bytes at address 0 of memory 0 to every generated module.
+- **Engine against engine (M3).** With `--engine fast` every module also
+  runs on the reference engine, and the two Pendulum transcripts must be
+  identical line for line, including the step count of every call. This
+  comparison has no "incomparable" class: limits are defined on canonical
+  state, so even stack exhaustion must happen on the same step. It is the
+  only comparison that can see a bug that leaves results right and step
+  counts wrong, and one of the planted bugs is exactly that.
 
 ## 11. Browser build (M5, planned)
 
@@ -642,15 +652,30 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
 
 ## 13. Status and what would be done differently
 
-Implemented at the end of milestone 2: sections 3.1, 4.1, 4.2, 5, 6, 7, 8,
-9.1, 10 and 10a. Everything marked "(planned)" is design only.
-Two properties the later milestones depend on are already tested on the
-reference engine: an execution can be paused at every step and resumed without
-ever overshooting the limit (`execution_can_pause_at_every_step_and_resume`),
-and the thread state at a step is plain data that can be copied out and
-restored (`thread_state_at_a_step_is_deterministic_and_restorable`).
+Implemented at the end of milestone 3: sections 3.1, 4, 5, 6, 6a, 7, 8, 9.1,
+10 and 10a. Everything marked "(planned)" is design only.
+The properties milestone 4 depends on are tested on both engines: an
+execution can be paused at every step and resumed without ever overshooting
+the limit, the thread state at a step is plain data that can be copied out
+and restored, and the fast engine stopped on a step is in the reference
+engine's state for that step (`tests/test_interp.cpp`, `tests/test_fast.cpp`).
+Two pieces of milestone 4 exist early because milestone 3's checks needed
+them: a hash of the canonical state (`hash_state`) and a host with no outside
+inputs (`DeterministicWasiHost`), which is a stand-in for the recorded input
+log of section 9.2.
 
 With more time, or done again:
+
+- **The fast engine stops at what the targets needed.** Things known to be
+  left on the table, none of them measured: 64-bit float constants cost a
+  two-word instruction every time they are used (a constant pool or float
+  immediates would help the numeric kernel most); only i32 comparisons fuse
+  with branches, not i64 or float ones; a segment ends at every conditional
+  branch even when it is not taken, which flushes operands that could have
+  stayed where they were; stores of constants and loads from constant
+  addresses take two instructions; calls look the callee's code up through
+  two tables. Guard pages instead of explicit bounds checks were not tried,
+  because the write hook milestone 4 needs sits on the same path.
 
 - **Typed function references were left out of the value-type model's
   implementation.** `ValType` already carries nullability and a heap type and
