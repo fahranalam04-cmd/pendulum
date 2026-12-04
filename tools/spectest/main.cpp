@@ -360,7 +360,10 @@ int main(int argc, char** argv) {
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--version") {
-      std::printf("pendulum-spectest 0.1.0 (reference engine)\n");
+      // Which engine a run used is its --engine argument, recorded with the
+      // command; this line only says what the binary contains.
+      std::printf("pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-%s in this build)\n",
+                  dispatch_name(best_dispatch()));
       return 0;
     } else if (arg == "--features" && i + 1 < argc) {
       const std::string level = argv[++i];
