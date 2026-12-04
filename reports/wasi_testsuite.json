@@ -1,12 +1,12 @@
 {
  "meta": {
-  "date": "2026-12-02T03:57:20+00:00",
+  "date": "2026-12-04T19:18:10+00:00",
   "machine": "AMD64",
   "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
   "os": "Windows-10-10.0.19045-SP0",
   "python": "3.14.2",
   "suite_commit": "de056c60895ff589996da758c91200cda41feebe",
-  "git_commit": "14d6bf23a88717dd4d3fdb01e0d30e111d891ef7",
+  "git_commit": "4b94a5c2df4450809ecf88942200066a0ee4a714",
   "git_dirty": false,
   "command": "python scripts/wasi_testsuite.py --pendulum build/pendulum --iwasm D:/tools/wamr/build-fast/iwasm.exe --python D:/tools/wasi-venv/Scripts/python.exe",
   "note": "All runtimes were run in this one session on this machine. Failures are reported as failures whatever their cause; on Windows without Developer Mode, creating a symbolic link is refused by the system for every runtime."
@@ -22,6 +22,44 @@
  },
  "runtimes": {
   "pendulum": {
+   "ran": true,
+   "version": "0.2.0",
+   "preview1": {
+    "passed": 67,
+    "failed": 5,
+    "skipped": 0,
+    "total": 72
+   },
+   "preview1_by_language": {
+    "assemblyscript": {
+     "passed": 12,
+     "failed": 0,
+     "skipped": 0,
+     "total": 12
+    },
+    "c": {
+     "passed": 14,
+     "failed": 0,
+     "skipped": 0,
+     "total": 14
+    },
+    "rust": {
+     "passed": 41,
+     "failed": 5,
+     "skipped": 0,
+     "total": 46
+    }
+   },
+   "preview1_failing_tests": [
+    "rust/nofollow_errors",
+    "rust/path_exists",
+    "rust/readlink",
+    "rust/symlink_create",
+    "rust/symlink_filestat"
+   ],
+   "preview3_tests_not_in_denominator": 55
+  },
+  "pendulum-fast": {
    "ran": true,
    "version": "0.2.0",
    "preview1": {
