@@ -254,7 +254,8 @@ spec files. Two bugs were then planted in the fast engine only. The one that
 miscounts steps was reported by the step comparison on 35 spec files with
 every command still passing, and by the fuzzer after 6 modules. The one that
 makes a fused `i32.lt_u; br_if` compare as signed was **not** reported by the
-spec suite at all: 117,205 commands pass with it switched on, because the
+spec suite at all: all 115,233 commands that pass without it pass with it
+switched on, because the
 suite tests comparisons by returning their value, not by branching on them.
 A unit test catches it, and the fuzzer's engine-against-engine comparison
 found it after 1,527 modules. The conformance number alone would have called
