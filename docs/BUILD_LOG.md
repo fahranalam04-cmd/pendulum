@@ -207,3 +207,76 @@ printed different addresses. Because the script always runs wasmtime twice,
 this showed up as "the oracle cannot repeat itself" instead of as a Pendulum
 mismatch. The invocation stays in the list, as the rule fixed in advance
 requires, and the count is reported as 43 of 44 with one unusable.
+
+## Milestone 3
+
+**The benchmark set was fixed first, and then the baseline everything is
+measured against turned out to be pathological on half of it.** The set and
+procedure were committed (`bench/`) before any fast-engine code existed. The
+first trial of the baselines, one run each, found WAMR's classic interpreter
+taking 882 seconds for the SQLite workload that its own fast interpreter runs
+in 4.4, and still running the QuickJS workload after 17 minutes. The cause is
+in WAMR's source, not in how it was run: the classic interpreter finds the end
+of a block by scanning the function body, with a 64-entry cache
+(`BLOCK_ADDR_CACHE_SIZE` in its `config.h`), and the dispatch functions of
+SQLite and QuickJS are single functions hundreds of kilobytes long. This
+matters for honesty in both directions. The brief's target "beat WAMR classic
+on the geometric mean" becomes trivial on those workloads, so the report
+gives the mean with and without them. And five runs of an 882-second workload
+are not a good use of a shared laptop, so a timeout rule was added to the
+procedure before the fast engine was first run: a run is stopped at 600
+seconds, the pair is recorded as a timeout, and ratios against it are lower
+bounds and flagged as such.
+
+**WAMR on Windows needed its working directory.** `iwasm --map-dir=/::<dir>`
+resolved guest paths only when `<dir>` was also the process's working
+directory; from anywhere else every open failed with "Invalid argument", which
+first showed up as CPython and Brotli "not running" on both WAMR builds. The
+harness now starts WAMR inside the directory, as it already did for wasm3 and
+wasmi. Recorded because the first reading of the trial ("WAMR cannot run
+CPython") would have been a false statement about someone else's runtime.
+
+**The step counter moved from the head of a segment to its end.** The design
+written in milestone 1 charged a segment's steps in its first instruction and
+refused to enter a segment that would pass the step limit. Before writing it,
+a review pointed out that this is one more dispatched instruction per basic
+block, in every loop iteration, and that it was the main risk to the speed
+target. The engine as built charges in the instruction that ends the segment
+(the branch, call or return, which is executed anyway) and checks the limit
+only on taken branches, calls and returns; the driver keeps it one
+function-length away from the limit and lets the reference engine take the
+last steps. Exactness is unchanged and is tested the same way.
+
+**It passed everything the first time, which again proved little.** The first
+build of the fast engine passed its unit tests, both spec tiers on all six
+configurations, and reproduced the reference engine's step count on all 406
+spec files. Two bugs were then planted in the fast engine only. The one that
+miscounts steps was reported by the step comparison on 35 spec files with
+every command still passing, and by the fuzzer after 6 modules. The one that
+makes a fused `i32.lt_u; br_if` compare as signed was **not** reported by the
+spec suite at all: 117,205 commands pass with it switched on, because the
+suite tests comparisons by returning their value, not by branching on them.
+A unit test catches it, and the fuzzer's engine-against-engine comparison
+found it after 1,527 modules. The conformance number alone would have called
+that engine correct.
+
+**Equal step counts on real programs needed a host with no outside inputs.**
+The first comparison of the two engines on the real-program list reported
+CPython taking 880 more steps on one engine than the other on one invocation,
+with identical output. It was not an engine bug: running the same engine
+twice gave different counts too. Step counts depend on everything the host
+tells the program, including things that look harmless: random bytes for
+seeding, the clock, and file metadata (the size of an inherited stderr that
+happened to be a growing log file changed the count by 3,451 steps). The
+comparison now runs both engines with `--deterministic`: a fixed clock, fixed
+entropy, one timestamp for every file, and files numbered in order of first
+sight. With that, the count and a hash of the final memory, globals and
+tables can be required to be equal. This is a small piece of milestone 4's
+record-and-replay arriving early, because the step oracle is useless on real
+programs without it.
+
+**The fuzzer's blind spot from milestone 2 was closed by filling memory.**
+Generator revision 4 appends a data segment of 64 KiB of seed-derived bytes
+to every generated module. The planted `i32.load16_s` bug, never found in
+40,000 modules across revisions 2 and 3, was found after 46 modules in the
+first trial.
