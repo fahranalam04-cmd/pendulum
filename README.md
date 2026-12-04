@@ -12,13 +12,14 @@ running program can be stopped at any instruction, checkpointed, and stepped
 > below is reproducible by a script in this repository and traceable to a file
 > in `reports/`.
 
-> **Status: milestone 2 of 5.** What exists today is the decoder, validator,
-> linker, a reference interpreter, WASI preview 1, the conformance and
-> comparison harnesses and a differential fuzzer. It runs real programs
-> (CPython, SQLite, QuickJS, Lua) correctly and slowly. There is no fast
-> engine, no record/replay and no debugger yet; those are milestones 3 to 5
-> and are designed in [docs/DESIGN.md](docs/DESIGN.md). Do not read the feature
-> list of the finished product into this README.
+> **Status: milestone 3 of 5.** What exists today is the decoder, validator,
+> linker, two engines (a reference interpreter and a fast interpreter that is
+> checked against it step for step), WASI preview 1, the conformance,
+> comparison and benchmark harnesses and a differential fuzzer. It runs real
+> programs (CPython, SQLite, QuickJS, Lua) correctly. There is no
+> record/replay and no debugger yet; those are milestones 4 and 5 and are
+> designed in [docs/DESIGN.md](docs/DESIGN.md). Do not read the feature list of
+> the finished product into this README.
 
 ## Quickstart
 
@@ -35,12 +36,18 @@ python scripts/fetch_spec.py                # clone the two pinned spec suites
 python scripts/conformance.py --runner build/pendulum-spectest
                                             # run all 119,205 commands, write reports/conformance.json
 
-build/pendulum run --dir .::/ python.wasm -c "print(6 * 7)"   # a WASI program; --dir HOST::GUEST
+build/pendulum run --engine fast --dir .::/ python.wasm -c "print(6 * 7)"   # a WASI program; --dir HOST::GUEST
 build/pendulum run --invoke fib module.wasm 20                # or call one export with numbers
+build/pendulum run --engine fast --stats s.json prog.wasm     # s.json: exact step count, state hash
 build/pendulum run --fuel 1000000 --max-memory-pages 256 untrusted.wasm
 build/pendulum validate module.wasm
 build/pendulum inspect --code module.wasm   # the pre-decoded code with resolved branches
 ```
+
+`--engine` takes `reference` (the default: the engine that defines behaviour),
+`fast`, or one variant of the fast engine by name: `fast-switch`, `fast-goto`,
+`fast-tail`, each also with `-plain` for the form without fused instructions.
+The spec runner, the fuzz runner and every harness take the same names.
 
 Set `PENDULUM_DATA` to choose where suites and programs are kept (default
 `./.data`). The other harnesses:
@@ -48,7 +55,11 @@ Set `PENDULUM_DATA` to choose where suites and programs are kept (default
 ```sh
 python scripts/fetch_wasi_testsuite.py && python scripts/wasi_testsuite.py --pendulum build/pendulum
 python scripts/fetch_real_programs.py  && python scripts/real_programs.py  --pendulum build/pendulum
-python scripts/fuzz.py --pendulum-run build/pendulum-fuzz-run --wasmtime-run build/wasmtime-fuzz-run        --label campaign --cpu-hours 2      # needs -DPENDULUM_WASMTIME_C_API=<wasmtime C API dir>
+python scripts/fuzz.py --pendulum-run build/pendulum-fuzz-run --wasmtime-run build/wasmtime-fuzz-run \
+       --engine fast --label campaign --cpu-hours 2      # needs -DPENDULUM_WASMTIME_C_API=<wasmtime C API dir>
+python scripts/conformance.py --runner build/pendulum-spectest --engine fast   # also compares step counts
+python scripts/bench.py --pendulum build/pendulum                 # the benchmark set; see bench/README.md
+python scripts/bench.py --pendulum build/pendulum --ablation
 ```
 
 ## Results
@@ -254,6 +265,21 @@ How to read these numbers honestly:
 - **Reference interpreter** for all of WebAssembly 2.0 including fixed-width
   SIMD, plus from 3.0: tail calls, extended constant expressions, multiple
   memories, 64-bit memories and tables, and exception handling.
+- **Fast interpreter** on the same state. Each function is translated on
+  first call into register-style code: operands are read from where they
+  are, constants and comparisons are fused into the instructions that use
+  them, and steps are counted once per straight-line run. It has three
+  dispatch forms built from one set of handlers (a portable `switch`,
+  computed goto, guaranteed tail calls). Control flow, calls, integer and
+  float arithmetic, and memory access run natively; SIMD, bulk memory,
+  tables and exceptions are handed to the reference engine one instruction
+  at a time, in place. It takes exactly the reference engine's number of
+  steps, and a run can be stopped on any step in the state the reference
+  engine would be in.
+- **A deterministic host** (`--deterministic`): a fixed clock, fixed entropy
+  and fixed file metadata, so that a program takes the same steps on every
+  run. This is what lets two engines be compared step for step on programs
+  like CPython.
 - **Limits** against hostile modules: call depth, value-stack size, pages per
   memory and in total, table sizes, object counts and a step budget ("fuel")
   that also covers start functions. Runaway recursion ends in a trap, not a
@@ -263,9 +289,10 @@ How to read these numbers honestly:
 - **Memories** reserve address space and commit on growth, so the base never
   moves and a large maximum costs nothing until used.
 - **Harnesses**: spec conformance, the WASI suite, the real-program
-  comparison, the differential fuzzer, and CI on Linux (GCC release; Clang
-  with ASan and UBSan; the WASI suite on the POSIX backend; a manually
-  started libFuzzer job for the decoder and validator).
+  comparison, the differential fuzzer, the benchmark harness, and CI on Linux
+  (GCC release, including a build with switch dispatch only; Clang with ASan
+  and UBSan on every dispatch form; the WASI suite on the POSIX backend; a
+  manually started libFuzzer job for the decoder and validator).
 
 ## Architecture in one picture
 
@@ -275,15 +302,20 @@ How to read these numbers honestly:
             Store (memories, tables, globals, functions; index-addressed)
             Thread (one slot stack, plain-data frames, step counter)
                                                    |
+        reference engine  <---- hand over at any segment head ---->  fast engine
+        (defines behaviour)                                   (register code, 3 dispatch forms)
+                                                   |
                  run(thread, step_limit) -> Finished | Trapped | Paused | HostCall
                                                    |
                       driver: host calls, fuel; later record / replay / checkpoints
 ```
 
 The state of a running program is two plain-data structures, and every point
-in an execution has a number: the count of instructions completed. A test in
-this repository already pauses a computation at every step, copies the thread
-state out, restores it into a fresh thread and finishes with the same answer.
+in an execution has a number: the count of instructions completed. Both
+engines work on that state and produce that count, so either can continue
+what the other started. Tests in this repository pause a computation at every
+step, on either engine, compare the two states, copy the thread state out,
+restore it into a fresh thread and finish with the same answer.
 The reasons for each choice, and the alternatives rejected, are in
 [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -317,12 +349,13 @@ The reasons for each choice, and the alternatives rejected, are in
 | Path | Contents |
 |---|---|
 | `src/wasm` | types, the instruction table (`opcodes.def`), decoder, validator |
-| `src/runtime` | store, linker, thread, reference interpreter, numeric and SIMD semantics, driver |
+| `src/runtime` | store, linker, thread, reference interpreter (`interp.cpp`), fast interpreter (`fast_*.cpp`, `fast_ops.*`), numeric and SIMD semantics, driver |
 | `src/wasi` | WASI preview 1 and the host filesystem backends |
 | `tools/pendulum` | the command-line tool |
 | `tools/spectest` | the spec-script runner used by the harness |
 | `tools/fuzz` | the two transcript programs of the differential fuzzer, and the libFuzzer entry point |
-| `scripts` | fetch scripts and the four harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`) |
+| `scripts` | fetch scripts and the harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`, `bench.py`) |
+| `bench` | the benchmark set, procedure and targets, fixed before the fast engine was written |
 | `conformance` | pins, the skip list, the WASI adapter, the real-program manifest and fixtures |
 | `tests` | unit tests (`ctest`) |
 | `reports` | machine-written results |
