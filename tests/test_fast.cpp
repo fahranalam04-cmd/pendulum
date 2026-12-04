@@ -212,6 +212,16 @@ struct Zoo {
     calls.push_back({"catch_local", i32s({5})});
     calls.push_back({"catch_call", i32s({8})});
     calls.push_back({"thrower", i32s({8})});  // uncaught
+    // The same with a function too large for the fast engine in between: the
+    // exception unwinds out of a frame the reference engine is running, into
+    // a handler in a frame the fast engine then continues.
+    const u32 big_thrower = def("big_thrower", i_v, cat({kLg0, wb::call(thrower)}),
+                                cat({{1}, wb::uleb(70000), {wb::kI64}}));
+    def("catch_big", i_i,
+        cat({{0x02, wb::kI32}, {0x1F, wb::kBlockVoid, 0x01, 0x00}, wb::uleb(tag), {0x00}, kLg0, wb::call(big_thrower),
+             {wb::kEnd}, wb::i32_const(-1), {wb::kEnd}, kLg0, wb::call(fib), {0x6A}}));
+    calls.push_back({"catch_big", i32s({8})});
+    calls.push_back({"big_thrower", i32s({8})});  // uncaught, through the large frame
 
     // Memory grown by an instruction the reference engine runs, then used.
     def("grow", v_i,
@@ -367,10 +377,10 @@ TEST(fast_engine_agrees_with_the_reference_engine_on_results_traps_and_steps) {
                     static_cast<unsigned long long>(b.steps));
       CHECK(same);
     }
-    // Only the function with 70,000 locals is beyond the fast engine, and
-    // the programs did run on it rather than on the reference engine.
+    // Only the two functions with 70,000 locals are beyond the fast engine,
+    // and the programs did run on it rather than on the reference engine.
     const FastState& fs = *fast.w.store.fast;
-    CHECK_EQ(fs.functions_unusable, 1ull);
+    CHECK_EQ(fs.functions_unusable, 2ull);
     CHECK(fs.functions_translated > 25);
     CHECK(fs.fallback_instrs < fs.source_instrs / 10);
   }
