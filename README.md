@@ -64,8 +64,11 @@ python scripts/bench.py --pendulum build/pendulum --ablation
 
 ## Results
 
-All results are for the **reference engine**, the only engine so far. It is a
-plain interpreter built for clarity; nothing here is a speed claim.
+There are two engines. The **reference engine** is a plain interpreter built
+for clarity; it defines what Pendulum does. The **fast engine** is what
+programs are meant to run on, and every correctness result below is given for
+it as well, together with a comparison of the two engines against each other.
+Speed has its own section and its own rules.
 
 ### Real programs, byte for byte against wasmtime
 
@@ -74,12 +77,26 @@ private copy of the fixtures. A run matches only if stdout, stderr, the exit
 code and every file it left behind are byte-identical. The list of invocations
 was committed before Pendulum was first run against it.
 
-**43 of 44 invocations identical to wasmtime** [7], 0 mismatches,
-1 unusable. The unusable one is `lua-program`: it prints the address of a
-Lua table, and Lua seeds its hashing from the clock, so wasmtime's own two
-runs printed different addresses. The harness runs the oracle twice for
-exactly this reason and refuses to judge an invocation the oracle cannot
-repeat. It stays in the list and in the denominator.
+**43 of 44 invocations identical to wasmtime, on each engine** [7]. The
+44th is the same invocation both times, `lua-program`: it prints the address
+of a Lua table, and Lua seeds its hashing from the clock, so the address
+changes from one second to the next. On the reference engine's run wasmtime's
+own two runs printed different addresses, and the harness, which runs the
+oracle twice for exactly this reason, refused to judge it (1 unusable). On the
+fast engine's run wasmtime agreed with itself and Pendulum's run fell in a
+different second (1 mismatch, reported as one). Running that invocation four
+more times gave unusable, match, mismatch, match. It stays in the list and in
+the denominator.
+
+**The two engines against each other: 44 of 44** [14]. Each invocation was
+also run on both engines with a fixed clock, fixed entropy and fixed file
+metadata (`--deterministic`), so that nothing but the engine differs. On all
+44 the fast engine produced the same output and files, took exactly the same
+number of steps (323 billion in total; the longest single run is 86 billion)
+and ended with the same hash of every memory, global and table. In those
+runs the fast engine translated 78,632 functions; none had to be left to the
+reference engine whole, and of 21.7 million translated source instructions
+11,234 were instructions it hands to the reference engine one at a time.
 
 | Program | Identical | Invocations |
 |---|---:|---:|
@@ -104,20 +121,19 @@ integer-to-string digit limit, `lua-coroutines` resumes a finished coroutine,
 and `test_float` has two errors on WASI); they fail identically under both
 runtimes and were left in, since the list is never edited after the fact.
 
-This is correctness, not speed. The reference interpreter took tens of times
-as long as wasmtime's JIT on these programs; the report has the incidental
-wall-clock seconds of both, which were not measured under benchmark
-conditions and are not a result [8].
+This is correctness, not speed; the seconds in these reports are incidental
+and were not measured under benchmark conditions [8].
 
 ### WASI test suite
 
 `WebAssembly/wasi-testsuite` at commit `de056c6`. The denominator is the 72
 preview-1 tests; the 55 preview-3 tests need the component model and are out
-of scope. All three runtimes were run in one session on this machine [9].
+of scope. All runtimes were run in one session on this machine [9].
 
 | Runtime | AssemblyScript | C | Rust | Total |
 |---|---:|---:|---:|---:|
-| Pendulum (this repository) | 12/12 | 14/14 | 41/46 | **67/72** |
+| Pendulum, reference engine | 12/12 | 14/14 | 41/46 | **67/72** |
+| Pendulum, fast engine | 12/12 | 14/14 | 41/46 | **67/72** |
 | wasmtime 51.0.0 | 12/12 | 14/14 | 41/46 | **67/72** |
 | WAMR 2.4.3 (fast interpreter) | 10/12 | 13/14 | 36/46 | **59/72** |
 
@@ -125,24 +141,36 @@ Pendulum's 5 failures are the same tests wasmtime fails here
 (`nofollow_errors`, `path_exists`, `readlink`, `symlink_create`, `symlink_filestat`). Each creates a
 symbolic link, which Windows refuses without Developer Mode or administrator
 rights. They are reported as failures, not excused: on this machine they
-fail.
+fail. On Linux, where the links can be made, CI runs the same suite on both
+engines and requires 72 of 72 (the `wasi-linux` job; the reference engine
+passed 72 of 72 there at commit `52699d8`, and the fast engine's first CI run
+had not happened when this was written).
 
-### Differential fuzzing against wasmtime
+### Differential fuzzing against wasmtime, and of one engine against the other
 
 Modules from `wasm-tools smith`, run on Pendulum and on wasmtime (through its C
 API), comparing the outcome of loading and instantiation, the result or trap
 class of every call, and a hash of all exported memories, globals and tables
-after every call.
+after every call. Campaigns 1 to 3 ran the reference engine. Campaign 4 ran
+the fast engine three ways: against wasmtime as before, and against the
+reference engine, where the whole transcript must be identical, including
+the number of steps every call took.
 
-| Run | Modules compared | Calls compared | Instructions executed | Divergences | Not compared | CPU-hours |
-|---|---:|---:|---:|---:|---:|---:|
-| Campaign 1 (generator revision 1) [10] | 14,981 | 222,267 | not recorded | 0 | 19 | 2.09 |
-| Campaign 2 (revision 2) [11] | 20,480 | 302,574 | not recorded | 0 | 0 | 0.50 |
-| Campaign 3 (revision 3) [11] | 11,472 | 168,477 | 1,213,254,676 | 0 | 0 | 0.30 |
+| Run | Engine | Modules compared | Calls compared | Instructions executed | Divergences | Not compared | CPU-hours |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Campaign 1 (generator revision 1) [10] | reference | 14,981 | 222,267 | not recorded | 0 | 19 | 2.09 |
+| Campaign 2 (revision 2) [11] | reference | 20,480 | 302,574 | not recorded | 0 | 0 | 0.50 |
+| Campaign 3 (revision 3) [11] | reference | 11,472 | 168,477 | 1,213,254,676 | 0 | 0 | 0.30 |
+| Campaign 4 (revision 4) [15] | fast | 55,824 | 815,236 | 5,986,169,171 | 0 | 0 | 2.00 |
 
-Together: 46,933 modules, 693,318 calls, 2.89 CPU-hours, **no
-divergence found**. Zero is a statement about this generator and this budget,
-not a proof, and the generator needed two corrections on the way:
+Campaign 4 against the reference engine: **55,824 of 55,824 modules with
+identical transcripts and step counts** [15]. Against wasmtime, over all four
+campaigns: 102,757 modules, 1,508,554 calls, 4.89 CPU-hours, **no divergence
+found**. In campaign 4, 200,907 of 825,195 calls returned normally and the
+rest trapped; 744 modules ended in stack exhaustion on one engine, where the
+limit is implementation-defined, and are compared up to that point. Zero is a
+statement about this generator and this budget, not a proof, and the
+generator needed three corrections on the way:
 
 - Campaign 1 left 19 modules uncompared (timeouts). All trace to memories and
   tables without a declared maximum growing without bound; revision 2 requires
@@ -154,32 +182,49 @@ not a proof, and the generator needed two corrections on the way:
   and the rest trapped. 147 of its modules ended in stack exhaustion on one
   engine, where the limit is implementation-defined; they are compared up to
   that point and counted as compared.
+- The generator's memories are almost all zero, so loads read zero and a bug
+  in how a loaded value is extended cannot show. Revision 4 appends 64 KiB of
+  seed-derived bytes to memory 0 of every module (measured effect below).
 
 Negative controls [12]: can the fuzzer find a bug that is known to be there?
-Three were planted in the engine and switched on one at a time. Revision 3
-was introduced *after* revision 2 had failed to find two of them, so its
-column is not an independent result.
+Bugs were planted in the engine and switched on one at a time. Each later
+revision of the generator was introduced *after* an earlier one had failed to
+find something, so the later columns are not independent results. Revisions 2
+and 3 were run on the reference engine, revision 4 on the fast engine with
+both comparisons; each column used its own range of seeds.
 
-| Planted bug | Generator revision 2 | Revision 3 |
-|---|---|---|
-| `br_table` takes the last label instead of the default | found after 111 modules | found after 360 modules |
-| `i32.load16_s` zero-extends | **not found** in 20,000 modules | **not found** in 20,000 modules |
-| `f32.min`/`f64.min` ignore the sign of zero | **not found** in 20,000 modules | found after 7,428 modules |
+| Planted bug | Generator revision 2 | Revision 3 | Revision 4 (fast engine) |
+|---|---|---|---|
+| `br_table` takes the last label instead of the default | found after 111 modules | found after 360 modules | found after 36 modules |
+| `i32.load16_s` zero-extends | **not found** in 20,000 modules | **not found** in 20,000 modules | found after 118 modules |
+| `f32.min`/`f64.min` ignore the sign of zero | **not found** in 20,000 modules | found after 7,428 modules | **not found** in 20,000 modules |
+| fast engine only: a fused `i32.lt_u; br_if` compares as signed | | | found after 12,285 modules, by both comparisons |
+| fast engine only: a fused compare-and-branch counts one step instead of two | | | found after 6 modules, by the engine comparison only (the results are right) |
 
-The spec suite catches each of the three (2 to 61 failing commands).
+The spec suite catches each of the first three (4 to 74 failing commands on
+the fast engine) and the step miscount (35 files differ in step count while
+every command passes). It does **not** catch the signedness bug: all 115,233
+commands pass with it switched on, because the suite tests comparisons by
+their value, never by branching on them. The fuzzer's `min` result is luck
+either way: in 1,500 generated modules `f32.min`/`f64.min` execute 20 times.
 
-Why `i32.load16_s` is never found was measured rather than guessed [13]: in
-1,242 generated modules that ran to completion the instruction executed
-73,472 times, and the loaded value had its top bit set, the only case in
-which the planted bug changes anything, 0 times. By contrast `br_table` got
-an out-of-range index 81,792 times, in 51 of those modules. Differential fuzzing with random modules and a hand-written
-conformance suite cover different things; this fuzzer is blind to
-data-dependent bugs of that kind.
+Why `i32.load16_s` was never found before revision 4 was measured rather than
+guessed [13]: with revision 3, in 1,242 generated modules that ran to
+completion the instruction executed 73,472 times, and the loaded value had
+its top bit set, the only case in which the planted bug changes anything, 0
+times. With revision 4's memory fill it is 20,009 times of 80,141, in 8
+modules. Differential fuzzing with random modules and a hand-written
+conformance suite cover different things, in both directions.
 
 ### Spec conformance
 
 Over the whole of both pinned suites. A "command" is one module, assertion or action of a `.wast` script.
-Tier A is run under WebAssembly 2.0 rules, Tier B under 3.0 rules.
+Tier A is run under WebAssembly 2.0 rules, Tier B under 3.0 rules. The table
+is the same for the reference engine and for all seven configurations of the
+fast engine that the tools can select (three dispatch forms, each with and
+without fused instructions, and `fast` itself) [16]. Each fast configuration
+also reproduces the reference engine's step count on every file: 406 of 406
+files, 93,083,205 steps.
 
 | Suite | Passed | Failed | Skipped | Total |
 |---|---:|---:|---:|---:|
@@ -221,20 +266,24 @@ command are in `engines.reference.meta`.
 4. `["wg-3.0"].skipped_by_category`, keys `proposal:function-references`, `proposal:gc`, `proposal:relaxed-simd`
 5. `["wg-3.0"].by_directory`
 6. `["wg-2.0"].by_directory`
-7. `reports/real_programs.json`: `summary.identical_to_wasmtime`, `summary.invocations`, `summary.by_program`; each invocation's hashes are under `invocations`
+7. `reports/real_programs.json` (reference engine) and `reports/real_programs.fast.json` (fast engine): `summary.identical_to_wasmtime`, `summary.invocations`, `summary.by_program`; each invocation's hashes are under `invocations`. The table is the fast engine's run, which is also what the reference engine's run shows
 8. `reports/real_programs.json`: `invocations[*].pendulum.seconds_incidental` and `.wasmtime.seconds_incidental`. One run on a shared laptop with other work in progress, outside the benchmark lock
 9. `reports/wasi_testsuite.json`: `runtimes.<name>.preview1`, `.preview1_by_language`, `.preview1_failing_tests`
 10. `reports/fuzz.json`: `runs["campaign-1"]` (`modules_executed_on_both_engines`, `calls_compared`, `divergences`, `crashes_and_timeouts`, `cpu_hours`, `note`)
 11. `reports/fuzz.json`: `runs["campaign-2"]`, `runs["campaign-3"]` (also `pendulum_instructions_executed` and `how_calls_ended_on_pendulum`, which the earlier runs did not record)
-12. `reports/fuzz.json`: `runs["planted:<bug>"]` (revision 2) and `runs["planted-rev3:<bug>"]`: `.detected`, `.modules_until_detected`, `.seeds_tried`
-13. `reports/fuzz_observability.json`: `per_instruction` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
+12. `reports/fuzz.json`: `runs["planted:<bug>"]` (revision 2), `runs["planted-rev3:<bug>"]` and `runs["planted-rev4-fast:<bug>"]`: `.detected`, `.modules_until_detected`, `.seeds_tried`, and for revision 4 `.detected_by_the_wasmtime_comparison`, `.detected_by_the_engine_comparison`
+13. `reports/fuzz_observability.json` (revision 3) and `reports/fuzz_observability_rev4.json`: `per_instruction` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
+14. `reports/real_programs.fast.json`: `summary.against_the_reference_engine`; per invocation `invocations[*].compared_with_reference_engine` (`steps`, `reference_steps`, `state_hash`, `reference_state_hash`) and `invocations[*].pendulum.stats`
+15. `reports/fuzz.json`: `runs["campaign-4-fast"]`, including `.against_the_reference_engine`
+16. `reports/conformance.json`: `engines.<name>.tiers.<tier>.totals` and `.step_comparison` for `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, `fast-tail`, `fast-tail-plain`
 
 How to read these numbers honestly:
 
 - A pass rate on the spec suite is the entry ticket for a WebAssembly engine,
-  not an achievement. The claims this project is meant to be judged on (real
-  programs, speed against other interpreters, time travel, differential
-  fuzzing) belong to later milestones and are **not yet made**.
+  not an achievement, and this README shows a planted bug it cannot see. The
+  claims this project is meant to be judged on are the real programs, the
+  two engines agreeing step for step, speed against other interpreters, and
+  time travel, which is **not yet built**.
 - The denominators are fixed in `conformance/pins.json` and re-derived on every
   run from the harness's own conversion; the run stops if they differ.
 - Assertions are judged by outcome class (rejected before instantiation,
@@ -247,9 +296,12 @@ How to read these numbers honestly:
   would pass; they are counted as skipped, not passed
   (`skipped_that_would_pass` in the report).
 - A runner process that crashes, times out or exits abnormally fails the run.
-- Negative controls: three deliberately planted engine bugs, each switched on
-  in a test build, are each reported as failures by the harness
-  (`python scripts/conformance.py ... --runner-arg=--plant --runner-arg=min-zero-sign --expect-failures`).
+- Negative controls: deliberately planted engine bugs, each switched on in a
+  test build. Three are reported as failures by the harness on both engines
+  (`python scripts/conformance.py ... --runner-arg=--plant --runner-arg=min-zero-sign --expect-failures`),
+  a fourth as a step-count difference with every command passing
+  (`--engine fast --runner-arg=--plant --runner-arg=fast-fused-branch-steps --expect-step-mismatch`),
+  and a fifth is not reported at all (see the fuzzing section).
 
 ## What is implemented
 

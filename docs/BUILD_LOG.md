@@ -257,9 +257,9 @@ makes a fused `i32.lt_u; br_if` compare as signed was **not** reported by the
 spec suite at all: all 115,233 commands that pass without it pass with it
 switched on, because the
 suite tests comparisons by returning their value, not by branching on them.
-A unit test catches it, and the fuzzer's engine-against-engine comparison
-found it after 1,527 modules. The conformance number alone would have called
-that engine correct.
+A unit test catches it, and the fuzzer found it after 12,285 modules in the
+recorded control (1,527 in an earlier trial on other seeds). The conformance
+number alone would have called that engine correct.
 
 **Equal step counts on real programs needed a host with no outside inputs.**
 The first comparison of the two engines on the real-program list reported
@@ -280,4 +280,36 @@ programs without it.
 Generator revision 4 appends a data segment of 64 KiB of seed-derived bytes
 to every generated module. The planted `i32.load16_s` bug, never found in
 40,000 modules across revisions 2 and 3, was found after 46 modules in the
-first trial.
+first trial and after 118 in the recorded control; the counters put in for
+milestone 2 show why (the loaded value has its top bit set 20,009 times in
+1,500 modules, where it had been 0). The same recorded controls did *not*
+find the planted `min` bug in 20,000 modules, which revision 3 had found
+after 7,428 on other seeds: `min` executes 20 times in 1,500 generated
+modules, so finding it is luck, and the table in the README says so.
+
+**The benchmark harness timed a failing run and called it a match.** With the
+fast engine finished, a trial of the harness showed wasm3's SQLite output
+"differing from wasmtime's". wasm3 was right and wasmtime, Pendulum, WAMR and
+wasmi were all printing `disk I/O error` after five seconds: the workload ran
+SQLite with no directory mounted, and SQLite wanted a temporary file for the
+index build. wasm3 mounts the working directory without being asked, so it
+alone finished. The harness's check was "same output as wasmtime", which a
+shared failure passes. Two consequences. The workload gained
+`pragma temp_store=memory;`, and every workload now carries its known output,
+which the oracle itself must produce before anything is timed. And the 882
+seconds recorded above for WAMR's classic interpreter were for that failing
+run; the paragraph is left as written because the timeout rule was decided on
+it, and the reported numbers come from the corrected workload.
+
+**The laptop was not quiet, and the first full measurement was thrown away.**
+It reported the reference engine at 442 CoreMark where two days earlier it had
+scored 525 to 568. Another session's stray Python process had been using a
+whole core for three hours, the browser most of another, and a second project
+was running a simulation at four jobs. None of that is covered by the
+benchmark lock, which only serialises benchmarks. The harness was changed in
+three ways before measuring again: runs are interleaved across engines (one
+run of every engine, then the next run of every engine), so a slow spell
+falls on all of them; it waits for the machine's CPU load to drop below 15%
+before starting and says so in the report if it gives up waiting; and it
+records the load between rounds. The discarded run's numbers are not used
+anywhere.
