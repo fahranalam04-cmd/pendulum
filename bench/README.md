@@ -52,6 +52,22 @@ it is not replaced by an estimate.
   QuickJS; see docs/BUILD_LOG.md.)
 - These are relative comparisons on one shared laptop, not capacity claims.
 
+## Changes made to this file's contents after it was first committed
+
+Both were made after the fast engine existed and before any number was
+measured for a report; neither was made to move a result.
+
+1. **The timeout rule** above (see docs/BUILD_LOG.md).
+2. **The SQLite workload gained one line, `pragma temp_store=memory;`.** As
+   first committed it failed part-way with "disk I/O error" on every engine
+   that implements WASI as specified: no directory is mounted for it, and
+   SQLite wanted a temporary file to build the index. wasm3 alone ran it to
+   the end, because it mounts the working directory unasked. The harness did
+   not notice, because it compared each engine's output with wasmtime's, and
+   wasmtime had failed in the same way. So every workload now also carries
+   an `expect` entry describing its known output (`benchmarks.json`), and the
+   harness stops if wasmtime's own output does not satisfy it.
+
 ## Targets, fixed in the project brief before any of this was measured
 
 1. Beat WAMR's classic interpreter on CoreMark.

@@ -24,6 +24,7 @@ An engine whose binary is not found is recorded as not run.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import datetime
 import json
 import math
@@ -151,6 +152,22 @@ def engines(args) -> dict[str, Engine | None]:
 SCORE = re.compile(rb"CoreMark 1\.0 : ([0-9.]+)")
 
 
+def unmet_expectation(workload: dict, stdout: bytes) -> str | None:
+    """Why `stdout` is not the output this workload is known to produce, or
+    None. Guards against timing a run that failed the same way on every
+    engine, the oracle included."""
+    e = workload.get("expect", {})
+    if "stdout_contains" in e and e["stdout_contains"].encode() not in stdout:
+        return f"output lacks {e['stdout_contains']!r}"
+    if "stdout_sha256" in e and hashlib.sha256(stdout).hexdigest() != e["stdout_sha256"]:
+        return "output has the wrong SHA-256"
+    if "stdout_bytes" in e and len(stdout) != e["stdout_bytes"]:
+        return f"output is {len(stdout)} bytes, expected {e['stdout_bytes']}"
+    if "stdout_startswith" in e and not stdout.startswith(e["stdout_startswith"].encode()):
+        return "output does not start as expected"
+    return None
+
+
 def run_once(engine: Engine, workload: dict, realprog: pathlib.Path):
     argv, cwd, stdin = engine.command(workload, realprog)
     if argv is None:
@@ -232,6 +249,9 @@ def main() -> int:
     for wname, w in workloads.items():
         if w["kind"] == "time" and oracle:
             expected[wname] = run_once(oracle, w, realprog).get("stdout")
+            why = unmet_expectation(w, expected[wname] or b"")
+            if why:
+                sys.exit(f"{wname}: the oracle (wasmtime) did not produce the expected output: {why}")
 
     results: dict[str, dict] = {}
     for ename in names:

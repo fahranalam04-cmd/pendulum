@@ -1,3 +1,4 @@
+pragma temp_store=memory;
 create table t(id integer primary key, k text, v real);
 with recursive c(n) as (select 1 union all select n+1 from c where n<200000) insert into t select n, 'k'||(n%997), (n*37%1009)/7.0 from c;
 create index t_k on t(k);

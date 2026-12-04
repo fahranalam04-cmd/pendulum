@@ -9,9 +9,10 @@
    "max"
   ],
   "timeout_seconds": 600,
-    "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
-    "lock": "the whole harness runs under with-bench-lock.sh",
-  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used"
+  "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed"
  },
  "workloads": {
   "coremark": {
@@ -27,7 +28,10 @@
     ":memory:",
     "@file:workloads/workload.sql"
    ],
-   "what": "SQLite 3.54.1: 200,000-row insert through a recursive CTE, index build, aggregates, a self-join, update and delete"
+   "what": "SQLite 3.54.1, in memory, temporary tables in memory too: 200,000-row insert through a recursive CTE, index build, aggregates, a self-join, update and delete",
+   "expect": {
+    "stdout_contains": "171429|16457497.142857144"
+   }
   },
   "cpython": {
    "kind": "time",
@@ -42,7 +46,10 @@
     "PYTHONHASHSEED": "0",
     "PYTHONDONTWRITEBYTECODE": "1"
    },
-   "what": "CPython 3.15.2: fannkuch(8), dictionary and string work, sorting, integer and float loops"
+   "what": "CPython 3.15.2: fannkuch(8), dictionary and string work, sorting, integer and float loops",
+   "expect": {
+    "stdout_contains": "2499975000.0 5003"
+   }
   },
   "quickjs": {
    "kind": "time",
@@ -51,7 +58,10 @@
     "-e",
     "@file:workloads/workload.js"
    ],
-   "what": "QuickJS-ng 0.18.0: recursion, Map, string building, typed-array sort, object allocation"
+   "what": "QuickJS-ng 0.18.0: recursion, Map, string building, typed-array sort, object allocation",
+   "expect": {
+    "stdout_contains": "350000 100000 8240"
+   }
   },
   "brotli": {
    "kind": "time",
@@ -63,7 +73,10 @@
     "@guest:alice29.txt"
    ],
    "dir": "@realprog/bench/brotli",
-   "what": "Brotli 1.2.0 compressing alice29.txt (152,089 bytes) at quality 11 (compression workload)"
+   "what": "Brotli 1.2.0 compressing alice29.txt (152,089 bytes) at quality 11 (compression workload)",
+   "expect": {
+    "stdout_sha256": "a452e54f6fe6cb882a99a7c591972dca0a118e3496efa280e6f16dd51ef2d802"
+   }
   },
   "c-ray": {
    "kind": "time",
@@ -73,7 +86,11 @@
     "640x480"
    ],
    "stdin": "@realprog/bench/c-ray-scene",
-   "what": "c-ray ray tracer, 640x480, double-precision floating point (numeric kernel)"
+   "what": "c-ray ray tracer, 640x480, double-precision floating point (numeric kernel)",
+   "expect": {
+    "stdout_bytes": 921615,
+    "stdout_startswith": "P6\n640 480\n255\n"
+   }
   }
  },
  "engines": {
