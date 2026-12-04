@@ -373,10 +373,17 @@ The reasons for each choice, and the alternatives rejected, are in
 
 ## Limitations
 
-- **It is slow.** One engine only, the reference interpreter, and it has not
-  been benchmarked under controlled conditions. In the real-program runs
-  above it took tens of times as long as wasmtime's JIT [8]. A fast engine is
-  the next milestone; until then no speed claim is made.
+- **It is an interpreter, and not the fastest one.** The Performance section
+  has the numbers, including the engines that beat it. What was left undone
+  in the fast engine is listed at the end of [docs/DESIGN.md](docs/DESIGN.md).
+- **SIMD, bulk memory, table and exception instructions are no faster on the
+  fast engine**: it hands each of them to the reference engine. No workload in
+  the benchmark set is SIMD code, so that cost is not measured.
+- After a trap on the fast engine, the operand slots of the trapping frame
+  are not in the reference engine's form (positions, locals, memory and the
+  step count are). Stopping on a step limit has no such exception.
+- A function whose frame needs more than 65,535 slots runs on the reference
+  engine. No real program tried here has one.
 - The WASI sandbox is sound against the guest but is not race-free against a
   hostile process on the host changing the directory tree during a call.
   Sockets, CPU-time clocks and `fd_allocate` are not provided; `poll_oneoff`
@@ -386,15 +393,19 @@ The reasons for each choice, and the alternatives rejected, are in
 - Not implemented from WebAssembly 3.0: typed function references, GC,
   relaxed SIMD. No threads, no component model, no text format.
 - Exception objects captured by `catch_ref` are never reclaimed.
-- The fuzzer is blind to at least one kind of bug: a planted sign-extension
-  error in `i32.load16_s` survived 20,000 modules under two generator
-  settings (see the results above for why). It also generates no
-  exception-handling code yet, and "both engines" in the fuzzing plan means
-  one engine until the fast engine exists.
-- CI has built and tested the milestone 1 code on Linux with GCC and Clang
-  (ASan, UBSan). The milestone 2 code, including the POSIX filesystem backend,
-  had not been through CI when this was written. MSVC is untested.
-- Every number above was measured on one laptop.
+- The fuzzer generates no exception-handling code, so exceptions on the fast
+  engine rest on the spec suite, unit tests and the Lua programs. It did not
+  find the planted `min` bug in its last control, and found the planted
+  signedness bug only after 12,285 modules.
+- **Compilers.** Built and tested locally with GCC 16 on Windows only,
+  including the switch-only build that stands in for MSVC. MSVC itself has
+  never compiled it. The tail-call dispatch was compiled for WebAssembly with
+  wasi-sdk's Clang and `-mtail-call` (an object file, never run); there is no
+  Emscripten build yet. CI on Linux (GCC; Clang with ASan and UBSan; the WASI
+  suite) was green for the milestone 2 code; the milestone 3 code, with the
+  new CI steps for the fast engine, had not been through CI when this was
+  written.
+- Every number here was measured on one shared laptop.
 
 ## Repository map
 
