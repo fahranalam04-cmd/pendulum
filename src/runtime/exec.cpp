@@ -151,6 +151,51 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
   return out;
 }
 
+u64 hash_state(const Store& store, const Thread* thread) {
+  u64 h = 1469598103934665603ull;
+  auto bytes = [&h](const void* p, std::size_t n) {
+    const u8* b = static_cast<const u8*>(p);
+    for (std::size_t i = 0; i < n; ++i) {
+      h ^= b[i];
+      h *= 1099511628211ull;
+    }
+  };
+  auto word = [&bytes](u64 v) { bytes(&v, 8); };
+  word(store.memories.size());
+  for (const auto& m : store.memories) {
+    word(m->size());
+    bytes(m->data(), static_cast<std::size_t>(m->size()));
+  }
+  word(store.globals.size());
+  for (const Global& g : store.globals) {
+    word(g.lo);
+    word(g.type.type.kind == ValType::V128 ? g.hi : 0);
+  }
+  word(store.tables.size());
+  for (const Table& t : store.tables) {
+    word(t.elems.size());
+    bytes(t.elems.data(), t.elems.size() * sizeof(u64));
+  }
+  word(store.exns.size());
+  for (const ExnObject& e : store.exns) {
+    word(e.tag);
+    word(e.payload.size());
+    bytes(e.payload.data(), e.payload.size() * sizeof(u64));
+  }
+  if (thread) {
+    word(thread->steps);
+    word(thread->frames.size());
+    for (const Frame& f : thread->frames) {
+      word(f.func);
+      word(f.pc);
+      word(f.base);
+    }
+    word(thread->sp);
+    bytes(thread->slots.get(), thread->sp * sizeof(u64));
+  }
+  return h;
+}
+
 Value eval_const(const Store& store, const Instance& instance, const ConstExpr& expr, ValType type) {
   // Validation guarantees the expression is well typed and leaves one value.
   struct Slot {

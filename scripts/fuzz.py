@@ -174,6 +174,31 @@ def depth_of(p_transcript: bytes) -> tuple[int, Counter]:
     return steps, ends
 
 
+def engine_view(transcript: bytes) -> list[str]:
+    """A Pendulum transcript as two Pendulum engines must agree on it: every
+    line, including the step count of every call, without the wall-clock time
+    and without the planted-bug counters (which only the reference engine's
+    handlers keep)."""
+    out = []
+    for line in transcript.decode("utf-8", "replace").splitlines():
+        if line.startswith("# observable"):
+            continue
+        if line.startswith("# ") and " steps," in line:
+            line = line.split(",", 1)[0]
+        out.append(line)
+    return out
+
+
+def compare_engines(a: list[str], b: list[str], name: str) -> str:
+    """Returns '' if the two views are identical, else the first difference."""
+    for i in range(max(len(a), len(b))):
+        x = a[i] if i < len(a) else "<end of transcript>"
+        y = b[i] if i < len(b) else "<end of transcript>"
+        if x != y:
+            return f"line {i + 1}: {name} `{x}` vs reference `{y}`"
+    return ""
+
+
 def compare(p_lines: list[str], w_lines: list[str]) -> tuple[str, str]:
     """Returns (outcome, detail)."""
     if p_lines and p_lines[0] == "load unsupported":
@@ -209,6 +234,10 @@ class Campaign:
         self.modules_done = 0
         self.stop = False
         self.first_divergence_at = None
+        self.engine = args.engine
+        self.engine_identical = 0
+        self.engine_differences = []
+        self.first_engine_difference_at = None
         self.budget = args.cpu_hours * 3600 if args.cpu_hours else None
 
     def one(self, seed: int) -> None:
@@ -225,9 +254,26 @@ class Campaign:
         calls = 0
         steps, ends = 0, Counter()
         if rc == 0 and tmp.exists():
-            p_cmd = [self.pendulum] + (["--plant", self.args.plant] if self.args.plant else []) + [str(tmp)]
+            plant = ["--plant", self.args.plant] if self.args.plant else []
+            p_cmd = [self.pendulum] + (["--engine", self.engine] if self.engine != "reference" else []) + plant + [str(tmp)]
             p_rc, p_out, s = child(p_cmd)
             spent += s
+            engine_diff = None
+            if self.engine != "reference":
+                # The same module on the reference engine: the two Pendulum
+                # engines must agree on everything, step counts included.
+                r_rc, r_out, s = child([self.pendulum] + plant + [str(tmp)])
+                spent += s
+                if p_rc == 0 and r_rc == 0:
+                    engine_diff = compare_engines(engine_view(p_out), engine_view(r_out), self.engine)
+                elif p_rc != r_rc:
+                    engine_diff = f"exit codes differ: {self.engine} {p_rc}, reference {r_rc}"
+                if engine_diff:
+                    keep = self.work / f"engines-{seed}"
+                    keep.mkdir(exist_ok=True)
+                    shutil.copyfile(tmp, keep / "module.wasm")
+                    (keep / f"{self.engine}.txt").write_bytes(p_out)
+                    (keep / "reference.txt").write_bytes(r_out)
             w_rc, w_out, s = child([self.wasmtime, str(tmp)])
             spent += s
             if p_rc is None:
@@ -257,6 +303,16 @@ class Campaign:
             self.calls_compared += calls
             self.steps_executed += steps
             self.call_endings.update(ends)
+            if rc == 0 and self.engine != "reference":
+                if engine_diff:
+                    self.engine_differences.append({"seed": seed, "detail": engine_diff})
+                    if self.first_engine_difference_at is None or seed < self.first_engine_difference_at:
+                        self.first_engine_difference_at = seed
+                    print(f"ENGINES DIFFER seed {seed}: {engine_diff}", flush=True)
+                    if self.args.stop_at_first_divergence:
+                        self.stop = True
+                elif engine_diff is not None:
+                    self.engine_identical += 1
             if outcome == "incomparable":
                 self.incomparable[detail] += 1
             if outcome == "DIVERGENCE":
@@ -301,13 +357,25 @@ class Campaign:
             "wall_seconds": round(time.time() - t0, 1),
             "jobs": self.args.jobs,
             "planted_bug": self.args.plant,
+            "pendulum_engine": self.engine,
         }
+        if self.engine != "reference":
+            result["against_the_reference_engine"] = {
+                "what": "the whole transcript, including the step count of every call",
+                "modules_identical": self.engine_identical,
+                "modules_different": len(self.engine_differences),
+                "differences": sorted(self.engine_differences, key=lambda d: d["seed"]),
+            }
         if self.args.plant:
             # Seeds are consumed in order from seed_start, so the number of
             # modules it took is the position of the first diverging seed.
-            result["detected"] = self.first_divergence_at is not None
-            result["modules_until_detected"] = (self.first_divergence_at - self.args.seed_start + 1
-                                                if self.first_divergence_at is not None else None)
+            def position(seed):
+                return seed - self.args.seed_start + 1 if seed is not None else None
+            result["detected_by_the_wasmtime_comparison"] = self.first_divergence_at is not None
+            result["detected_by_the_engine_comparison"] = self.first_engine_difference_at is not None
+            firsts = [s for s in (self.first_divergence_at, self.first_engine_difference_at) if s is not None]
+            result["detected"] = bool(firsts)
+            result["modules_until_detected"] = position(min(firsts)) if firsts else None
         return result
 
 
@@ -329,6 +397,10 @@ def main() -> int:
     ap.add_argument("--seed-start", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--plant", default=None, help="switch on a planted bug in Pendulum (negative control)")
+    ap.add_argument("--engine", default="reference",
+                    help="Pendulum engine under test. For any engine but the reference engine, every "
+                         "module is also run on the reference engine and the two transcripts must be "
+                         "identical, step counts included.")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
     ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3],
                     help="1: the first campaign; 2: memory and table growth bounded; "
@@ -358,7 +430,7 @@ def main() -> int:
             "python": platform.python_version(),
             "wasm_tools": version_line(["wasm-tools", "--version"]),
             "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
-            "engine_under_test": "Pendulum reference interpreter",
+            "engine_under_test": "Pendulum, engine " + args.engine,
             "git_commit": commit,
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),

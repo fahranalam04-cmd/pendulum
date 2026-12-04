@@ -18,6 +18,9 @@ option(PENDULUM_WERROR "Treat warnings as errors" OFF)
 # tests switch on at run time. Off by default; the numbers in reports/ come
 # from builds without it.
 option(PENDULUM_PLANTED_BUGS "Compile in planted bugs for negative controls" OFF)
+option(PENDULUM_PORTABLE_DISPATCH_ONLY
+       "Build the fast engine with switch dispatch only, as a compiler without computed goto or guaranteed tail calls (MSVC) does"
+       OFF)
 
 add_library(pendulum_options INTERFACE)
 if(MSVC)
@@ -45,6 +48,9 @@ else()
       -fno-omit-frame-pointer)
     target_link_options(pendulum_options INTERFACE -fsanitize=${PENDULUM_SANITIZE})
   endif()
+endif()
+if(PENDULUM_PORTABLE_DISPATCH_ONLY)
+  target_compile_definitions(pendulum_options INTERFACE PENDULUM_PORTABLE_DISPATCH_ONLY=1)
 endif()
 if(PENDULUM_PLANTED_BUGS)
   target_compile_definitions(pendulum_options INTERFACE PENDULUM_PLANTED_BUGS=1)

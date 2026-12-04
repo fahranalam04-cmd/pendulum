@@ -336,9 +336,15 @@ TEST(fast_engine_has_a_portable_dispatch_and_reports_the_others) {
   CHECK(!s.fast->options.fusion);
   CHECK(!select_engine(s, "faster"));
   CHECK(!select_engine(s, "-plain"));
-#if defined(__GNUC__)
+#if defined(__GNUC__) && !defined(PENDULUM_PORTABLE_DISPATCH_ONLY)
   // The threaded variants exist on the compilers that can build them.
   CHECK(dispatch_available(Dispatch::Goto));
+#endif
+#if defined(PENDULUM_PORTABLE_DISPATCH_ONLY)
+  // The build every compiler can make: nothing but the switch.
+  CHECK(!dispatch_available(Dispatch::Goto));
+  CHECK(!dispatch_available(Dispatch::Tail));
+  CHECK(best_dispatch() == Dispatch::Switch);
 #endif
 }
 
@@ -474,5 +480,77 @@ TEST(fast_translation_keeps_every_source_position_addressable) {
       }
     }
     CHECK(usable > 25);
+  }
+}
+
+// Functions large enough to leave the translator's comfortable ranges: a
+// fused branch whose target is more than 32,767 internal instructions away
+// (it must fall back to the unfused form), and a straight-line run longer
+// than one segment may be (it must be cut, and still count every step).
+TEST(fast_translation_handles_far_branches_and_very_long_segments) {
+  wb::Module m;
+  const u32 ii_i = m.type({wb::kI32, wb::kI32}, {wb::kI32});
+  wb::Bytes body = cat({{0x02, wb::kBlockVoid}, kLg0, wb::i32_const(5), {0x49}, wb::br_if(0)});
+  const wb::Bytes step = cat({kLg1, wb::i32_const(3), {0x6A}, wb::local_set(1)});
+  for (int i = 0; i < 70000; ++i) body.insert(body.end(), step.begin(), step.end());
+  body = cat({body, {wb::kEnd}, kLg1});
+  m.export_func("far", m.func(ii_i, body));
+  m.memory(1);
+  const wb::Bytes binary = m.build();
+
+  auto loaded = load_module(pendulum::Bytes(binary), Features::wasm3());
+  REQUIRE(static_cast<bool>(loaded));
+  const Code& code = (*loaded)->code[0];
+  const auto fc = translate_fast(**loaded, code, FastOptions{});
+  REQUIRE(fc->usable);
+  CHECK(fc->code.size() > 70000);
+  // The long run was cut into several segments, each with its own head.
+  u64 heads = 0;
+  for (u32 e : fc->entry_of) heads += e != kNoEntry;
+  CHECK(heads >= 6);
+
+  for (const std::string& engine : fast_engines()) {
+    Machine ref(binary, "reference"), fast(binary, engine);
+    REQUIRE(ref.ok && fast.ok);
+    for (u32 a : {0u, 9u}) {
+      const Call c{"far", {Value::i32(a), Value::i32(1)}};
+      const Outcome x = ref.run(c), y = fast.run(c);
+      CHECK(x.trap == Trap::None && y.trap == Trap::None);
+      CHECK(same_values(x.values, y.values));
+      CHECK_EQ(x.steps, y.steps);
+      // Stops deep inside the long run land on the same state too.
+      for (u64 k : {1ull, 59999ull, 60000ull, 60001ull, 123457ull, x.steps - 1}) {
+        if (k >= x.steps) continue;
+        const Outcome p = ref.run(c, k), q = fast.run(c, k);
+        CHECK(p.trap == Trap::FuelExhausted && q.trap == Trap::FuelExhausted);
+        CHECK_EQ(q.steps, k);
+        CHECK(p.slots == q.slots && same_frames(p.frames, q.frames));
+      }
+    }
+  }
+}
+
+// After a trap the fast engine reports the position and the step count the
+// reference engine reports. (The trapping frame's operand slots are the one
+// thing it does not promise; see fast_trap in fast_run.cpp.)
+TEST(fast_engine_traps_at_the_reference_engines_position) {
+  const Zoo zoo;
+  const wb::Bytes binary = zoo.m.build();
+  for (const std::string& engine : fast_engines()) {
+    Machine ref(binary, "reference"), fast(binary, engine);
+    REQUIRE(ref.ok && fast.ok);
+    u64 traps = 0;
+    for (const Call& c : zoo.calls) {
+      const Outcome a = ref.run(c), b = fast.run(c);
+      if (a.trap == Trap::None) continue;
+      ++traps;
+      CHECK(a.trap == b.trap);
+      CHECK_EQ(a.steps, b.steps);
+      CHECK(same_frames(a.frames, b.frames));
+      const Thread& ta = *ref.w.store.main_thread;
+      const Thread& tb = *fast.w.store.main_thread;
+      CHECK_EQ(ta.sp, tb.sp);
+    }
+    CHECK(traps >= 10);
   }
 }

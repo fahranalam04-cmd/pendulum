@@ -30,4 +30,12 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args,
 // Evaluates a constant expression in the context of an instance.
 Value eval_const(const Store& store, const Instance& instance, const ConstExpr& expr, ValType type);
 
+// A 64-bit hash (FNV-1a) of the canonical state: every memory, global, table
+// and exception object of the store and, if `thread` is given, the thread's
+// step count, frames and live slots. Two engines stopped on the same step of
+// the same execution give the same hash. `thread` must be at a canonical
+// point, which a thread stopped by a step limit always is; after a trap on
+// the fast engine pass null (docs/DESIGN.md section 4.3).
+u64 hash_state(const Store& store, const Thread* thread);
+
 }  // namespace pendulum

@@ -13,13 +13,15 @@
 
 // Which dispatch variants this compiler can build. The switch is always
 // there; it is the portable fallback (MSVC has neither of the others).
-#if defined(__GNUC__) && !defined(PENDULUM_NO_GOTO_DISPATCH)
+#if defined(__GNUC__) && !defined(PENDULUM_PORTABLE_DISPATCH_ONLY)
 #define PEN_HAVE_GOTO 1
 #else
 #define PEN_HAVE_GOTO 0
 #endif
 
-#if defined(PENDULUM_NO_TAIL_DISPATCH) || (defined(__wasm__) && !defined(__wasm_tail_call__))
+// (WebAssembly itself only has guaranteed tail calls when the tail-call
+// feature is switched on: Emscripten's -mtail-call.)
+#if defined(PENDULUM_PORTABLE_DISPATCH_ONLY) || (defined(__wasm__) && !defined(__wasm_tail_call__))
 #define PEN_HAVE_TAIL 0
 #elif defined(__clang__) && defined(__has_cpp_attribute) && __has_cpp_attribute(clang::musttail)
 #define PEN_HAVE_TAIL 1

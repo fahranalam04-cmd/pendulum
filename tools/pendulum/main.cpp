@@ -34,6 +34,8 @@ int usage() {
                "      --engine NAME          reference (default), fast, or one fast variant:\n"
                "                             fast-switch, fast-goto, fast-tail, each also with -plain\n"
                "      --stats FILE           write the step count and engine statistics to FILE\n"
+               "      --deterministic        give the program a fixed clock and fixed \"random\" bytes,\n"
+               "                             so that every run takes exactly the same steps\n"
                "      --trace-wasi           log every WASI call and its result to stderr\n"
                "      --wasm2                accept WebAssembly 2.0 only\n"
                "  pendulum --version\n");
@@ -137,6 +139,7 @@ struct RunOptions {
   bool trace_wasi = false;
   std::string engine = "reference";
   std::string stats_file;
+  bool deterministic = false;
 };
 
 // Writes what `--stats` asks for: one JSON object. The step count is exact
@@ -160,6 +163,12 @@ void write_stats(const RunOptions& opt, const Store& store, const InvokeResult& 
                  static_cast<unsigned long long>(fs->fast_instrs),
                  static_cast<unsigned long long>(fs->fallback_instrs));
   }
+  // The state the run ended in. A run stopped by --fuel is at an exact step,
+  // so its thread is part of the hash; that makes "the state at step N"
+  // comparable between engines.
+  const bool paused = r.trap == Trap::FuelExhausted && store.main_thread;
+  std::fprintf(f, ", \"stopped_by_fuel\": %s, \"state_hash\": \"%016llx\"", paused ? "true" : "false",
+               static_cast<unsigned long long>(hash_state(store, paused ? store.main_thread.get() : nullptr)));
   std::fprintf(f, "}\n");
   std::fclose(f);
 }
@@ -180,7 +189,8 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
   config.env = opt.env;
   config.preopens = opt.dirs;
   std::vector<std::string> wasi_errors;
-  Wasi wasi(config, nullptr, &wasi_errors);
+  DeterministicWasiHost deterministic_host;
+  Wasi wasi(config, opt.deterministic ? &deterministic_host : nullptr, &wasi_errors);
   for (const std::string& e : wasi_errors) std::fprintf(stderr, "warning: --dir: %s\n", e.c_str());
   wasi.trace = opt.trace_wasi;
   wasi.define(store, linker);
@@ -265,6 +275,8 @@ int main(int argc, char** argv) {
       const char* v = value();
       if (!v) return usage();
       opt.engine = v;
+    } else if (a == "--deterministic") {
+      opt.deterministic = true;
     } else if (a == "--stats") {
       const char* v = value();
       if (!v) return usage();

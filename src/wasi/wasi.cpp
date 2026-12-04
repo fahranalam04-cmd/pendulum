@@ -33,6 +33,23 @@ void WasiHost::random_bytes(u8* buf, std::size_t len) {
   }
 }
 
+void DeterministicWasiHost::file_identity(u64& dev, u64& ino) {
+  const auto [it, added] = file_numbers_.try_emplace({dev, ino}, file_numbers_.size() + 1);
+  (void)added;
+  dev = 1;
+  ino = it->second;
+}
+
+void DeterministicWasiHost::random_bytes(u8* buf, std::size_t len) {
+  for (std::size_t i = 0; i < len; ++i) {
+    // splitmix64, one byte per step.
+    u64 z = (random_state_ += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    buf[i] = static_cast<u8>((z ^ (z >> 31)) >> 24);
+  }
+}
+
 void WasiHost::sleep_ns(u64 ns) { std::this_thread::sleep_for(std::chrono::nanoseconds(ns)); }
 
 namespace {
@@ -262,14 +279,17 @@ struct WasiCalls {
   // ---- helpers ----
   bool write_filestat(u32 addr, const Stat& s) const {
     u8 buf[64] = {};
-    std::memcpy(buf + 0, &s.dev, 8);
-    std::memcpy(buf + 8, &s.ino, 8);
+    u64 dev = s.dev, ino = s.ino, atim = s.atim, mtim = s.mtim, ctim = s.ctim;
+    w.host_->file_identity(dev, ino);
+    w.host_->file_times(atim, mtim, ctim);
+    std::memcpy(buf + 0, &dev, 8);
+    std::memcpy(buf + 8, &ino, 8);
     buf[16] = filetype_code(s.type);
     std::memcpy(buf + 24, &s.nlink, 8);
     std::memcpy(buf + 32, &s.size, 8);
-    std::memcpy(buf + 40, &s.atim, 8);
-    std::memcpy(buf + 48, &s.mtim, 8);
-    std::memcpy(buf + 56, &s.ctim, 8);
+    std::memcpy(buf + 40, &atim, 8);
+    std::memcpy(buf + 48, &mtim, 8);
+    std::memcpy(buf + 56, &ctim, 8);
     return mem.put_bytes(addr, buf, sizeof buf);
   }
 
@@ -514,7 +534,11 @@ struct WasiCalls {
         // Inode numbers are looked up only for entries that are returned.
         Stat s;
         const std::string p = e.name == "." ? f->host_path : e.name == ".." ? std::string() : f->host_path + separator() + e.name;
-        if (!p.empty() && stat(p, false, s) == kSuccess) e.ino = s.ino;
+        if (!p.empty() && stat(p, false, s) == kSuccess) {
+          u64 dev = s.dev, ino = s.ino;
+          w.host_->file_identity(dev, ino);
+          e.ino = ino;
+        }
       }
       u8 head[24] = {};
       const u64 next = i + 1;

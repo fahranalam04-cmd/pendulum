@@ -78,7 +78,7 @@ def tree_digest(root: pathlib.Path) -> dict[str, str]:
 
 
 def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch: pathlib.Path,
-             engine: str | None = None) -> dict:
+             engine: str | None = None, deterministic: bool = False) -> dict:
     prog = MANIFEST["programs"][inv["program"]]
     work = pathlib.Path(tempfile.mkdtemp(prefix=f"{inv['id']}-{runtime}-", dir=str(scratch)))
     shutil.copytree(FIXTURES, work, dirs_exist_ok=True)
@@ -94,6 +94,8 @@ def run_once(runtime: str, exe: str, inv: dict, realprog: pathlib.Path, scratch:
         # file tree that gets compared.
         stats_file = pathlib.Path(str(work) + ".stats.json")
         cmd += ["--engine", engine or "reference", "--stats", str(stats_file)]
+        if deterministic:
+            cmd += ["--deterministic"]
     for host, guest in dirs:
         cmd += ["--dir", f"{host}::{guest}"]
     for k, v in env.items():
@@ -157,7 +159,7 @@ def main() -> int:
     rows = []
     matched = 0
     unusable = 0
-    steps_equal = steps_unequal = steps_not_comparable = engines_differ = 0
+    steps_equal = steps_unequal = states_equal = engines_differ = 0
     for inv in invocations:
         wasm = realprog / MANIFEST["programs"][inv["program"]]["wasm"]
         if not wasm.exists():
@@ -179,33 +181,30 @@ def main() -> int:
                          "timeout": mine["timeout"], "stats": mine["stats"]},
         }
         if args.engine != "reference":
-            # The step oracle on real programs: the reference engine must
-            # produce the same output in the same number of steps.
-            other = run_once("pendulum", pendulum, inv, realprog, scratch, "reference")
-            a = (mine["stats"] or {}).get("steps")
-            b = (other["stats"] or {}).get("steps")
-            cmp = {"reference_steps": b, "output_differs_in": differences(other, mine)}
-            if cmp["output_differs_in"]:
-                engines_differ += 1
-            if a is not None and a == b:
-                cmp["steps"] = "equal"
-                steps_equal += 1
-            else:
-                # A program that reads the clock or random bytes need not take
-                # the same path twice; ask the reference engine again.
-                again_ref = run_once("pendulum", pendulum, inv, realprog, scratch, "reference")
-                c = (again_ref["stats"] or {}).get("steps")
-                if b is not None and b == c:
-                    cmp["steps"] = "DIFFERENT"
-                    steps_unequal += 1
-                else:
-                    cmp["steps"] = "not comparable: the reference engine takes a different number of steps each run"
-                    cmp["reference_steps_second_run"] = c
-                    steps_not_comparable += 1
+            # The step oracle on real programs. Both engines run the invocation
+            # with a fixed clock and fixed entropy (--deterministic), so that
+            # nothing but the engine differs between the two runs; they must
+            # then agree on the output, on the files left behind, on the
+            # number of steps and on the hash of the final state.
+            a = run_once("pendulum", pendulum, inv, realprog, scratch, args.engine, deterministic=True)
+            b = run_once("pendulum", pendulum, inv, realprog, scratch, "reference", deterministic=True)
+            sa, sb = a["stats"] or {}, b["stats"] or {}
+            cmp = {"steps": sa.get("steps"), "reference_steps": sb.get("steps"),
+                   "state_hash": sa.get("state_hash"), "reference_state_hash": sb.get("state_hash"),
+                   "output_differs_in": differences(a, b),
+                   "source_instructions_left_to_reference": sa.get("source_instructions_left_to_reference"),
+                   "source_instructions_translated": sa.get("source_instructions")}
+            cmp["steps_equal"] = sa.get("steps") is not None and sa.get("steps") == sb.get("steps")
+            cmp["state_equal"] = sa.get("state_hash") is not None and sa.get("state_hash") == sb.get("state_hash")
+            steps_equal += cmp["steps_equal"]
+            steps_unequal += not cmp["steps_equal"]
+            states_equal += cmp["state_equal"]
+            engines_differ += bool(cmp["output_differs_in"]) or not cmp["state_equal"]
             row["compared_with_reference_engine"] = cmp
-            if cmp["steps"] == "DIFFERENT" or cmp["output_differs_in"]:
-                print(f"ENGINES DIFFER {inv['id']}: steps {a} vs {b}, output differs in {cmp['output_differs_in']}",
-                      flush=True)
+            if not cmp["steps_equal"] or not cmp["state_equal"] or cmp["output_differs_in"]:
+                print(f"ENGINES DIFFER {inv['id']}: steps {cmp['steps']} vs {cmp['reference_steps']}, state "
+                      f"{cmp['state_hash']} vs {cmp['reference_state_hash']}, output differs in "
+                      f"{cmp['output_differs_in']}", flush=True)
         oracle_diff = differences(ref, again)
         if oracle_diff or ref["timeout"]:
             row["status"] = "oracle-not-deterministic"
@@ -237,9 +236,9 @@ def main() -> int:
     print(f"real programs: {matched} of {total} invocations identical to wasmtime"
           + (f"; {unusable} unusable" if unusable else ""))
     if args.engine != "reference":
-        print(f"{args.engine} against the reference engine: step counts equal on {steps_equal} of {total}, "
-              f"different on {steps_unequal}, not comparable on {steps_not_comparable}; "
-              f"output differs on {engines_differ}")
+        print(f"{args.engine} against the reference engine (fixed clock and entropy): step counts equal on "
+              f"{steps_equal} of {total}, final state hash equal on {states_equal} of {total}, "
+              f"output or state differs on {engines_differ}")
 
     full_run = not args.only
     if full_run and not args.no_report:
@@ -274,9 +273,10 @@ def main() -> int:
             },
             "summary": {"invocations": total, "identical_to_wasmtime": matched,
                         **({"against_the_reference_engine": {
+                            "how": "both engines run with --deterministic (fixed clock, fixed entropy)",
                             "step_counts_equal": steps_equal, "step_counts_different": steps_unequal,
-                            "step_counts_not_comparable": steps_not_comparable,
-                            "output_differs": engines_differ}} if args.engine != "reference" else {}),
+                            "final_state_hash_equal": states_equal,
+                            "output_or_state_differs": engines_differ}} if args.engine != "reference" else {}),
                         "mismatches": sum(r["status"] == "mismatch" for r in rows),
                         "unusable": unusable,
                         "programs_missing": sum(r["status"] == "program-missing" for r in rows),
