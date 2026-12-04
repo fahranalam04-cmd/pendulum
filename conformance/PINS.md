@@ -74,3 +74,32 @@ Generator: `wasm-tools smith` 1.263.0 with the flags recorded in
 C API (`wasmtime-v51.0.0-x86_64-mingw-c-api.zip`, SHA-256
 `7380597d71b0a6ccbe19cdb0fa53dde11fcae7ce68915dd84eab650cedc6f64c`), Cranelift
 with NaN canonicalisation switched on.
+
+## Benchmarks
+
+The set, the procedure and the targets are in `bench/` and were committed
+before the fast engine was written. Programs:
+
+| Workload | Program | Where it comes from |
+|---|---|---|
+| CoreMark | `coremark.wasm` (34,896 bytes) | the wasm3 repository at commit `28ecb9a`, `test/wasi/coremark` (wasi-sdk, `-O3`); pinned by SHA-256 in `conformance/real_programs/programs.json` |
+| SQLite | `sqlite3.wasm` 3.54.1 | the binary of the real-program list above; workload `bench/workloads/workload.sql` |
+| CPython | `python.wasm` 3.15.2 | the binary of the real-program list; workload `bench/workloads/workload.py` |
+| Script engine | QuickJS-ng 0.18.0 `qjs-wasi.wasm` | the binary of the real-program list; workload `bench/workloads/workload.js` |
+| Compression | `brotli.wasm`, input `alice29.txt` (152,089 bytes), quality 11 | the wasm3 repository at `28ecb9a`, `test/wasi/brotli`; both pinned by SHA-256 |
+| Numeric kernel | `c-ray.wasm`, its `scene` file, 640x480 | the wasm3 repository at `28ecb9a`, `test/wasi/c-ray`; both pinned by SHA-256 |
+
+Baselines, all on the same machine in the same session as Pendulum:
+
+| Engine | Version | Build |
+|---|---|---|
+| wasm3 | 0.9.2, commit `28ecb9af` | from source, GCC 16.2, CMake `Release` (its default flags) |
+| WAMR classic interpreter | 2.4.3, commit `fd3c104f` | from source, GCC 16.2, CMake `Release`, `-DWAMR_BUILD_INTERP=1 -DWAMR_BUILD_FAST_INTERP=0 -DWAMR_BUILD_AOT=0 -DWAMR_BUILD_JIT=0 -DWAMR_BUILD_FAST_JIT=0 -DWAMR_BUILD_SIMD=0 -DWAMR_BUILD_LIBC_WASI=1 -DWAMR_BUILD_TAIL_CALL=1 -DWAMR_BUILD_CALL_INDIRECT_OVERLONG=1 -DWAMR_BUILD_EXTENDED_CONST_EXPR=1 -DWAMR_BUILD_REF_TYPES=1`, plus a one-line patch so that it builds with MinGW |
+| WAMR fast interpreter | same commit | the same with `-DWAMR_BUILD_FAST_INTERP=1` and SIMD on |
+| wasmi | 2.0.4 | the project's prebuilt Windows release binary |
+| wasmtime, Pulley interpreter | 51.0.0 | the release binary, `wasmtime run --target pulley64` |
+| wasmtime, Cranelift JIT (context only) | 51.0.0 | the release binary, default settings |
+
+Run-time settings are the engines' defaults, with the exceptions listed in
+`bench/README.md`. WAMR's own build passes `-mindirect-branch-register` to
+every file; that was left as its build system sets it.
