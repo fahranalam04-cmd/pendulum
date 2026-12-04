@@ -33,11 +33,19 @@ void WasiHost::random_bytes(u8* buf, std::size_t len) {
   }
 }
 
-void DeterministicWasiHost::file_identity(u64& dev, u64& ino) {
-  const auto [it, added] = file_numbers_.try_emplace({dev, ino}, file_numbers_.size() + 1);
+void DeterministicWasiHost::adjust_stat(hostfs::Stat& s) {
+  const auto [it, added] = file_numbers_.try_emplace({s.dev, s.ino}, file_numbers_.size() + 1);
   (void)added;
-  dev = 1;
-  ino = it->second;
+  s.dev = 1;
+  s.ino = it->second;
+  s.atim = s.mtim = s.ctim = kEpochNs;
+  // What the host reports for a pipe or a terminal (bytes waiting, link
+  // counts) depends on the moment and on who started the program.
+  using hostfs::FileType;
+  if (s.type != FileType::Regular && s.type != FileType::Directory && s.type != FileType::Symlink) {
+    s.size = 0;
+    s.nlink = 1;
+  }
 }
 
 void DeterministicWasiHost::random_bytes(u8* buf, std::size_t len) {
@@ -277,19 +285,17 @@ struct WasiCalls {
   }
 
   // ---- helpers ----
-  bool write_filestat(u32 addr, const Stat& s) const {
+  bool write_filestat(u32 addr, Stat s) const {
     u8 buf[64] = {};
-    u64 dev = s.dev, ino = s.ino, atim = s.atim, mtim = s.mtim, ctim = s.ctim;
-    w.host_->file_identity(dev, ino);
-    w.host_->file_times(atim, mtim, ctim);
-    std::memcpy(buf + 0, &dev, 8);
-    std::memcpy(buf + 8, &ino, 8);
+    w.host_->adjust_stat(s);
+    std::memcpy(buf + 0, &s.dev, 8);
+    std::memcpy(buf + 8, &s.ino, 8);
     buf[16] = filetype_code(s.type);
     std::memcpy(buf + 24, &s.nlink, 8);
     std::memcpy(buf + 32, &s.size, 8);
-    std::memcpy(buf + 40, &atim, 8);
-    std::memcpy(buf + 48, &mtim, 8);
-    std::memcpy(buf + 56, &ctim, 8);
+    std::memcpy(buf + 40, &s.atim, 8);
+    std::memcpy(buf + 48, &s.mtim, 8);
+    std::memcpy(buf + 56, &s.ctim, 8);
     return mem.put_bytes(addr, buf, sizeof buf);
   }
 
@@ -535,9 +541,8 @@ struct WasiCalls {
         Stat s;
         const std::string p = e.name == "." ? f->host_path : e.name == ".." ? std::string() : f->host_path + separator() + e.name;
         if (!p.empty() && stat(p, false, s) == kSuccess) {
-          u64 dev = s.dev, ino = s.ino;
-          w.host_->file_identity(dev, ino);
-          e.ino = ino;
+          w.host_->adjust_stat(s);
+          e.ino = s.ino;
         }
       }
       u8 head[24] = {};

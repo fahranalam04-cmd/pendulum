@@ -50,17 +50,17 @@ class WasiHost {
   virtual u64 monotonic_ns();
   virtual void random_bytes(u8* buf, std::size_t len);
   virtual void sleep_ns(u64 ns);
-  // The last word on what the program sees of a file's identity and
-  // timestamps. The default reports what the file system says.
-  virtual void file_identity(u64& dev, u64& ino) { (void)dev, (void)ino; }
-  virtual void file_times(u64& atim, u64& mtim, u64& ctim) { (void)atim, (void)mtim, (void)ctim; }
+  // The last word on what the program sees of a file's metadata. The
+  // default reports what the file system says.
+  virtual void adjust_stat(hostfs::Stat& s) { (void)s; }
 };
 
 // A host with no outside inputs: the clocks start at a fixed instant and
 // advance by one millisecond every time they are read, sleeping only moves
 // them forward, the "random" bytes are a fixed pseudo-random stream, every
-// file carries the same timestamp, and files are numbered in the order the
-// program first sees them instead of by the file system's own numbers.
+// file carries the same timestamp, files are numbered in the order the
+// program first sees them instead of by the file system's own numbers, and
+// a pipe or a terminal has no size.
 // A program given the same arguments and files then takes exactly the same
 // steps on every run, which is what lets two engines be compared step for
 // step on programs that consult the clock, ask for entropy or stat files.
@@ -71,8 +71,7 @@ class DeterministicWasiHost final : public WasiHost {
   u64 monotonic_ns() override { return tick(); }
   void random_bytes(u8* buf, std::size_t len) override;
   void sleep_ns(u64 ns) override { elapsed_ns_ += ns; }
-  void file_identity(u64& dev, u64& ino) override;
-  void file_times(u64& atim, u64& mtim, u64& ctim) override { atim = mtim = ctim = kEpochNs; }
+  void adjust_stat(hostfs::Stat& s) override;
 
  private:
   static constexpr u64 kEpochNs = 1'767'225'600'000'000'000ull;  // 2026-01-01T00:00:00Z
