@@ -339,6 +339,33 @@ step 382824: sqlite3VdbeCreate+86  local.get
 ...
 ```
 
+**What it costs** [25]. The same six workloads, the fast engine with and
+without a session that tracks writes, takes a checkpoint every 4 million
+steps and logs host calls; five interleaved runs each under the benchmark
+lock. Recording slows a program down by **10.5%** (geometric mean of the
+"slowdown" column). After each run, 200 single reverse steps were timed from
+random positions, at three checkpoint intervals; the default is in bold.
+
+| Workload | Recording slowdown | Steps | Checkpoint memory per million steps, at a checkpoint every 1M / **4M** / 16M steps | One step back, median (99th percentile) in ms, at 1M / **4M** / 16M |
+|---|---:|---:|---:|---:|
+| CoreMark | 1.04 | 31.6 billion | 12.9 / **3.2** / 0.8 KiB | 0.28 (0.7) / **0.93 (2.0)** / 3.73 (8.8) |
+| SQLite | 1.15 | 8.1 billion | 318.3 / **143.8** / 60.6 KiB | 0.55 (1.4) / **1.35 (4.7)** / 5.10 (19.0) |
+| CPython | 1.11 | 7.5 billion | 73.4 / **23.1** / 8.7 KiB | 0.41 (1.2) / **1.29 (5.6)** / 4.78 (15.7) |
+| QuickJS | 1.10 | 10.8 billion | 61.5 / **19.5** / 6.4 KiB | 0.17 (0.6) / **0.53 (2.2)** / 1.62 (12.1) |
+| Brotli | 1.25 | 4.0 billion | 201.7 / **64.9** / 20.6 KiB | 0.44 (0.9) / **1.15 (2.5)** / 3.85 (8.2) |
+| c-ray | 0.99 | 1.1 billion | 11.6 / **3.7** / 1.8 KiB | 0.39 (1.0) / **1.29 (3.5)** / 5.60 (15.1) |
+
+So at the default interval a step back takes about a millisecond (the
+slowest of the 1,200 timed was 5.6 ms), and the interval trades memory
+against that latency roughly in proportion. Two things to read with it. The
+memory is not bounded: the 8.1-billion-step SQLite run ends with 1.1 GB of
+checkpoints, and nothing thins them. And the machine was busier for this
+measurement than for the main one: its CPU load was 14% when the run was
+allowed to start, after waiting almost six hours behind another project's
+benchmarks, and 9% to 41% between rounds (median 23%), so the slowdown
+figures carry more noise than the table's two decimals suggest; c-ray's
+"0.99" is that noise.
+
 What it does not do: there are no source lines (no DWARF) and no Debug
 Adapter Protocol server, both stretch goals; operand-stack slots are shown
 without types; and after going back, the future is the recorded one: a
@@ -412,6 +439,7 @@ command are in `engines.reference.meta`.
 22. `reports/timetravel.json`: `property` (`trials`, `mismatches`, `by_kind`, `modules`, `modules_with_trials`, `what_a_trial_is`)
 23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged` (`detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`
 24. `reports/timetravel.json`: `debugger_on_sqlite.transcript`, the whole session
+25. `reports/timetravel_overhead.json`: `results` (plain and recording, per workload), `summary.recording_slowdown`, `summary.per_workload_by_checkpoint_interval` (`checkpoint_bytes_per_million_steps`, `reverse_step_ms`), and the load in `meta`
 
 How to read these numbers honestly:
 

@@ -415,3 +415,15 @@ mistake that had broken CI twice, and one that compiles silently on Windows.
 It was noticed in the diff and fixed before the guard ran, so the guard did
 not catch it; what it shows is how easily the mistake is made here, and that
 the guard is checking for something that keeps happening.
+
+**What time travel costs, and how long it took to be allowed to measure
+it.** Recording slows the fast engine by 10.5% (geometric mean of the six
+workloads; 4% on CoreMark, 25% on Brotli, which stores the most). A step
+back takes about a millisecond at the default checkpoint interval of four
+million steps, and checkpoints take from 3 KiB (CoreMark, c-ray) to 144 KiB
+(SQLite) per million steps. The SQLite figure adds up to 1.1 GB over the
+workload's 8 billion steps, which is the plainest statement of the missing
+memory bound. The measurement sat in the queue for almost six hours behind
+another project's benchmark series; the harness's rule of looking at the load
+again once it holds the lock, and giving the lock back if the machine is
+busy, was used for real twice during that wait.
