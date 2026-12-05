@@ -291,17 +291,22 @@ def property_test(args) -> int:
 # ------------------------------------------------------------------- debugger
 
 SQLITE_SESSION = """\
-# A scripted session on SQLite 3.54.1 running a query: who wrote the first
-# bytes of the output buffer?
+# A scripted session on SQLite 3.54.1 running three statements. At the second
+# call of sqlite3_step its argument, the prepared statement, is at 0x47fb8
+# (the run is deterministic, so the address is the same every time): who
+# wrote the first field of that object, and how did control get there?
 break sqlite3_step
 continue
-backtrace
-finish
-info
 continue
-info
+x 0x47fb8 16
+last-write 0x47fb8 4
+backtrace
+x 0x47fb8 16
+reverse-finish
+continue
+finish
 reverse-continue
-where
+info
 """
 
 
@@ -319,9 +324,10 @@ def debugger(args) -> int:
     shutil.rmtree(scratch, ignore_errors=True)
     transcript = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
     print(transcript)
+    found = "was last written at step" in transcript and "sqlite3VdbeCreate" in transcript
     save("debugger_on_sqlite", {"meta": meta(sys.argv), "exit_code": r.returncode,
-                                "script": script.name, "transcript": transcript.splitlines()})
-    return 0 if r.returncode == 0 else 1
+                                "last_write_answered": found, "transcript": transcript.splitlines()})
+    return 0 if r.returncode == 0 and found else 1
 
 
 def main() -> int:

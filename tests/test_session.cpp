@@ -311,3 +311,192 @@ TEST(a_session_without_time_travel_only_goes_forward) {
   CHECK(s.run().stop == Stop::Finished);
   CHECK(s.log().entries.empty());
 }
+
+namespace {
+
+// The first instruction of `func` with opcode `op`.
+u32 find_instr(const Store& store, u32 func, Op op) {
+  const Code& code = *store.funcs[func].code;
+  for (u32 pc = 0; pc < code.instrs.size(); ++pc)
+    if (code.instrs[pc].opcode() == op) return pc;
+  return 0;
+}
+
+}  // namespace
+
+// Breakpoints are found by the fast engine stopping at marked segments and
+// the session stepping through them. The positions must be exactly those a
+// plain instruction-by-instruction walk finds, and going backwards must
+// visit the same positions in reverse.
+TEST(breakpoints_stop_at_the_same_steps_on_every_engine_forwards_and_backwards) {
+  const wb::Bytes binary = churn_module();
+  // The truth, from single steps on the reference engine.
+  std::vector<u64> expected;
+  Location call_fill, store;
+  {
+    Machine m(binary, 4, "reference");
+    REQUIRE(m.ok);
+    const u32 churn = m.w.func("churn");
+    call_fill = Location{churn, find_instr(m.w.store, churn, Op::Call)};
+    store = Location{churn, find_instr(m.w.store, churn, Op::I32Store)};
+    Session s(m.w.store);
+    REQUIRE(s.start(churn, std::vector<Value>{Value::i32(90)}) == Trap::None);
+    while (!s.at_end()) {
+      if (s.now() > 0 && (s.location() == call_fill || (s.location() == store && s.now() % 5 == 0))) expected.push_back(s.now());
+      s.run_to(s.now() + 1);
+    }
+  }
+  REQUIRE(expected.size() > 10);
+  for (const char* engine : engines()) {
+    for (const u64 interval : {64ull, 1000ull, 1ull << 40}) {
+      Machine m(binary, 4, engine);
+      REQUIRE(m.ok);
+      SessionOptions options;
+      options.checkpoint_interval = interval;
+      Session s(m.w.store, options);
+      REQUIRE(s.start(m.w.func("churn"), std::vector<Value>{Value::i32(90)}) == Trap::None);
+      s.set_breakpoints({call_fill, store});
+      std::vector<u64> forward;
+      for (;;) {
+        const StopInfo stop = s.continue_to();
+        if (stop.stop != Stop::Breakpoint) break;
+        // Every hit of the store is reported; the truth list keeps a fifth of them.
+        if (s.location() == call_fill || s.now() % 5 == 0) forward.push_back(s.now());
+      }
+      CHECK(s.at_end());
+      CHECK(forward == expected);
+      std::vector<u64> backward;
+      for (;;) {
+        const StopInfo stop = s.reverse_continue();
+        if (stop.stop != Stop::Breakpoint) {
+          CHECK(stop.stop == Stop::Start);
+          break;
+        }
+        if (s.location() == call_fill || s.now() % 5 == 0) backward.push_back(s.now());
+      }
+      std::reverse(backward.begin(), backward.end());
+      CHECK(backward == expected);
+      CHECK_EQ(s.now(), 0ull);
+      // With the breakpoints gone the engine runs straight through again.
+      s.set_breakpoints({});
+      CHECK(s.continue_to().stop == Stop::Finished);
+    }
+  }
+}
+
+// "Who wrote this last?" is answered by skipping checkpoint intervals that
+// did not touch the page and searching the rest. The answer must be the one
+// a walk over the whole execution gives.
+TEST(last_write_agrees_with_a_walk_over_the_whole_execution) {
+  const wb::Bytes binary = churn_module();
+  struct Probe {
+    u64 addr, len;
+  };
+  const Probe probes[] = {{37 * 5, 4}, {4100, 1}, {4095, 2}, {70000, 4}, {59999, 1}, {50001, 1}, {4090 + 16, 3}, {12, 8}};
+  for (const char* engine : engines()) {
+    for (const u64 interval : {50ull, 2000ull}) {
+      Machine m(binary, 21, engine);
+      REQUIRE(m.ok);
+      SessionOptions options;
+      options.checkpoint_interval = interval;
+      Session s(m.w.store, options);
+      REQUIRE(s.start(m.w.func("churn"), std::vector<Value>{Value::i32(220)}) == Trap::None);
+      s.run();
+      const u64 end = s.now();
+      for (const Probe& p : probes) {
+        // The walk: a fresh machine, one instruction at a time, watching.
+        Machine w(binary, 21, "reference");
+        Session walk(w.w.store);
+        REQUIRE(walk.start(w.w.func("churn"), std::vector<Value>{Value::i32(220)}) == Trap::None);
+        walk.set_watch(0, p.addr, p.len);
+        bool written = false;
+        u64 last = 0;
+        Memory& mem = *w.w.store.memories[0];
+        while (!walk.at_end()) {
+          const u64 hits = mem.watch_hits();
+          walk.run_to(walk.now() + 1);
+          if (mem.watch_hits() != hits) {
+            written = true;
+            last = walk.now() - 1;
+          }
+        }
+        s.run_to(end);
+        const std::optional<WriteInfo> found = s.last_write(0, p.addr, p.len);
+        CHECK_EQ(found.has_value(), written);
+        if (found && written) {
+          CHECK_EQ(found->step, last);
+          CHECK_EQ(s.now(), last + 1);  // left just after the write
+          // A host call wrote it exactly when the log has an entry for that step.
+          bool host = false;
+          for (const LogEntry& e : s.log().entries) host = host || e.step == last;
+          CHECK_EQ(found->by_host, host);
+        } else {
+          CHECK_EQ(s.now(), end);  // nothing found: the session is where it was
+        }
+      }
+    }
+  }
+}
+
+TEST(next_and_finish_and_their_reverse_forms_follow_the_call_depth) {
+  const wb::Bytes binary = churn_module();
+  for (const char* engine : engines()) {
+    Machine m(binary, 2, engine);
+    REQUIRE(m.ok);
+    SessionOptions options;
+    options.checkpoint_interval = 128;
+    Session s(m.w.store, options);
+    const u32 deep = m.w.func("deep");
+    REQUIRE(s.start(deep, std::vector<Value>{Value::i32(40)}) == Trap::None);
+    const u32 call_pc = find_instr(m.w.store, deep, Op::Call);
+    // Go a few levels down, to a call instruction.
+    s.set_breakpoints({Location{deep, call_pc}});
+    for (int i = 0; i < 5; ++i) REQUIRE(s.continue_to().stop == Stop::Breakpoint);
+    s.set_breakpoints({});
+    const u32 depth = s.depth();
+    const u64 at_call = s.now();
+    CHECK_EQ(depth, 5u);
+
+    // next: over the whole recursion below, back at the same depth.
+    CHECK(s.next().stop == Stop::Step);
+    CHECK_EQ(s.depth(), depth);
+    CHECK(s.location() == (Location{deep, call_pc + 1}));
+    const u64 after_call = s.now();
+    CHECK(after_call > at_call + 100);
+
+    // reverse-next: back over it again, to the call.
+    CHECK(s.reverse_next().stop == Stop::Step);
+    CHECK_EQ(s.now(), at_call);
+
+    // step goes in; finish comes back out to just after the call.
+    s.run_to(at_call + 1);
+    CHECK_EQ(s.depth(), depth + 1);
+    s.run_to(at_call + 7);
+    CHECK(s.finish().stop == Stop::Step);
+    CHECK_EQ(s.now(), after_call);
+
+    // reverse-finish from inside the callee: back to the call that made it.
+    s.run_to(at_call + 7);
+    CHECK(s.reverse_finish().stop == Stop::Step);
+    CHECK_EQ(s.now(), at_call);
+    CHECK_EQ(s.depth(), depth);
+
+    // From far down the recursion, reverse-finish climbs one level at a time.
+    s.run_to(at_call + 150);
+    u32 d = s.depth();
+    CHECK(d > depth + 5);
+    while (d > 1) {
+      CHECK(s.reverse_finish().stop == Stop::Step);
+      CHECK_EQ(s.depth(), d - 1);
+      CHECK(s.location() == (Location{deep, call_pc}));
+      --d;
+    }
+    CHECK(s.reverse_finish().stop == Stop::Start);
+    CHECK_EQ(s.now(), 0ull);
+
+    // finish from the outermost function runs to the end.
+    CHECK(s.finish().stop == Stop::Finished);
+    CHECK(s.reverse_next().stop == Stop::Step);
+    CHECK(!s.at_end());
+  }
+}
