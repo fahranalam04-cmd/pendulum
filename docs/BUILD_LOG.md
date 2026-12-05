@@ -428,13 +428,13 @@ another project's benchmark series; the harness's rule of looking at the load
 again once it holds the lock, and giving the lock back if the machine is
 busy, was used for real during that wait (at 02:11, when the other series restarted the moment the lock came free).
 
-**A bug in the reference engine, eight weeks of green results old, found by
+**A bug in the reference engine, as old as its exception handling, found by
 a test written for something else.** Exception objects live in the store
 and have to shrink and grow with the checkpoints, so the last unit test of
 the milestone loops over `catch_all_ref` and `throw_ref` and walks a
 session back and forth through it. It never got that far: on the fast
 engine the plain run trapped with an uncaught exception, where the
-reference engine returned 27. The reference engine was the one in the
+reference engine returned normally. The reference engine was the one in the
 wrong. Landing in a `catch_all` or `catch_all_ref` handler it pushed the
 exception's values as well, as if the handler had named the tag, so for a
 tag with a parameter the stack stood one value higher than the validator
@@ -443,15 +443,12 @@ reference it had just pushed, and got the right answer over a stray slot.
 The fast engine addresses slots by the validator's heights, read the
 payload where the reference should be, and threw that.
 
-Why nothing had seen it: the spec suite's `catch_all` tests pass on both
-engines, since none of them reads a slot by position after such a landing
-on the fast engine with a tag that carries a value and then depends on it;
-the fuzzer generates no exception handling at all; and of the real
-programs only Lua has a handler, one, and it names its tag (checked by
-disassembling all ten modules: no `catch_all` clause in any). The
-engine-agreement results of milestone 3 are true of what they ran and say
-nothing about this shape. Both shapes are now in the engine-comparison
-unit tests. The fix is four lines in `do_throw`; because it is a change
-to the engine that defines behaviour, every correctness run of milestones
-3 and 4 that could be repeated was repeated on the fixed build, and the
-reports carry that commit.
+Why nothing had seen it: the spec suite passes on every engine
+configuration with the bug and without it; the fuzzer generates no
+exception handling at all; and of the real programs only Lua has a handler,
+one, and it names its tag (checked by disassembling all ten modules: no
+`catch_all` clause in any). The engine-agreement results of milestone 3 are
+true of what they ran and say nothing about this shape. Both shapes are now
+in the engine-comparison unit tests. The fix is a few lines in `do_throw`,
+but it is a change to the engine that defines behaviour, so the correctness
+runs were started again on the fixed build.
