@@ -30,7 +30,8 @@ Python 3.9+, git, and [`wasm-tools`](https://github.com/bytecodealliance/wasm-to
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
-ctest --test-dir build                      # unit tests
+ctest --test-dir build                      # unit tests (and, with -DPENDULUM_WASI_SDK=<dir>, the
+                                            # portability check: a second compiler, Linux's integer types)
 
 python scripts/fetch_spec.py                # clone the two pinned spec suites
 python scripts/conformance.py --runner build/pendulum-spectest

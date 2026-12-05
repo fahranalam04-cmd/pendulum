@@ -17,11 +17,24 @@ namespace pendulum {
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
 using u32 = std::uint32_t;
+#if defined(PENDULUM_LP64_TYPE_CHECK)
+// For scripts/clang_syntax_check.sh only. On Linux and macOS a 64-bit integer
+// is `long`, so `u64` and a `ull` literal are different types and cannot be
+// mixed where a type is deduced; on Windows they are the same type and the
+// mistake compiles. The check compiles for a target whose `long` is 64 bits
+// with these definitions, which makes a Windows machine see what Linux sees.
+using u64 = unsigned long;
+#else
 using u64 = std::uint64_t;
+#endif
 using i8 = std::int8_t;
 using i16 = std::int16_t;
 using i32 = std::int32_t;
+#if defined(PENDULUM_LP64_TYPE_CHECK)
+using i64 = long;
+#else
 using i64 = std::int64_t;
+#endif
 using f32 = float;
 using f64 = double;
 

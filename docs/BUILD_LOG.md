@@ -324,3 +324,19 @@ quietly became "run without it". The report's own meta block said
 The harness now looks the file up by name, refuses to run without it unless
 told to, and the measurement was repeated. The lesson is the same as the
 SQLite one: a check that can silently not happen is not a check.
+
+**The same Linux-only compile error as in milestone 1, and this time a guard
+instead of an audit.** The first CI run of the fast engine did not get as far
+as running it: `for (u64 k : {1ull, ..., x.steps - 1})` in a test does not
+compile on Linux, where `u64` is `unsigned long` and a `ull` literal is a
+different type, and compiles silently on Windows, where they are the same.
+Milestone 1 had the same mistake in another form, and the answer then was to
+read through the tree for more of it, which found none and prevented nothing.
+The answer now is mechanical. `scripts/clang_syntax_check.sh` gained a second
+pass that compiles every source and test for a target whose `long` is 64
+bits, with `u64` and `i64` defined as `unsigned long` and `long`
+(`PENDULUM_LP64_TYPE_CHECK`), so the Windows machine sees the types Linux
+sees. Run on the commit that failed, it reports the same line with the same
+message Clang gave in CI; it also reports the milestone 1 form. It is a
+`ctest` test (`portability`) wherever a wasi-sdk is configured, so it runs
+with the unit tests.

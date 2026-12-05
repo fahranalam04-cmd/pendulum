@@ -529,7 +529,7 @@ TEST(fast_translation_handles_far_branches_and_very_long_segments) {
       CHECK(same_values(x.values, y.values));
       CHECK_EQ(x.steps, y.steps);
       // Stops deep inside the long run land on the same state too.
-      for (u64 k : {1ull, 59999ull, 60000ull, 60001ull, 123457ull, x.steps - 1}) {
+      for (u64 k : std::initializer_list<u64>{1, 59999, 60000, 60001, 123457, x.steps - 1}) {
         if (k >= x.steps) continue;
         const Outcome p = ref.run(c, k), q = fast.run(c, k);
         CHECK(p.trap == Trap::FuelExhausted && q.trap == Trap::FuelExhausted);
