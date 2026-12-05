@@ -1,0 +1,540 @@
+{
+ "meta": {
+  "date": "2026-12-05T14:10:24+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "logical_cpus": 16,
+  "python": "3.14.2",
+  "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "ram_gb": 16,
+  "git_commit": "b487fe0ad8b963fe10c19edc9c34e1d1eaa1a9e5",
+  "git_dirty": false,
+  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --quiet-wait-hours 8 --if-never-quiet abort --status-file D:/tools/pendulum-data/tt-run/status.json",
+  "ran_under_bench_lock": true,
+  "runs_per_pair": 5,
+  "engine_versions": {
+   "pendulum:plain": "pendulum 0.2.0",
+   "pendulum:recording": "pendulum 0.2.0"
+  },
+  "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
+  "timeout_seconds": 600,
+  "run_order": "interleaved: for each workload, one run of every engine in turn, repeated",
+  "quiet_machine_check_before_starting": {
+   "threshold_percent": 15,
+   "waited_seconds": 20994,
+   "samples": 117,
+   "last_samples_percent": [
+    21.9,
+    22.1,
+    17.8,
+    18.2,
+    18.1,
+    20.9,
+    19.8,
+    17.8,
+    17.3,
+    14.7
+   ],
+   "highest_sample_percent": 79.0,
+   "gave_up": false,
+   "measured_under_load": false,
+   "load_percent_once_the_lock_was_held": 14.0
+  },
+  "background_cpu_load_percent": {
+   "what": "CPU load of the whole machine sampled between rounds, while no benchmark process was running: work that is not this benchmark's",
+   "samples": 31,
+   "min": 9.0,
+   "median": 23.0,
+   "max": 41.0
+  },
+  "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better."
+ },
+ "procedure": {
+  "runs": 5,
+  "dropped_runs": 0,
+  "statistics": [
+   "median",
+   "min",
+   "max"
+  ],
+  "timeout_seconds": 600,
+  "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed",
+  "run_order": "interleaved: for each workload, one run of every engine in turn, five times over",
+  "quiet_machine": {
+   "max_cpu_load_percent": 15,
+   "give_up_after_hours": 3,
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness samples every three minutes while it waits, looks again once it holds the lock, and goes back to waiting if the machine has become busy. When it gives up it either measures anyway, in which case the report's meta block says the numbers were taken under load, or stops without measuring (--if-never-quiet abort, which scripts/bench_when_quiet.sh uses)"
+  }
+ },
+ "results": {
+  "pendulum:plain": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3345.320733,
+    "min": 3314.733993,
+    "max": 3354.203936,
+    "runs": [
+     3314.733993,
+     3354.203936,
+     3327.787022,
+     3347.840643,
+     3345.320733
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.232163599925116,
+    "min": 6.139859300106764,
+    "max": 6.2997550999280065,
+    "runs": [
+     6.232163599925116,
+     6.271903399843723,
+     6.2997550999280065,
+     6.139859300106764,
+     6.14772060001269
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 4.858082799939439,
+    "min": 4.841883799992502,
+    "max": 4.919381000101566,
+    "runs": [
+     4.865924400044605,
+     4.849016700172797,
+     4.841883799992502,
+     4.858082799939439,
+     4.919381000101566
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.3571943999268115,
+    "min": 3.298846899997443,
+    "max": 3.3912283000536263,
+    "runs": [
+     3.298846899997443,
+     3.3571943999268115,
+     3.3459328000899404,
+     3.375333799980581,
+     3.3912283000536263
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 1.7782820998691022,
+    "min": 1.7651211998891085,
+    "max": 1.8660470999311656,
+    "runs": [
+     1.8660470999311656,
+     1.8089367002248764,
+     1.76761329988949,
+     1.7782820998691022,
+     1.7651211998891085
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.8099680999293923,
+    "min": 0.7881246001925319,
+    "max": 0.8387968000024557,
+    "runs": [
+     0.8148380999919027,
+     0.7930864000227302,
+     0.8099680999293923,
+     0.7881246001925319,
+     0.8387968000024557
+    ]
+   }
+  },
+  "pendulum:recording": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3211.303789,
+    "min": 3169.823282,
+    "max": 3245.699448,
+    "runs": [
+     3245.699448,
+     3169.823282,
+     3171.834113,
+     3211.303789,
+     3239.390994
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 7.167712399968877,
+    "min": 7.097342000110075,
+    "max": 7.265499300090596,
+    "runs": [
+     7.097342000110075,
+     7.142936500022188,
+     7.196730800205842,
+     7.265499300090596,
+     7.167712399968877
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 5.411995799979195,
+    "min": 5.383293499937281,
+    "max": 5.565896699903533,
+    "runs": [
+     5.565896699903533,
+     5.415463499957696,
+     5.39935960015282,
+     5.411995799979195,
+     5.383293499937281
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.687281599966809,
+    "min": 3.6653062999248505,
+    "max": 3.7348549999296665,
+    "runs": [
+     3.671667299931869,
+     3.687281599966809,
+     3.6653062999248505,
+     3.7348549999296665,
+     3.689415199914947
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.2279911001678556,
+    "min": 2.198256699834019,
+    "max": 2.3537657000124454,
+    "runs": [
+     2.2279911001678556,
+     2.243565500015393,
+     2.198256699834019,
+     2.3537657000124454,
+     2.20748919993639
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.803899799939245,
+    "min": 0.7934012999758124,
+    "max": 0.8148660000879318,
+    "runs": [
+     0.803899799939245,
+     0.8018468001391739,
+     0.7934012999758124,
+     0.8044550998602062,
+     0.8148660000879318
+    ]
+   }
+  }
+ },
+ "summary": {
+  "recording_slowdown": {
+   "what": "time of a recorded run divided by time of a plain run (for CoreMark, plain score divided by recorded score); 1.10 means recording costs 10%",
+   "per_workload": {
+    "coremark": 1.0417,
+    "sqlite": 1.1501,
+    "cpython": 1.114,
+    "quickjs": 1.0983,
+    "brotli": 1.2529,
+    "c-ray": 0.9925
+   },
+   "geometric_mean": 1.1052517432040119
+  },
+  "default_checkpoint_interval_steps": 4000000,
+  "per_workload_by_checkpoint_interval": {
+   "coremark": {
+    "1000000": {
+     "steps": 31617167712,
+     "checkpoints": 31618,
+     "checkpoint_bytes": 418454966,
+     "checkpoint_bytes_per_million_steps": 13235,
+     "host_calls_logged": 15,
+     "log_bytes": 2018,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.2815,
+      "p99": 0.678,
+      "max": 0.6835
+     }
+    },
+    "4000000": {
+     "steps": 31617167739,
+     "checkpoints": 7905,
+     "checkpoint_bytes": 104618521,
+     "checkpoint_bytes_per_million_steps": 3309,
+     "host_calls_logged": 15,
+     "log_bytes": 2018,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.9338,
+      "p99": 2.0167,
+      "max": 2.2522
+     }
+    },
+    "16000000": {
+     "steps": 31617167702,
+     "checkpoints": 1977,
+     "checkpoint_bytes": 26164449,
+     "checkpoint_bytes_per_million_steps": 828,
+     "host_calls_logged": 15,
+     "log_bytes": 2018,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 3.7296,
+      "p99": 8.8174,
+      "max": 9.051
+     }
+    }
+   },
+   "sqlite": {
+    "1000000": {
+     "steps": 8095086853,
+     "checkpoints": 8096,
+     "checkpoint_bytes": 2638837152,
+     "checkpoint_bytes_per_million_steps": 325980,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.5451,
+      "p99": 1.4086,
+      "max": 1.5134
+     }
+    },
+    "4000000": {
+     "steps": 8095086853,
+     "checkpoints": 2024,
+     "checkpoint_bytes": 1192184652,
+     "checkpoint_bytes_per_million_steps": 147273,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.3468,
+      "p99": 4.7189,
+      "max": 5.0575
+     }
+    },
+    "16000000": {
+     "steps": 8095086853,
+     "checkpoints": 506,
+     "checkpoint_bytes": 502447114,
+     "checkpoint_bytes_per_million_steps": 62068,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 5.102,
+      "p99": 18.9688,
+      "max": 22.6471
+     }
+    }
+   },
+   "cpython": {
+    "1000000": {
+     "steps": 7454610536,
+     "checkpoints": 7455,
+     "checkpoint_bytes": 560599359,
+     "checkpoint_bytes_per_million_steps": 75202,
+     "host_calls_logged": 131,
+     "log_bytes": 109232,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.41,
+      "p99": 1.2251,
+      "max": 1.2554
+     }
+    },
+    "4000000": {
+     "steps": 7454610136,
+     "checkpoints": 1864,
+     "checkpoint_bytes": 176588680,
+     "checkpoint_bytes_per_million_steps": 23689,
+     "host_calls_logged": 131,
+     "log_bytes": 109232,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.2869,
+      "p99": 5.5946,
+      "max": 5.6394
+     }
+    },
+    "16000000": {
+     "steps": 7454611016,
+     "checkpoints": 466,
+     "checkpoint_bytes": 66372902,
+     "checkpoint_bytes_per_million_steps": 8904,
+     "host_calls_logged": 131,
+     "log_bytes": 109232,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 4.775,
+      "p99": 15.686,
+      "max": 17.4016
+     }
+    }
+   },
+   "quickjs": {
+    "1000000": {
+     "steps": 10793232573,
+     "checkpoints": 10794,
+     "checkpoint_bytes": 679309258,
+     "checkpoint_bytes_per_million_steps": 62938,
+     "host_calls_logged": 12,
+     "log_bytes": 2999,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.1707,
+      "p99": 0.6113,
+      "max": 0.703
+     }
+    },
+    "4000000": {
+     "steps": 10793232573,
+     "checkpoints": 2699,
+     "checkpoint_bytes": 215876027,
+     "checkpoint_bytes_per_million_steps": 20001,
+     "host_calls_logged": 12,
+     "log_bytes": 2999,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.5272,
+      "p99": 2.213,
+      "max": 2.3014
+     }
+    },
+    "16000000": {
+     "steps": 10793232573,
+     "checkpoints": 675,
+     "checkpoint_bytes": 70382523,
+     "checkpoint_bytes_per_million_steps": 6521,
+     "host_calls_logged": 12,
+     "log_bytes": 2999,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.6171,
+      "p99": 12.1411,
+      "max": 12.2244
+     }
+    }
+   },
+   "brotli": {
+    "1000000": {
+     "steps": 4043000068,
+     "checkpoints": 4044,
+     "checkpoint_bytes": 834878956,
+     "checkpoint_bytes_per_million_steps": 206500,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.4449,
+      "p99": 0.9265,
+      "max": 1.1752
+     }
+    },
+    "4000000": {
+     "steps": 4043000068,
+     "checkpoints": 1011,
+     "checkpoint_bytes": 268554575,
+     "checkpoint_bytes_per_million_steps": 66425,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.1484,
+      "p99": 2.5484,
+      "max": 3.1518
+     }
+    },
+    "16000000": {
+     "steps": 4043000068,
+     "checkpoints": 253,
+     "checkpoint_bytes": 85143173,
+     "checkpoint_bytes_per_million_steps": 21059,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 3.8501,
+      "p99": 8.192,
+      "max": 8.4651
+     }
+    }
+   },
+   "c-ray": {
+    "1000000": {
+     "steps": 1143816022,
+     "checkpoints": 1144,
+     "checkpoint_bytes": 13533132,
+     "checkpoint_bytes_per_million_steps": 11832,
+     "host_calls_logged": 909,
+     "log_bytes": 115146,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.3851,
+      "p99": 0.985,
+      "max": 1.0662
+     }
+    },
+    "4000000": {
+     "steps": 1143816022,
+     "checkpoints": 286,
+     "checkpoint_bytes": 4336662,
+     "checkpoint_bytes_per_million_steps": 3791,
+     "host_calls_logged": 909,
+     "log_bytes": 115146,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.2914,
+      "p99": 3.4761,
+      "max": 4.3117
+     }
+    },
+    "16000000": {
+     "steps": 1143816022,
+     "checkpoints": 72,
+     "checkpoint_bytes": 2049664,
+     "checkpoint_bytes_per_million_steps": 1792,
+     "host_calls_logged": 909,
+     "log_bytes": 115146,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 5.5967,
+      "p99": 15.0523,
+      "max": 17.9964
+     }
+    }
+   }
+  },
+  "reverse_step_note": "200 single reverse steps per workload, each from a random position of the finished run; the time is restoring the checkpoint before the position and replaying to one step short of it"
+ },
+ "configurations": {
+  "plain": [
+   "--engine",
+   "fast"
+  ],
+  "recording": [
+   "--engine",
+   "fast",
+   "--session"
+  ]
+ }
+}
