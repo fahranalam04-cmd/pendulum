@@ -12,14 +12,14 @@ running program can be stopped at any instruction, checkpointed, and stepped
 > below is reproducible by a script in this repository and traceable to a file
 > in `reports/`.
 
-> **Status: milestone 3 of 5.** What exists today is the decoder, validator,
+> **Status: milestone 4 of 5.** What exists today is the decoder, validator,
 > linker, two engines (a reference interpreter and a fast interpreter that is
-> checked against it step for step), WASI preview 1, the conformance,
-> comparison and benchmark harnesses and a differential fuzzer. It runs real
-> programs (CPython, SQLite, QuickJS, Lua) correctly. There is no
-> record/replay and no debugger yet; those are milestones 4 and 5 and are
-> designed in [docs/DESIGN.md](docs/DESIGN.md). Do not read the feature list of
-> the finished product into this README.
+> checked against it step for step), WASI preview 1, record and replay,
+> checkpoints, reverse execution and a command-line debugger, and the
+> conformance, comparison, benchmark and time-travel harnesses and a
+> differential fuzzer. It runs real programs (CPython, SQLite, QuickJS, Lua)
+> correctly, forwards and backwards. There is no browser build yet; that is
+> milestone 5 and is designed in [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Quickstart
 
@@ -40,6 +40,9 @@ python scripts/conformance.py --runner build/pendulum-spectest
 build/pendulum run --engine fast --dir .::/ python.wasm -c "print(6 * 7)"   # a WASI program; --dir HOST::GUEST
 build/pendulum run --invoke fib module.wasm 20                # or call one export with numbers
 build/pendulum run --engine fast --stats s.json prog.wasm     # s.json: exact step count, state hash
+build/pendulum run --engine fast --record run.plog prog.wasm  # record every answer the host gives
+build/pendulum run --replay run.plog prog.wasm                # replay it: no files, no clock, same steps
+build/pendulum debug --engine fast prog.wasm                  # break, step, reverse-step, last-write, ...
 build/pendulum run --fuel 1000000 --max-memory-pages 256 untrusted.wasm
 build/pendulum validate module.wasm
 build/pendulum inspect --code module.wasm   # the pre-decoded code with resolved branches
@@ -61,6 +64,8 @@ python scripts/fuzz.py --pendulum-run build/pendulum-fuzz-run --wasmtime-run bui
 python scripts/conformance.py --runner build/pendulum-spectest --engine fast   # also compares step counts
 python scripts/bench.py --pendulum build/pendulum                 # the benchmark set; see bench/README.md
 python scripts/bench.py --pendulum build/pendulum --ablation
+python scripts/timetravel.py determinism --pendulum build/pendulum      # record, replay, compare states
+python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck  # going back equals going forward
 ```
 
 ## Results
@@ -271,6 +276,74 @@ Read as steps: the register form with per-segment counting is worth 2.65 times o
 
 What this ablation does not separate: the first step changes three things at once (register form, per-segment step counting, and far fewer limit checks), because the fast engine was never built in a stack form. Of the candidate techniques in the brief, top-of-stack caching was not built (operands must be in their slots at every segment boundary, which is what lets the engines hand over to each other), bounds checks are one comparison against a cached size and were not compared with guard pages, and indirect calls compare interned type numbers with no further cache; none of those three is measured here. This run followed the first directly: load 11.5% at the start, 10.8% once it held the lock, 3% to 22% between rounds (median 7%).
 
+### Time travel
+
+A session records every answer the host gives a program, takes incremental
+checkpoints, and can then move the execution to any step, forwards or
+backwards. `pendulum debug` is a debugger on top of it.
+
+**Record and replay: 31 of 31 recorded runs replay to identical states** [21].
+Each of 31 real-program runs (12 of CPython, 5 of SQLite, 5 of QuickJS, 4 of
+Lua, 5 of the wabt tools) was recorded on the fast engine against the real
+host: the real clock, real entropy, real files. While recording, a checksum
+of the whole state (every memory, global and table, the call stack and the
+value stack) was written at 1,100 or more evenly spaced step counts. Each
+recording was then replayed with nothing but the module and the log, with no
+files, no directories, no environment and no arguments, and the checksum at
+every one of those steps had to be the recorded one. All 31 are, on the fast
+engine; the 21 runs of up to 700 million steps were also replayed on the
+reference engine, with the same result. Together the recordings cover 18.5
+billion steps and 14,461 host calls, in 7.4 MB of log.
+
+**Going backwards: 10,146 trials, 0 mismatches** [22]. One trial: a session
+is run to a random step N and then back by a random k; a fresh instance, with
+no write tracking, no checkpoints and no log, is run forward to N - k; the two
+states are compared field by field and by checksum. 10,104 trials were on 849
+modules from the fuzzer's generator (it produced 1,031; the rest do nothing
+when called) and 42 on seven WASI programs (SQLite, QuickJS, Lua, CPython).
+The checkpoint interval is chosen at random per module, from every step to
+never, and the two engines alternate.
+
+Negative controls [23], each a bug planted in the time-travel code:
+
+| Planted bug | Reverse property test | Unit test |
+|---|---|---|
+| a write that crosses a 4 KiB page boundary marks only its first page dirty | caught, by a WASI program (SQLite, the second program tried); **not caught by generated modules alone in 20,220 trials** | caught |
+| the memory a host function writes is left out of the log | caught, by the first WASI program tried; generated modules cannot see it at all, they make no host calls | caught |
+
+The first row is the same lesson as the fuzzer's `load16_s`: random modules
+almost never write across a page boundary with the second page otherwise
+untouched. The property test's zero is as strong as its WASI programs and the
+unit tests make it, not as strong as 10,000 sounds.
+
+**The debugger** has `break` (by function name from the name section, by
+instruction, or by code offset), `continue`, `step`, `next`, `finish`,
+`reverse-continue`, `reverse-step`, `reverse-next`, `reverse-finish`, `goto
+<step>`, `watch`, `last-write <address>`, `backtrace`, `locals`, `stack` and
+`x` (memory dump). Every command is exercised by scripted sessions whose
+transcripts are checked byte for byte on both engines (`tests/debugger`, run
+by `ctest`), and unit tests check breakpoints, `last-write` and the stepping
+commands against a plain instruction-by-instruction walk. On a real program
+[24], a session on SQLite running three statements, stopped at the second
+`sqlite3_step`:
+
+```
+(pendulum) last-write 0x47fb8 4
+0x47fb8 was last written at step 382823 by sqlite3VdbeCreate+85  i32.store
+step 382824: sqlite3VdbeCreate+86  local.get
+(pendulum) backtrace
+#0  sqlite3VdbeCreate+86  local.get
+#1  sqlite3GetVdbe+17  call
+#2  sqlite3StartTable+482  call
+#3  yy_reduce+377  call
+...
+```
+
+What it does not do: there are no source lines (no DWARF) and no Debug
+Adapter Protocol server, both stretch goals; operand-stack slots are shown
+without types; and after going back, the future is the recorded one: a
+session cannot go back and then make the program read something else.
+
 ### Spec conformance
 
 Over the whole of both pinned suites. A "command" is one module, assertion or action of a `.wast` script.
@@ -335,6 +408,10 @@ command are in `engines.reference.meta`.
 18. A run still going after 600 seconds is stopped and its remaining runs are not attempted, so these cells rest on one attempt, not five. A ratio against such a cell uses 600 seconds as that engine's time and is therefore a lower bound (marked `+`). `summary.pendulum_fast_versus["wamr-classic"]` has both means. WAMR's classic interpreter finds the end of a block by scanning the function, with a 64-entry cache; SQLite's, CPython's and QuickJS's main loops are single very large functions
 19. wasm3's command line cannot set environment variables for the guest, which CPython needs to find its library
 20. `reports/ablation.json`: `results`, `summary.speedup_over_reference`, `meta`
+21. `reports/timetravel.json`: `determinism.summary` and `determinism.runs[*]` (`steps`, `steps_sampled`, `host_calls_logged`, `log_bytes`, `replays.<engine>.identical`)
+22. `reports/timetravel.json`: `property` (`trials`, `mismatches`, `by_kind`, `modules`, `modules_with_trials`, `what_a_trial_is`)
+23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged` (`detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`
+24. `reports/timetravel.json`: `debugger_on_sqlite.transcript`, the whole session
 
 How to read these numbers honestly:
 
@@ -387,6 +464,15 @@ How to read these numbers honestly:
   at a time, in place. It takes exactly the reference engine's number of
   steps, and a run can be stopped on any step in the state the reference
   engine would be in.
+- **Time travel.** A session records every host call (its results and the
+  memory it wrote), takes incremental checkpoints of the whole state (4 KiB
+  dirty pages, tracked in the one function every write goes through), and
+  moves the execution to any step: forwards, or backwards by restoring a
+  checkpoint and replaying. A recording replays without the files, clock or
+  arguments of the original run, on either engine. On top of it:
+  breakpoints, watchpoints, `reverse-continue`, `reverse-step`,
+  `reverse-next`, `reverse-finish` and "which instruction wrote this address
+  last?", in a scriptable command-line debugger (`pendulum debug`).
 - **A deterministic host** (`--deterministic`): a fixed clock, fixed entropy
   and fixed file metadata, so that a program takes the same steps on every
   run. This is what lets two engines be compared step for step on programs
@@ -418,7 +504,11 @@ How to read these numbers honestly:
                                                    |
                  run(thread, step_limit) -> Finished | Trapped | Paused | HostCall
                                                    |
-                      driver: host calls, fuel; later record / replay / checkpoints
+                      driver: host calls, fuel
+                                                   |
+        session: input log, checkpoints, run to any step, breakpoints, watchpoints
+                                                   |
+                                    pendulum debug
 ```
 
 The state of a running program is two plain-data structures, and every point
@@ -475,8 +565,10 @@ The reasons for each choice, and the alternatives rejected, are in
 |---|---|
 | `src/wasm` | types, the instruction table (`opcodes.def`), decoder, validator |
 | `src/runtime` | store, linker, thread, reference interpreter (`interp.cpp`), fast interpreter (`fast_*.cpp`, `fast_ops.*`), numeric and SIMD semantics, driver |
+| `src/debug` | sessions: the input log, checkpoints, going backwards, breakpoints and watchpoints |
 | `src/wasi` | WASI preview 1 and the host filesystem backends |
-| `tools/pendulum` | the command-line tool |
+| `tools/pendulum` | the command-line tool and the debugger |
+| `tools/ttcheck` | the reverse-execution property test |
 | `tools/spectest` | the spec-script runner used by the harness |
 | `tools/fuzz` | the two transcript programs of the differential fuzzer, and the libFuzzer entry point |
 | `scripts` | fetch scripts and the harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`, `bench.py`) |
