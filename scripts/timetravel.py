@@ -290,7 +290,9 @@ def property_test(args) -> int:
         "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh "
                            "instance, with no write tracking, checkpoints or log, is run forward to N - k; the two "
                            "states are compared field by field and by checksum. Checkpoint intervals from 1 step to "
-                           "'never' are chosen at random per module; engines alternate by seed.",
+                           "'never' and a bound on checkpoint memory from none to 'thin everything' are chosen "
+                           "at random per module, and one position in six is pinned with a snapshot; engines "
+                           "alternate by seed.",
     }
     if args.plant:
         result["detected"] = totals["mismatches"] > 0
