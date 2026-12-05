@@ -132,9 +132,11 @@ def determinism(args) -> int:
         # 2. Record, on the fast engine, against the real host.
         work = fresh_work(scratch, name)
         log, rec_hashes, rec_stats = out / "run.plog", out / "recorded.txt", out / "record.json"
+        # (A planted bug, for the negative control, is switched on in the
+        # recording run only: the replay is the checker's honest half.)
         r = run(program_command(exe, inv, realprog, work, [
             "--engine", "fast", "--record", str(log), "--hashes", str(rec_hashes), "--hash-every", str(every),
-            "--stats", str(rec_stats)]))
+            "--stats", str(rec_stats)] + (["--plant", args.plant] if args.plant else [])))
         shutil.rmtree(work, ignore_errors=True)
         recorded = rec_hashes.read_text().splitlines()
         rs = json.loads(rec_stats.read_text())
@@ -178,6 +180,16 @@ def determinism(args) -> int:
     }
     print(f"determinism: {good} of {len(rows)} recorded runs replay identically "
           f"(at least {summary['fewest_steps_sampled_in_a_run']} sampled steps each)")
+    if args.plant:
+        # A negative control: with the bug in the recorder, the replays must
+        # be reported as different.
+        caught = len(rows) - good
+        print(f"negative control: {caught} of {len(rows)} recorded runs reported as not replaying identically "
+              f"({'caught' if caught else 'NOT caught'})")
+        save("control:determinism:" + args.plant,
+             {"meta": meta(sys.argv), "planted_bug": args.plant, "recorded_runs": len(rows),
+              "reported_as_different": caught, "detected": caught > 0, "runs": rows})
+        return 0 if caught else 1
     if not args.only:
         save("determinism", {"meta": meta(sys.argv), "summary": summary, "runs": rows})
     return 0 if good == len(rows) else 1
@@ -336,6 +348,8 @@ def main() -> int:
     d = sub.add_parser("determinism")
     d.add_argument("--pendulum", required=True)
     d.add_argument("--only", action="append", help="only invocations matching this glob (no report is written)")
+    d.add_argument("--plant", help="negative control: record with this planted bug (needs a build with planted "
+                                   "bugs) and succeed only if a replay is reported as different")
     p = sub.add_parser("property")
     p.add_argument("--ttcheck", required=True)
     p.add_argument("--trials", type=int, default=10000)

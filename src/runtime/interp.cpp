@@ -80,6 +80,7 @@ struct HandlerMatch {
   std::size_t frame = 0;            // index of the frame whose try_table catches it
   const BranchTarget* target = nullptr;
   bool with_ref = false;            // the clause also wants the exception reference
+  bool with_values = false;         // the clause names a tag and receives the exception's values
 };
 
 // Searches the frame stack, innermost first, for a clause that catches an
@@ -103,6 +104,7 @@ HandlerMatch find_handler(const Thread& t, const FuncInst* funcs, u32 pc, u32 ta
           m.frame = fi;
           m.target = &c.branches[ce.branch];
           m.with_ref = ce.kind & 1;
+          m.with_values = !(ce.kind & 2);  // catch_all and catch_all_ref receive no values
           return m;
         }
       }
@@ -1094,9 +1096,16 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
     t.frames.resize(match.frame + 1);
     t.min_depth = std::min(t.min_depth, static_cast<u32>(t.frames.size()));
     load_frame();
+    // A clause that names the tag receives the exception's values; catch_all
+    // and catch_all_ref receive none, whatever the tag carries. (Until
+    // milestone 4 the values were pushed for those too. Nothing computed from
+    // the stack top was wrong, so no test noticed, but the stack was one tag
+    // payload higher than the validator's heights say, which the fast engine
+    // and the state hash both go by.)
+    const u32 carried = match.with_values ? exn_slots : 0;
     u64* const dst = fp + match.target->height;
-    if (exn_slots) std::memmove(dst, exn_payload, exn_slots * sizeof(u64));
-    sp = dst + exn_slots;
+    if (carried) std::memmove(dst, exn_payload, carried * sizeof(u64));
+    sp = dst + carried;
     if (match.with_ref) *sp++ = exn_ref;
     pc = match.target->target;
     ++steps;

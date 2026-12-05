@@ -223,6 +223,22 @@ struct Zoo {
     calls.push_back({"catch_big", i32s({8})});
     calls.push_back({"big_thrower", i32s({8})});  // uncaught, through the large frame
 
+    // catch_all on a tag that carries a value: the handler receives nothing,
+    // so the stack at the landing point is one slot lower than the payload
+    // would make it. And catch_all_ref followed by throw_ref: the reference
+    // must be where the validator says it is. (Both engines used to agree on
+    // results here while disagreeing about the stack; the comparison of
+    // stopped states below is what sees that.)
+    def("catch_all", i_i,
+        cat({{0x02, wb::kBlockVoid}, {0x1F, wb::kBlockVoid, 0x01, 0x02, 0x00}, kLg0, wb::call(thrower), {wb::kEnd},
+             wb::i32_const(-1), {0x0F}, {wb::kEnd}, kLg0, wb::i32_const(1000), {0x6A}}));
+    def("rethrow_ref", i_i,
+        cat({{0x02, wb::kI32}, {0x1F, wb::kBlockVoid, 0x01, 0x00}, wb::uleb(tag), {0x00}, {0x02, 0x69},
+             {0x1F, wb::kBlockVoid, 0x01, 0x03, 0x00}, kLg0, wb::call(thrower), {wb::kEnd}, {0x00}, {wb::kEnd}, {0x0A},
+             {wb::kEnd}, {0x00}, {wb::kEnd}}));
+    calls.push_back({"catch_all", i32s({5})});
+    calls.push_back({"rethrow_ref", i32s({7})});
+
     // Memory grown by an instruction the reference engine runs, then used.
     def("grow", v_i,
         cat({wb::i32_const(1), {0x40, 0x00}, {0x1A}, wb::i32_const(70000), wb::i32_const(42), {0x36, 0x02, 0x00},

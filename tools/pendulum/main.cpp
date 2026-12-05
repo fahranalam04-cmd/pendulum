@@ -18,6 +18,7 @@
 #include "runtime/exec.h"
 #include "runtime/fast.h"
 #include "runtime/linker.h"
+#include "runtime/planted.h"
 #include "wasi/wasi.h"
 #include "wasm/module.h"
 
@@ -444,6 +445,13 @@ int main(int argc, char** argv) {
       (a == "--hash-every" ? opt.hash_every : a == "--checkpoint-interval" ? opt.checkpoint_interval : opt.reverse_samples) =
           std::strtoull(v, nullptr, 0);
       if (a == "--reverse-samples") opt.session = true;
+    } else if (a == "--plant") {
+      // A planted bug, for negative controls (test builds only).
+      const char* v = value();
+      if (!v || !planted::enable(v)) {
+        std::fprintf(stderr, "error: unknown planted bug (or planted bugs are not compiled in): %s\n", v ? v : "");
+        return 2;
+      }
     } else if (a == "--session") {
       opt.session = true;
     } else if (a == "--no-time-travel") {

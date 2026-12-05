@@ -500,3 +500,84 @@ TEST(next_and_finish_and_their_reverse_forms_follow_the_call_depth) {
     CHECK(!s.at_end());
   }
 }
+
+// Exception objects (made by catch_all_ref) live in the store and are part
+// of a checkpoint. Going back must take the later ones away again, and
+// jumping forward to a checkpoint must bring them back.
+TEST(exception_objects_are_restored_in_both_directions) {
+  wb::Module m;
+  const u32 i_v = m.type({wb::kI32}, {});
+  const u32 v_i = m.type({}, {wb::kI32});
+  const u32 i_i = m.type({wb::kI32}, {wb::kI32});
+  const u32 tag = m.tag(i_v);
+  const u32 thrower = m.func(i_v, cat({wb::local_get(0), wb::op1(0x08, tag)}));
+  // rethrow(): catches as a reference (which creates the object), rethrows
+  // with throw_ref, catches again by tag; returns the payload, 9.
+  const u32 rethrow = m.func(v_i,
+      cat({{0x02, wb::kI32},
+           {0x1F, wb::kBlockVoid, 0x01, 0x00}, wb::uleb(tag), {0x00},
+           {0x02, 0x69},
+           {0x1F, wb::kBlockVoid, 0x01, 0x03, 0x00},
+           wb::i32_const(9), wb::call(thrower),
+           {wb::kEnd},
+           {0x00},
+           {wb::kEnd},
+           {0x0A},
+           {wb::kEnd},
+           {0x00},
+           {wb::kEnd}}));
+  // many(n): rethrow() n times, adding up.
+  m.export_func("many", m.func(i_i,
+      cat({{0x03, wb::kBlockVoid}, wb::local_get(1), wb::call(rethrow), {0x6A}, wb::local_set(1),
+           wb::local_get(0), wb::i32_const(1), {0x6B}, wb::local_tee(0), wb::br_if(0), {wb::kEnd}, wb::local_get(1)}),
+      {1, 1, wb::kI32}));
+  m.memory(1);
+  const wb::Bytes binary = m.build();
+
+  for (const char* engine : engines()) {
+    {
+      // A plain invocation first: this program once returned 108 on the
+      // reference engine and trapped on the fast engine (see the build log).
+      World plain;
+      REQUIRE(select_engine(plain.store, engine));
+      REQUIRE(plain.load(binary));
+      const InvokeResult direct = plain.call("many", {Value::i32(12)});
+      CHECK(direct.trap == Trap::None);
+      CHECK_EQ(direct.steps, 243ull);
+      REQUIRE(direct.values.size() == 1);
+      CHECK_EQ(direct.values[0].lo, 108ull);
+    }
+    World w;
+    REQUIRE(select_engine(w.store, engine));
+    REQUIRE(w.load(binary));
+    SessionOptions options;
+    options.checkpoint_interval = 13;
+    Session s(w.store, options);
+    REQUIRE(s.start(w.func("many"), std::vector<Value>{Value::i32(12)}) == Trap::None);
+    CHECK(s.run().stop == Stop::Finished);
+    const u64 end = s.now();
+    CHECK_EQ(s.thread().slots[0], 108ull);
+    CHECK_EQ(w.store.exns.size(), 12ull);
+
+    auto fresh_at = [&](u64 step, std::size_t& exns) {
+      World f;
+      select_engine(f.store, engine);
+      f.load(binary);
+      SessionOptions plain;
+      plain.time_travel = false;
+      Session fs(f.store, plain);
+      fs.start(f.func("many"), std::vector<Value>{Value::i32(12)});
+      fs.run_to(step);
+      exns = f.store.exns.size();
+      return fs.state_hash();
+    };
+    // Backwards, then forwards by a jump to a later checkpoint, then back again.
+    for (const u64 step : {end / 2, u64{5}, end - 4, end / 3, end - 1, u64{0}, end}) {
+      s.run_to(step);
+      std::size_t expected = 0;
+      const u64 hash = fresh_at(step, expected);
+      CHECK_EQ(w.store.exns.size(), expected);
+      CHECK_EQ(s.state_hash(), hash);
+    }
+  }
+}
