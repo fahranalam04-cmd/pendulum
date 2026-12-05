@@ -83,16 +83,20 @@ private copy of the fixtures. A run matches only if stdout, stderr, the exit
 code and every file it left behind are byte-identical. The list of invocations
 was committed before Pendulum was first run against it.
 
-**43 of 44 invocations identical to wasmtime, on each engine** [7]. The
-44th is the same invocation both times, `lua-program`: it prints the address
-of a Lua table, and Lua seeds its hashing from the clock, so the address
-changes from one second to the next. On the reference engine's run wasmtime's
-own two runs printed different addresses, and the harness, which runs the
-oracle twice for exactly this reason, refused to judge it (1 unusable). On the
-fast engine's run wasmtime agreed with itself and Pendulum's run fell in a
-different second (1 mismatch, reported as one). Running that invocation four
-more times gave unusable, match, mismatch, match. It stays in the list and in
-the denominator.
+**43 of 44 invocations identical to wasmtime on the fast engine, 44 of 44 on
+the reference engine** [7]. The one that separates them is not a difference
+between the engines. `lua-program` prints the address of a Lua table, and Lua
+seeds its hashing from the clock, so the address changes from one second to
+the next. On the fast engine's run wasmtime's own two runs printed different
+addresses, and the harness, which runs the oracle twice for exactly this
+reason, refused to judge it (1 unusable, counted as not identical). On the
+reference engine's run all three runs printed the same address. The same two
+lists run earlier, before the correction to exception handling
+described under Limitations, gave unusable on the reference engine and a
+mismatch on the fast one (wasmtime agreed with itself and Pendulum's run fell
+in a different second), and four more tries of that invocation alone gave
+unusable, match, mismatch, match. It stays in the list and in the
+denominator, and the figure to quote is 43 of 44.
 
 **The two engines against each other: 44 of 44** [14]. Each invocation was
 also run on both engines with a fixed clock, fixed entropy and fixed file
@@ -432,7 +436,7 @@ command are in `engines.reference.meta`.
 4. `["wg-3.0"].skipped_by_category`, keys `proposal:function-references`, `proposal:gc`, `proposal:relaxed-simd`
 5. `["wg-3.0"].by_directory`
 6. `["wg-2.0"].by_directory`
-7. `reports/real_programs.json` (reference engine) and `reports/real_programs.fast.json` (fast engine): `summary.identical_to_wasmtime`, `summary.invocations`, `summary.by_program`; each invocation's hashes are under `invocations`. The table is the fast engine's run, which is also what the reference engine's run shows
+7. `reports/real_programs.json` (reference engine) and `reports/real_programs.fast.json` (fast engine): `summary.identical_to_wasmtime`, `summary.invocations`, `summary.by_program`; each invocation's hashes are under `invocations`. The table is the fast engine's run; the reference engine's run differs in one cell, Lua at 4 of 4. Both lists were run again on the corrected engines; the earlier reports are in the repository's history (commits `c29d1de` and `4b94a5c`)
 8. `reports/real_programs.json`: `invocations[*].pendulum.seconds_incidental` and `.wasmtime.seconds_incidental`. One run on a shared laptop with other work in progress, outside the benchmark lock
 9. `reports/wasi_testsuite.json`: `runtimes.<name>.preview1`, `.preview1_by_language`, `.preview1_failing_tests`
 10. `reports/fuzz.json`: `runs["campaign-1"]` (`modules_executed_on_both_engines`, `calls_compared`, `divergences`, `crashes_and_timeouts`, `cpu_hours`, `note`)
