@@ -1,13 +1,13 @@
 {
  "property": {
   "meta": {
-   "date": "2026-12-05T07:33:03+00:00",
+   "date": "2026-12-05T20:36:31+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck --trials 10000"
+   "command": "python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck --trials 10000 --jobs 1"
   },
   "trials": 10146,
   "mismatches": 0,
@@ -31,19 +31,19 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": null,
-  "wall_seconds": 33.2,
+  "wall_seconds": 118.5,
   "problems": [],
   "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed."
  },
  "control:dirty-page-not-tracked": {
   "meta": {
-   "date": "2026-12-05T07:33:04+00:00",
+   "date": "2026-12-05T20:36:37+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant dirty-page-not-tracked --label control:dirty-page-not-tracked"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --jobs 1 --plant dirty-page-not-tracked --label control:dirty-page-not-tracked"
   },
   "trials": 372,
   "mismatches": 1,
@@ -67,7 +67,7 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "dirty-page-not-tracked",
-  "wall_seconds": 1.4,
+  "wall_seconds": 5.5,
   "problems": [
    {
     "what": "sqlite-dump",
@@ -81,13 +81,13 @@
  },
  "control:host-writes-not-logged": {
   "meta": {
-   "date": "2026-12-05T07:33:06+00:00",
+   "date": "2026-12-05T20:36:42+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant host-writes-not-logged --label control:host-writes-not-logged"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --jobs 1 --plant host-writes-not-logged --label control:host-writes-not-logged"
   },
   "trials": 366,
   "mismatches": 6,
@@ -111,7 +111,7 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "host-writes-not-logged",
-  "wall_seconds": 1.2,
+  "wall_seconds": 4.8,
   "problems": [
    {
     "what": "sqlite-inline",
@@ -125,11 +125,11 @@
  },
  "debugger_on_sqlite": {
   "meta": {
-   "date": "2026-12-05T07:40:39+00:00",
+   "date": "2026-12-05T20:40:31+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "3cffdcf69638f036ca186cef0f959ba1347a70f4",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
    "git_dirty": false,
    "command": "python scripts/timetravel.py debugger --pendulum build/pendulum"
   },
@@ -184,13 +184,13 @@
  },
  "control-generated-modules-only:dirty-page-not-tracked": {
   "meta": {
-   "date": "2026-12-05T07:36:00+00:00",
+   "date": "2026-12-05T20:40:30+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "dfe2452800eb48c6251c30bc195efa2a9c0a6f50",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --jobs 3 --plant dirty-page-not-tracked --label control-generated-modules-only:dirty-page-not-tracked"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --jobs 1 --plant dirty-page-not-tracked --label control-generated-modules-only:dirty-page-not-tracked"
   },
   "trials": 20220,
   "mismatches": 0,
@@ -214,7 +214,7 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "dirty-page-not-tracked",
-  "wall_seconds": 71.9,
+  "wall_seconds": 226.7,
   "problems": [],
   "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
   "detected": false,
@@ -222,12 +222,12 @@
  },
  "determinism": {
   "meta": {
-   "date": "2026-12-05T07:40:23+00:00",
+   "date": "2026-12-05T20:34:32+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "dfe2452800eb48c6251c30bc195efa2a9c0a6f50",
-   "git_dirty": true,
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_dirty": false,
    "command": "python scripts/timetravel.py determinism --pendulum build/pendulum"
   },
   "summary": {
@@ -250,14 +250,14 @@
    {
     "id": "py-version",
     "program": "cpython",
-    "steps": 103250912,
+    "steps": 103250992,
     "exit_code": 0,
     "hash_every_steps": 93864,
     "steps_sampled": 1101,
     "host_calls_logged": 127,
     "log_bytes": 107369,
     "checkpoints": 26,
-    "checkpoint_bytes": 21279218,
+    "checkpoint_bytes": 21279826,
     "replays": {
      "fast": {
       "identical": true,
@@ -265,7 +265,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.2,
+      "seconds_incidental": 15.7,
       "stderr_tail": ""
      },
      "reference": {
@@ -274,7 +274,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.2,
+      "seconds_incidental": 16.1,
       "stderr_tail": ""
      }
     },
@@ -283,22 +283,22 @@
    {
     "id": "py-json",
     "program": "cpython",
-    "steps": 1219789919,
+    "steps": 1219789519,
     "exit_code": 0,
-    "hash_every_steps": 1108900,
-    "steps_sampled": 1100,
+    "hash_every_steps": 1108899,
+    "steps_sampled": 1101,
     "host_calls_logged": 384,
     "log_bytes": 530713,
     "checkpoints": 305,
-    "checkpoint_bytes": 201734969,
+    "checkpoint_bytes": 201743113,
     "replays": {
      "fast": {
       "identical": true,
-      "steps_with_equal_checksum": 1100,
-      "steps_sampled": 1100,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 13.2,
+      "seconds_incidental": 18.6,
       "stderr_tail": ""
      }
     },
@@ -307,14 +307,14 @@
    {
     "id": "py-hashlib",
     "program": "cpython",
-    "steps": 700056377,
+    "steps": 700056817,
     "exit_code": 0,
     "hash_every_steps": 636414,
     "steps_sampled": 1101,
     "host_calls_logged": 160,
     "log_bytes": 129276,
     "checkpoints": 176,
-    "checkpoint_bytes": 35101916,
+    "checkpoint_bytes": 35102700,
     "replays": {
      "fast": {
       "identical": true,
@@ -322,7 +322,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 11.4,
+      "seconds_incidental": 15.9,
       "stderr_tail": ""
      }
     },
@@ -331,22 +331,22 @@
    {
     "id": "py-decimal",
     "program": "cpython",
-    "steps": 1820814227,
+    "steps": 1820813987,
     "exit_code": 0,
-    "hash_every_steps": 1655286,
-    "steps_sampled": 1100,
+    "hash_every_steps": 1655285,
+    "steps_sampled": 1101,
     "host_calls_logged": 394,
     "log_bytes": 814547,
     "checkpoints": 456,
-    "checkpoint_bytes": 321851228,
+    "checkpoint_bytes": 321855732,
     "replays": {
      "fast": {
       "identical": true,
-      "steps_with_equal_checksum": 1100,
-      "steps_sampled": 1100,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 17.0,
+      "seconds_incidental": 20.7,
       "stderr_tail": ""
      }
     },
@@ -355,14 +355,14 @@
    {
     "id": "py-bigint",
     "program": "cpython",
-    "steps": 2535038202,
+    "steps": 2535038282,
     "exit_code": 1,
-    "hash_every_steps": 2304579,
+    "hash_every_steps": 2304580,
     "steps_sampled": 1101,
     "host_calls_logged": 627,
     "log_bytes": 964110,
     "checkpoints": 634,
-    "checkpoint_bytes": 478619282,
+    "checkpoint_bytes": 478610498,
     "replays": {
      "fast": {
       "identical": true,
@@ -370,7 +370,7 @@
       "steps_sampled": 1101,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 18.4,
+      "seconds_incidental": 22.0,
       "stderr_tail": ""
      }
     },
@@ -379,14 +379,14 @@
    {
     "id": "py-float",
     "program": "cpython",
-    "steps": 573898139,
+    "steps": 573898259,
     "exit_code": 0,
     "hash_every_steps": 521725,
     "steps_sampled": 1101,
     "host_calls_logged": 127,
     "log_bytes": 107581,
     "checkpoints": 144,
-    "checkpoint_bytes": 26702892,
+    "checkpoint_bytes": 26697508,
     "replays": {
      "fast": {
       "identical": true,
@@ -394,7 +394,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 11.0,
+      "seconds_incidental": 15.0,
       "stderr_tail": ""
      },
      "reference": {
@@ -403,7 +403,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 12.6,
+      "seconds_incidental": 18.1,
       "stderr_tail": ""
      }
     },
@@ -412,14 +412,14 @@
    {
     "id": "py-binary-stdout",
     "program": "cpython",
-    "steps": 103426546,
+    "steps": 103426906,
     "exit_code": 0,
     "hash_every_steps": 94024,
     "steps_sampled": 1101,
     "host_calls_logged": 128,
     "log_bytes": 107532,
     "checkpoints": 26,
-    "checkpoint_bytes": 21200526,
+    "checkpoint_bytes": 21201178,
     "replays": {
      "fast": {
       "identical": true,
@@ -427,7 +427,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.5,
+      "seconds_incidental": 14.6,
       "stderr_tail": ""
      },
      "reference": {
@@ -436,7 +436,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.6,
+      "seconds_incidental": 14.7,
       "stderr_tail": ""
      }
     },
@@ -445,14 +445,14 @@
    {
     "id": "py-files",
     "program": "cpython",
-    "steps": 109159054,
+    "steps": 109159614,
     "exit_code": 0,
     "hash_every_steps": 99235,
     "steps_sampled": 1101,
     "host_calls_logged": 218,
     "log_bytes": 557150,
     "checkpoints": 28,
-    "checkpoint_bytes": 22921012,
+    "checkpoint_bytes": 22920508,
     "replays": {
      "fast": {
       "identical": true,
@@ -460,7 +460,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 11.7,
+      "seconds_incidental": 14.9,
       "stderr_tail": ""
      },
      "reference": {
@@ -469,7 +469,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.7,
+      "seconds_incidental": 14.8,
       "stderr_tail": ""
      }
     },
@@ -478,22 +478,22 @@
    {
     "id": "py-uncaught-exception",
     "program": "cpython",
-    "steps": 2529574582,
+    "steps": 2529573982,
     "exit_code": 1,
     "hash_every_steps": 2299613,
-    "steps_sampled": 1101,
+    "steps_sampled": 1100,
     "host_calls_logged": 664,
     "log_bytes": 1374518,
     "checkpoints": 633,
-    "checkpoint_bytes": 479277065,
+    "checkpoint_bytes": 479264321,
     "replays": {
      "fast": {
       "identical": true,
-      "steps_with_equal_checksum": 1101,
-      "steps_sampled": 1101,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 14.9,
+      "seconds_incidental": 22.5,
       "stderr_tail": ""
      }
     },
@@ -502,14 +502,14 @@
    {
     "id": "py-exit-code",
     "program": "cpython",
-    "steps": 103093294,
+    "steps": 103093214,
     "exit_code": 7,
     "hash_every_steps": 93721,
     "steps_sampled": 1101,
     "host_calls_logged": 128,
     "log_bytes": 107397,
     "checkpoints": 26,
-    "checkpoint_bytes": 21522446,
+    "checkpoint_bytes": 21523366,
     "replays": {
      "fast": {
       "identical": true,
@@ -517,7 +517,7 @@
       "steps_sampled": 1101,
       "exit_code": 7,
       "stdout_bytes": 0,
-      "seconds_incidental": 9.8,
+      "seconds_incidental": 14.8,
       "stderr_tail": ""
      },
      "reference": {
@@ -526,7 +526,7 @@
       "steps_sampled": 1101,
       "exit_code": 7,
       "stdout_bytes": 0,
-      "seconds_incidental": 9.9,
+      "seconds_incidental": 14.6,
       "stderr_tail": ""
      }
     },
@@ -535,14 +535,14 @@
    {
     "id": "py-stdlib-mix",
     "program": "cpython",
-    "steps": 2364195515,
+    "steps": 2364195315,
     "exit_code": 0,
     "hash_every_steps": 2149269,
     "steps_sampled": 1100,
     "host_calls_logged": 503,
     "log_bytes": 1033065,
     "checkpoints": 592,
-    "checkpoint_bytes": 415519268,
+    "checkpoint_bytes": 415514584,
     "replays": {
      "fast": {
       "identical": true,
@@ -550,7 +550,7 @@
       "steps_sampled": 1100,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 16.5,
+      "seconds_incidental": 21.1,
       "stderr_tail": ""
      }
     },
@@ -559,22 +559,22 @@
    {
     "id": "py-sieve",
     "program": "cpython",
-    "steps": 1342960214,
+    "steps": 1342960534,
     "exit_code": 0,
-    "hash_every_steps": 1220873,
-    "steps_sampled": 1100,
+    "hash_every_steps": 1220872,
+    "steps_sampled": 1101,
     "host_calls_logged": 127,
     "log_bytes": 107572,
     "checkpoints": 336,
-    "checkpoint_bytes": 44497612,
+    "checkpoint_bytes": 44501012,
     "replays": {
      "fast": {
       "identical": true,
-      "steps_with_equal_checksum": 1100,
-      "steps_sampled": 1100,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 10.5,
+      "seconds_incidental": 16.0,
       "stderr_tail": ""
      }
     },
@@ -598,7 +598,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.1,
+      "seconds_incidental": 0.2,
       "stderr_tail": ""
      },
      "reference": {
@@ -607,7 +607,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.1,
+      "seconds_incidental": 0.2,
       "stderr_tail": ""
      }
     },
@@ -631,7 +631,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 1.2,
+      "seconds_incidental": 2.0,
       "stderr_tail": ""
      }
     },
@@ -655,7 +655,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.4,
+      "seconds_incidental": 0.7,
       "stderr_tail": ""
      },
      "reference": {
@@ -664,7 +664,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.6,
+      "seconds_incidental": 1.0,
       "stderr_tail": ""
      }
     },
@@ -688,7 +688,7 @@
       "steps_sampled": 1103,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.1,
+      "seconds_incidental": 0.2,
       "stderr_tail": ""
      },
      "reference": {
@@ -754,7 +754,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 1.0,
+      "seconds_incidental": 1.5,
       "stderr_tail": ""
      }
     },
@@ -778,7 +778,7 @@
       "steps_sampled": 1101,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.7,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      },
      "reference": {
@@ -787,7 +787,7 @@
       "steps_sampled": 1101,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.6,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      }
     },
@@ -811,7 +811,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.7,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      },
      "reference": {
@@ -820,7 +820,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.6,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      }
     },
@@ -844,7 +844,7 @@
       "steps_sampled": 1101,
       "exit_code": 5,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.7,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      },
      "reference": {
@@ -853,7 +853,7 @@
       "steps_sampled": 1101,
       "exit_code": 5,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.7,
+      "seconds_incidental": 0.8,
       "stderr_tail": ""
      }
     },
@@ -877,7 +877,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 1.2,
+      "seconds_incidental": 1.7,
       "stderr_tail": ""
      },
      "reference": {
@@ -886,7 +886,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 2.0,
+      "seconds_incidental": 3.3,
       "stderr_tail": ""
      }
     },
@@ -895,22 +895,22 @@
    {
     "id": "lua-program",
     "program": "lua",
-    "steps": 2049958657,
+    "steps": 2049963862,
     "exit_code": 0,
     "hash_every_steps": 1863602,
-    "steps_sampled": 1100,
+    "steps_sampled": 1101,
     "host_calls_logged": 32,
     "log_bytes": 6624,
     "checkpoints": 513,
-    "checkpoint_bytes": 609458425,
+    "checkpoint_bytes": 609561933,
     "replays": {
      "fast": {
       "identical": true,
-      "steps_with_equal_checksum": 1100,
-      "steps_sampled": 1100,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 12.7,
+      "seconds_incidental": 18.1,
       "stderr_tail": ""
      }
     },
@@ -919,7 +919,7 @@
    {
     "id": "lua-coroutines",
     "program": "lua",
-    "steps": 1316400,
+    "steps": 1316650,
     "exit_code": 1,
     "hash_every_steps": 1196,
     "steps_sampled": 1101,
@@ -952,9 +952,9 @@
    {
     "id": "lua-files-then-error",
     "program": "lua",
-    "steps": 1628899,
+    "steps": 1626782,
     "exit_code": 1,
-    "hash_every_steps": 1480,
+    "hash_every_steps": 1478,
     "steps_sampled": 1101,
     "host_calls_logged": 48,
     "log_bytes": 10716,
@@ -985,7 +985,7 @@
    {
     "id": "lua-exit-code",
     "program": "lua",
-    "steps": 453762,
+    "steps": 453974,
     "exit_code": 3,
     "hash_every_steps": 412,
     "steps_sampled": 1102,
@@ -1033,7 +1033,7 @@
       "steps_sampled": 1102,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      },
      "reference": {
@@ -1042,7 +1042,7 @@
       "steps_sampled": 1102,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      }
     },
@@ -1066,7 +1066,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.3,
+      "seconds_incidental": 0.4,
       "stderr_tail": ""
      },
      "reference": {
@@ -1099,7 +1099,7 @@
       "steps_sampled": 1101,
       "exit_code": 1,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      },
      "reference": {
@@ -1132,7 +1132,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      },
      "reference": {
@@ -1141,7 +1141,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      }
     },
@@ -1165,7 +1165,7 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      },
      "reference": {
@@ -1174,11 +1174,61 @@
       "steps_sampled": 1101,
       "exit_code": 0,
       "stdout_bytes": 0,
-      "seconds_incidental": 0.2,
+      "seconds_incidental": 0.3,
       "stderr_tail": ""
      }
     },
     "ok": true
+   }
+  ]
+ },
+ "control:determinism:host-writes-not-logged": {
+  "meta": {
+   "date": "2026-12-05T20:40:32+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py determinism --pendulum build-test/pendulum --only sqlite-inline --plant host-writes-not-logged"
+  },
+  "planted_bug": "host-writes-not-logged",
+  "recorded_runs": 1,
+  "reported_as_different": 1,
+  "detected": true,
+  "runs": [
+   {
+    "id": "sqlite-inline",
+    "program": "sqlite",
+    "steps": 475396,
+    "exit_code": 0,
+    "hash_every_steps": 432,
+    "steps_sampled": 1101,
+    "host_calls_logged": 13,
+    "log_bytes": 1040,
+    "checkpoints": 1,
+    "checkpoint_bytes": 160169,
+    "replays": {
+     "fast": {
+      "identical": false,
+      "steps_with_equal_checksum": 0,
+      "steps_sampled": 18,
+      "exit_code": 3,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": "error: replay diverged at step 7346: the program calls host function #26, the log has host function #17 at step 4588\r\n"
+     },
+     "reference": {
+      "identical": false,
+      "steps_with_equal_checksum": 0,
+      "steps_sampled": 18,
+      "exit_code": 3,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": "error: replay diverged at step 7346: the program calls host function #26, the log has host function #17 at step 4588\r\n"
+     }
+    },
+    "ok": false
    }
   ]
  }
