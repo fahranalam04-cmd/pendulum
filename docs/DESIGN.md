@@ -124,25 +124,56 @@ Alternatives considered:
   reference engine exists to be obviously right. The cost is memory: 16 bytes
   per instruction (section 12 lists this as a known risk for 30 MB modules).
 
-### 3.3 Snapshots (M4, planned)
+### 3.3 Checkpoints (M4)
 
-A checkpoint is `(steps, thread.slots[0..sp), thread.frames, globals, tables,
-segment-dropped flags, memory pages dirtied since the previous checkpoint,
-memory sizes, host WASI state, input-log cursor)`.
+A checkpoint is the canonical state at one step, stored so that the memories
+cost only what changed:
 
-- The thread part is two `memcpy`s of the live prefix of two arrays.
-- Memory is the large part, so it is incremental. Every guest write already
-  goes through one function per memory (`Memory::write_ptr`, section 8); in M4
-  that function also sets a bit in a per-4 KiB dirty bitmap. A checkpoint
-  copies only dirty pages and clears the bitmap. Restoring walks checkpoints
-  backwards to find the newest copy of each page.
-- A software write barrier was chosen over `mprotect`/`GetWriteWatch` because
-  it is identical on Windows, Linux and in the browser, and because the same
-  hook implements watchpoints and "last write to this address". Its cost is a
-  measured number in M4, not an assumption.
+    steps, input-log cursor
+    thread: slots[0..sp), frames
+    every global, every table (whole), every exception object
+    per instance: which element and data segments have been dropped
+    per memory: its size, and a copy of every 4 KiB page written since the
+                previous checkpoint
 
-Checkpoints are only ever taken at *canonical points* (section 4.3), so a
-checkpoint written by one engine can be restored by another.
+- **Dirty pages.** Every guest-visible write already gets its pointer from
+  one function per memory (`Memory::write_ptr`, section 8). With tracking on,
+  that function also marks the 4 KiB pages the write touches in a byte map.
+  Taking a checkpoint copies the marked pages and clears the map. The first
+  checkpoint, taken before the first step, copies every page that is not
+  zero, so that "the page as it was at checkpoint k" always has an answer:
+  the newest copy at or before k, or zero.
+- **Restoring checkpoint k** from wherever the execution is now: the thread,
+  globals, tables and the rest are copied back whole. For memory, only pages
+  written after k can differ from their state at k; those are exactly the
+  pages in the page sets of checkpoints k+1 onwards plus the pages marked now.
+  Each is rewritten from its newest copy at or before k. A per-page list of
+  the checkpoints holding a copy makes that lookup a binary search.
+- **Memory size.** A memory only grows, but a restore can go back to before a
+  `memory.grow`. `Memory::restore_pages` shrinks the logical size, returns the
+  pages to the store's budget and zeroes the part given up, so that growing
+  again finds zeroes as the specification requires.
+- **Why a software write barrier** and not `mprotect`/`GetWriteWatch`: it is
+  identical on Windows, Linux and in the browser, and the same hook answers
+  watchpoints and "last write to this address". Its cost is measured (the
+  recording overhead in `reports/timetravel.json`), not assumed.
+- **Where.** Checkpoints are only taken at canonical points (section 4.3):
+  the session runs the engine with `step_limit` set to the next checkpoint's
+  step, and both engines stop exactly there. A checkpoint is therefore
+  engine-neutral.
+- **No host state in a checkpoint.** The brief lists host-side WASI state
+  among the things to snapshot. This design does not snapshot it, because it
+  never needs restoring: going back in time always continues in replay mode
+  (section 9.2), where host calls are answered from the log and the host is
+  not touched. The log cursor is the host state. The cost of that choice is
+  stated in section 9.3: a session cannot go back and then take a different
+  path through the outside world.
+- **Interval and budget.** The interval is a number of steps, configurable;
+  the default is chosen from the measured trade-off between checkpoint memory
+  and reverse-step latency. When the checkpoints exceed a memory budget, every
+  second one among the older half is dropped, its page copies moving into its
+  successor where the successor has none, so old history gets sparser instead
+  of disappearing.
 
 ## 4. The step counter
 
@@ -487,26 +518,100 @@ That runs a nested thread, bounded by a nesting limit. A program that does
 this cannot be recorded, because the nested activation lives partly on the
 host stack. WASI never re-enters, so every WASI program is recordable.
 
-### 9.2 Input log (M4, planned)
+### 9.2 Input log and replay (M4)
 
-A log entry is `(step, host function, results, memory writes made by the
-host)`. Recording a host call's *effects on guest state* rather than its
-meaning (clock, random, read) keeps replay independent of WASI: replay applies
-the writes and results and never touches the outside world. Arguments,
-environment variables and pre-opened directory names are the first entries.
+A log entry is one completed host call:
 
-### 9.3 Reverse execution (M4, planned)
+    step                       the step count when the call was made
+    host function              which import, checked on replay
+    outcome                    results | trap | "ended the program" + exit code
+    memory writes              (memory, address, bytes) for every range the
+                               host function wrote, as the bytes stood when
+                               the call returned
 
-- reverse-step from step N: restore the newest checkpoint at or before N-1,
-  run forward to N-1.
-- reverse-continue: restore checkpoints backwards; in each interval run
-  forward with breakpoints and watchpoints armed, remember the last hit before
-  N, stop at the first interval that has one.
-- "last write to address A": the same search with a write watchpoint on A.
+Recording a host call's *effect on guest state* rather than its meaning
+(clock, random, read) keeps the log independent of WASI. The host's writes are
+found by the same hook that tracks dirty pages: while a host function runs,
+`Memory::write_ptr` also notes each range it hands out. Arguments and
+environment variables need no special entry: the program fetches them with
+host calls like everything else.
 
-The correctness test is a property: for random programs and random N and k,
-`state(run to N, reverse k) == state(run to N-k from the start)`, with planted
-bugs (an untracked dirty page, an unlogged host result) as negative controls.
+**Replay** is a second way of servicing `HostCall`: it does not call the host
+function. It checks that the step count and the function are the ones the
+next entry names (if not, the replay has diverged, and says at which step),
+applies the entry's memory writes through `write_ptr`, writes the results and
+counts the step, exactly as the live driver does. Nothing outside the store
+is touched, so a recording replays without the files it read, at any time, on
+either engine. Output is not lost: the bytes a program wrote to standard
+output are still in its memory at each `fd_write`, and the debugger decodes
+them from there.
+
+What cannot be recorded: a host function that calls back into WebAssembly, or
+that changes a global, a table or a memory's size. WASI does none of these.
+The recorder refuses the first (the nested activation lives partly on the
+host stack); the others would show up as a replay divergence.
+
+A log can be saved to a file and replayed later (`pendulum record`,
+`pendulum replay`); the file names the module by SHA-256 and replay refuses
+another.
+
+### 9.3 Going backwards (M4)
+
+A **session** (`src/debug/session.*`) owns a store, a thread, an input log
+and a list of checkpoints, and moves one execution forwards and backwards.
+Every position is a step count.
+
+- **run to step N**, N ahead: run the engine with `step_limit = N`, taking
+  checkpoints on the way. Past the end of the log the session is *live*: host
+  calls really happen and are appended to the log. Before the end of the log
+  it is *replaying*.
+- **run to step N**, N behind: restore the newest checkpoint at or before N
+  and run forward from it in replay mode. `reverse-step k` is "run to
+  now - k".
+- **reverse-continue**, **reverse-next**, **reverse-finish** and **last write
+  to an address** are one search with different predicates. Walk the
+  checkpoint intervals backwards from the current position; in each, replay
+  forward one instruction at a time on the reference engine, remembering the
+  last step at which the predicate held (a breakpoint's position was reached,
+  the call depth dropped to a level, a watched range was written); stop at
+  the first interval that has one and go to that step. For "last write", an
+  interval whose checkpoint has no copy of the page containing the address
+  cannot have written it and is skipped without being replayed, so the search
+  costs one interval's replay per interval that touched the page, not the
+  whole history.
+- **Forward breakpoints** must not cost a check per instruction on programs
+  that run billions of steps. A breakpoint at instruction p patches the
+  first internal instruction of the fast-engine segment containing p with a
+  `Break` instruction; the engine stops there (a canonical point), the
+  session single-steps the reference engine through that segment looking for
+  p, and the fast engine takes over again at the next segment head. Code
+  without breakpoints runs at full speed. Watchpoints stop the fast engine
+  through the write hook and are then located exactly the same way.
+- **The present.** After going back, the future is what was recorded. The
+  session cannot go back and then make different host calls: that would need
+  the host itself (files, descriptors, the terminal) to be restorable. When a
+  replay reaches the end of the log it is at the present again, the host is
+  where it was left, and execution continues live.
+
+The correctness test is a property: for generated programs and random N and
+k, `state(run to N, reverse k) == state(run to N-k from the start)`, compared
+by `hash_state` and, on a sample, byte for byte. Two planted bugs are the
+negative controls: a page whose write is not marked dirty, and a host call
+whose memory writes are not logged.
+
+### 9.4 The debugger (M4)
+
+`pendulum debug program.wasm [args]` is a command interpreter over a session:
+`break`, `delete`, `watch`, `continue`, `step`, `next`, `finish`, their
+`reverse-` forms, `goto <step>`, `backtrace`, `locals`, `stack`, `x` (memory
+dump), `last-write <address>`, `output`, `info`. Function names come from the
+name section; locals have their declared types (the validator keeps them);
+operand-stack slots are shown raw, because the engine keeps no types at run
+time. It reads commands from a file or standard input and prints nothing
+that depends on the machine, so a session is a test: a command file plus the
+transcript it must produce. Tests run with `--deterministic` so the recording
+itself is the same every time. DWARF line tables and a Debug Adapter Protocol
+server are stretch goals and are not designed here.
 
 ## 10. WASI preview 1 (M2)
 
