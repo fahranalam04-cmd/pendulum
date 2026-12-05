@@ -296,7 +296,10 @@ files, no directories, no environment and no arguments, and the checksum at
 every one of those steps had to be the recorded one. All 31 are, on the fast
 engine; the 21 runs of up to 700 million steps were also replayed on the
 reference engine, with the same result. Together the recordings cover 18.5
-billion steps and 14,461 host calls, in 7.4 MB of log.
+billion steps and 14,461 host calls, in 7.4 MB of log. The check has its own
+negative control [23]: a recording made with the memory that host calls
+write left out of the log is reported as not replaying (the replay of a
+SQLite run leaves the recorded path at step 7,346 of 475,396).
 
 **Going backwards: 10,146 trials, 0 mismatches** [22]. One trial: a session
 is run to a random step N and then back by a random k; a fresh instance, with
@@ -445,7 +448,7 @@ command are in `engines.reference.meta`.
 20. `reports/ablation.json`: `results`, `summary.speedup_over_reference`, `meta`
 21. `reports/timetravel.json`: `determinism.summary` and `determinism.runs[*]` (`steps`, `steps_sampled`, `host_calls_logged`, `log_bytes`, `replays.<engine>.identical`)
 22. `reports/timetravel.json`: `property` (`trials`, `mismatches`, `by_kind`, `modules`, `modules_with_trials`, `what_a_trial_is`)
-23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged` (`detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`
+23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged` (`detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`. The control of the determinism check is `control:determinism:host-writes-not-logged` (`reported_as_different`, and the replay's own message under `runs[0].replays`)
 24. `reports/timetravel.json`: `debugger_on_sqlite.transcript`, the whole session
 25. `reports/timetravel_overhead.json`: `results` (plain and recording, per workload), `summary.recording_slowdown`, `summary.per_workload_by_checkpoint_interval` (`checkpoint_bytes_per_million_steps`, `reverse_step_ms`), and the load in `meta`
 
