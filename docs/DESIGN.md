@@ -156,7 +156,7 @@ cost only what changed:
 - **Why a software write barrier** and not `mprotect`/`GetWriteWatch`: it is
   identical on Windows, Linux and in the browser, and the same hook answers
   watchpoints and "last write to this address". Its cost is measured (the
-  recording overhead in `reports/timetravel.json`), not assumed.
+  recording overhead in `reports/timetravel_overhead.json`), not assumed.
 - **Where.** Checkpoints are only taken at canonical points (section 4.3):
   the session runs the engine with `step_limit` set to the next checkpoint's
   step, and both engines stop exactly there. A checkpoint is therefore

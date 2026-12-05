@@ -265,7 +265,7 @@ Where that leaves it among interpreters, plainly: **Pendulum's fast engine is sl
 
 **Conditions.** 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz, 16 GB, Windows-10-10.0.19045-SP0; CMake `Release` builds with GCC 16.2 of Pendulum, wasm3 and WAMR, the projects' release binaries of wasmi and wasmtime (versions and build flags in [conformance/PINS.md](conformance/PINS.md)). The laptop is shared and was not idle. The harness waited 37 minutes for the machine's CPU load, averaged over 30 seconds, to fall below 15% (it had been as high as 97.5%), started at 11.5%, measured 10.7% again once it held the lock, and between rounds, with no benchmark process running, saw 1% to 31% (median 9%): other people's programs were using about one and a half of the sixteen logical processors throughout. The run took an hour. These are relative comparisons made in one session on one machine, not capacity claims [17].
 
-**What changed after the measurement.** The tables are of commit `9bde5f3` and were not measured again. Milestone 4 then added to the fast engine (a stop at the head of a segment that holds a breakpoint, bookkeeping of the call depth on return) and corrected how the reference engine lands in a `catch_all` handler, which no benchmark program contains. The only later figures are the plain runs inside the time-travel cost measurement below, taken at commit `b487fe0` in another, busier session: CoreMark 3,345, SQLite 6.23 s, CPython 4.86 s, QuickJS 3.36 s, Brotli 1.78 s, c-ray 0.81 s [25]. They show no regression, and they are not a like-for-like repeat of the table.
+**What changed after the measurement.** The tables are of commit `9bde5f3` and were not measured again. Milestone 4 then added to the fast engine (a stop at the head of a segment that holds a breakpoint, bookkeeping of the call depth on return) and corrected how the reference engine lands in a `catch_all` handler, which no benchmark program contains. The only later figures are the plain runs inside the time-travel cost measurement below, taken at commit `b487fe0` in another, busier session: CoreMark 3,345, SQLite 6.23 s, CPython 4.86 s, QuickJS 3.36 s, Brotli 1.78 s, c-ray 0.81 s [25]. Five of the six lie inside the ranges in the table. CPython does not: 4.86 s (4.84 to 4.92) against 4.70 s (4.64 to 4.77), 3.4% slower. That may be the busier machine or it may be the new bookkeeping on every return, which a call-heavy program would feel first; the two were not separated, and this is not a like-for-like repeat of the table.
 
 #### Ablation: what each design step is worth
 
@@ -374,7 +374,10 @@ measurement than for the main one: its CPU load was 14% when the run was
 allowed to start, after waiting almost six hours behind another project's
 benchmarks, and 9% to 41% between rounds (median 23%), so the slowdown
 figures carry more noise than the table's two decimals suggest; c-ray's
-"0.99" is that noise.
+"0.99" is that noise. The measurement is of commit `b487fe0` and was not
+repeated after the two small corrections that followed it (to how a session
+restores exception objects, and to exception landing in the reference
+engine); no workload here throws an exception.
 
 What it does not do: there are no source lines (no DWARF) and no Debug
 Adapter Protocol server, both stretch goals, not attempted; operand-stack
