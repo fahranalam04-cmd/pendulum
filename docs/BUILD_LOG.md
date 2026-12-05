@@ -451,4 +451,12 @@ one, and it names its tag (checked by disassembling all ten modules: no
 true of what they ran and say nothing about this shape. Both shapes are now
 in the engine-comparison unit tests. The fix is a few lines in `do_throw`,
 but it is a change to the engine that defines behaviour, so the correctness
-runs were started again on the fixed build.
+runs were made again on the fixed build: the spec suite on all eight engine
+configurations, the WASI suite, the real-program list on each engine and
+engine against engine, the time-travel checks with their controls, and a
+fifth fuzz campaign on new seeds. Nothing moved except `lua-program`, the
+invocation whose output depends on the second it runs in: this time the
+reference engine's run matched and the fast engine's was unusable. Not
+repeated: the earlier fuzz campaigns and their planted-bug controls (the
+generator has no exception handling), and the two timed measurements (no
+benchmark program has an exception handler).
