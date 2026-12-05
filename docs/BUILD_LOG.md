@@ -407,9 +407,11 @@ unit test then compared breakpoint hits, forwards and backwards, with a
 plain instruction-by-instruction walk on every engine and three checkpoint
 intervals; it would have caught this, and was written after.
 
-**The Linux type guard earned its keep the day it was written.** While
+**The Linux type guard, one day old, and the same mistake again.** While
 replacing `PRIu64` in the debugger (the guard's libc disagrees with Linux
-about that macro, a false alarm), a search-and-replace produced
+about that macro, which was a false alarm), a search-and-replace produced
 `std::min(n, now())` with a `u64` and an `unsigned long long`: exactly the
-mistake that had broken CI twice, compiling silently on Windows. The guard
-reported it on the next run.
+mistake that had broken CI twice, and one that compiles silently on Windows.
+It was noticed in the diff and fixed before the guard ran, so the guard did
+not catch it; what it shows is how easily the mistake is made here, and that
+the guard is checking for something that keeps happening.
