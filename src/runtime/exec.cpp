@@ -3,6 +3,7 @@
 #include "runtime/fast.h"
 
 #include <algorithm>
+#include <bit>
 #include <new>
 #include <optional>
 
@@ -53,6 +54,8 @@ Trap call_host(Store& store, const FuncInst& f, Instance* caller, std::span<cons
   return Trap::None;
 }
 
+}  // namespace
+
 // Performs the host call an engine stopped at. The arguments are the top
 // slots; the results replace them. Completing the call is one step.
 Trap service_host_call(Store& store, Thread& t, std::optional<u32>& exit) {
@@ -70,8 +73,6 @@ Trap service_host_call(Store& store, Thread& t, std::optional<u32>& exit) {
   if (!t.pending_host_tail) t.frames.back().pc += 1;
   return Trap::None;
 }
-
-}  // namespace
 
 InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u64 step_limit) {
   InvokeResult out;
@@ -120,6 +121,7 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
   }
   t->reset();
   ++store.invoke_depth;
+  ++store.invoke_count;
 
   if (static_cast<u64>(f.param_slots) > t->slot_cap) {
     out.trap = Trap::StackExhausted;
@@ -134,6 +136,8 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
       out.trap = r.trap;
     } else if (r.status == RunStatus::Paused) {
       out.trap = Trap::FuelExhausted;
+    } else if (r.status == RunStatus::Break) {
+      out.trap = Trap::HostError;  // breakpoints belong to a debug session, not to a plain invocation
     } else {  // HostCall
       out.trap = service_host_call(store, *t, exit);
       if (exit) break;
@@ -151,16 +155,44 @@ InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args, u6
   return out;
 }
 
-u64 hash_state(const Store& store, const Thread* thread) {
-  u64 h = 1469598103934665603ull;
-  auto bytes = [&h](const void* p, std::size_t n) {
+namespace {
+
+// Eight bytes at a time: memories are tens of megabytes and the state is
+// hashed a thousand times per recorded run. Each word is mixed in with a
+// multiplication and a rotation, so position matters and a changed bit
+// changes the result; it is a checksum, not a cryptographic hash.
+struct Checksum {
+  u64 h = 0x9E3779B97F4A7C15ull;
+  void word(u64 v) { h = std::rotl((h ^ v) * 0xFF51AFD7ED558CCDull, 29) + 0x2545F4914F6CDD1Dull; }
+  void bytes(const void* p, std::size_t n) {
     const u8* b = static_cast<const u8*>(p);
-    for (std::size_t i = 0; i < n; ++i) {
-      h ^= b[i];
-      h *= 1099511628211ull;
+    std::size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+      u64 v;
+      std::memcpy(&v, b + i, 8);
+      word(v);
     }
-  };
-  auto word = [&bytes](u64 v) { bytes(&v, 8); };
+    if (i < n) {
+      u64 v = 0;
+      std::memcpy(&v, b + i, n - i);
+      word(v);
+    }
+    word(n);
+  }
+};
+
+}  // namespace
+
+u64 checksum_bytes(const void* data, std::size_t size) {
+  Checksum c;
+  c.bytes(data, size);
+  return c.h;
+}
+
+u64 hash_state(const Store& store, const Thread* thread) {
+  Checksum c;
+  auto word = [&c](u64 v) { c.word(v); };
+  auto bytes = [&c](const void* p, std::size_t n) { c.bytes(p, n); };
   word(store.memories.size());
   for (const auto& m : store.memories) {
     word(m->size());
@@ -172,15 +204,15 @@ u64 hash_state(const Store& store, const Thread* thread) {
     word(g.type.type.kind == ValType::V128 ? g.hi : 0);
   }
   word(store.tables.size());
-  for (const Table& t : store.tables) {
-    word(t.elems.size());
-    bytes(t.elems.data(), t.elems.size() * sizeof(u64));
-  }
+  for (const Table& t : store.tables) bytes(t.elems.data(), t.elems.size() * sizeof(u64));
   word(store.exns.size());
   for (const ExnObject& e : store.exns) {
     word(e.tag);
-    word(e.payload.size());
     bytes(e.payload.data(), e.payload.size() * sizeof(u64));
+  }
+  for (const auto& inst : store.instances) {
+    for (const ElemInst& e : inst->elems) word(e.refs.size());
+    for (const DataInst& d : inst->datas) word(d.size);
   }
   if (thread) {
     word(thread->steps);
@@ -190,10 +222,9 @@ u64 hash_state(const Store& store, const Thread* thread) {
       word(f.pc);
       word(f.base);
     }
-    word(thread->sp);
     bytes(thread->slots.get(), thread->sp * sizeof(u64));
   }
-  return h;
+  return c.h;
 }
 
 Value eval_const(const Store& store, const Instance& instance, const ConstExpr& expr, ValType type) {

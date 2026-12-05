@@ -4,6 +4,7 @@
 #include <cstdlib>
 
 #include "base/vmem.h"
+#include "runtime/planted.h"
 
 namespace pendulum {
 
@@ -58,7 +59,50 @@ u64 Memory::grow(u64 delta) {
   if (budget_) budget_->used += delta;
   pages_ = new_pages;
   size_ = new_size;
+  if (dirty_) {
+    // One entry more than there are pages: a zero-length write at the very
+    // end of the memory marks the entry after the last page.
+    dirty_map_.resize(static_cast<std::size_t>(tracked_pages() + 1), 0);
+    dirty_ = dirty_map_.data();
+  }
   return old_pages;
+}
+
+void Memory::track_writes(bool on) {
+  if (!on) {
+    dirty_ = nullptr;
+    dirty_map_.clear();
+    return;
+  }
+  dirty_map_.assign(static_cast<std::size_t>(tracked_pages() + 1), 0);
+  dirty_ = dirty_map_.data();
+}
+
+void Memory::clear_dirty() { std::fill(dirty_map_.begin(), dirty_map_.end(), u8{0}); }
+
+void Memory::note_write(u64 addr, u64 len) {
+  const u64 first = addr >> kTrackShift;
+  const u64 last = (addr + len - (len != 0)) >> kTrackShift;
+  for (u64 p = first + 1; p < last; ++p) dirty_[p] = 1;
+#if defined(PENDULUM_PLANTED_BUGS)
+  // Planted bug: a write that crosses a page boundary marks only its first page.
+  if (planted::dirty_page_not_tracked && last != first) dirty_[last] = 0;
+#endif
+  if (capture_ && len != 0) capture_->push_back(Range{addr, len});
+  if (watch_len_ != 0 && len != 0 && addr < watch_addr_ + watch_len_ && watch_addr_ < addr + len) ++watch_hits_;
+}
+
+void Memory::restore_pages(u64 pages) {
+  if (pages >= pages_) return;
+  const u64 new_size = pages * kPageSize;
+  std::memset(data_ + new_size, 0, static_cast<std::size_t>(size_ - new_size));
+  if (budget_) budget_->used -= pages_ - pages;
+  pages_ = pages;
+  size_ = new_size;
+  if (dirty_) {
+    dirty_map_.resize(static_cast<std::size_t>(tracked_pages() + 1));
+    dirty_ = dirty_map_.data();
+  }
 }
 
 }  // namespace pendulum

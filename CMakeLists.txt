@@ -69,6 +69,7 @@ add_library(pendulum STATIC
   src/runtime/fast_translate.cpp
   src/runtime/fast_run.cpp
   src/runtime/exec.cpp
+  src/debug/session.cpp
   src/wasi/hostfs_win.cpp
   src/wasi/hostfs_posix.cpp
   src/wasi/wasi.cpp
@@ -76,7 +77,7 @@ add_library(pendulum STATIC
 target_include_directories(pendulum PUBLIC src)
 target_link_libraries(pendulum PUBLIC pendulum_options)
 
-add_executable(pendulum-cli tools/pendulum/main.cpp)
+add_executable(pendulum-cli tools/pendulum/main.cpp tools/pendulum/debugger.cpp)
 set_target_properties(pendulum-cli PROPERTIES OUTPUT_NAME pendulum)
 target_link_libraries(pendulum-cli PRIVATE pendulum)
 
@@ -90,6 +91,11 @@ target_link_libraries(pendulum-spectest PRIVATE pendulum)
 # needs an unpacked wasmtime C API release (include/ and lib/).
 add_executable(pendulum-fuzz-run tools/fuzz/pendulum_side.cpp)
 target_link_libraries(pendulum-fuzz-run PRIVATE pendulum)
+
+# The reverse-execution property test (docs/DESIGN.md section 9.3).
+add_executable(pendulum-ttcheck tools/ttcheck/main.cpp)
+target_include_directories(pendulum-ttcheck PRIVATE tools/fuzz)
+target_link_libraries(pendulum-ttcheck PRIVATE pendulum)
 set(PENDULUM_WASMTIME_C_API "" CACHE PATH "Root of an unpacked wasmtime C API release, for the fuzz oracle")
 if(PENDULUM_WASMTIME_C_API)
   add_executable(wasmtime-fuzz-run tools/fuzz/wasmtime_side.cpp)
@@ -116,7 +122,7 @@ endif()
 
 if(MINGW)
   # Self-contained binaries: no dependency on the toolchain's runtime DLLs.
-  foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run)
+  foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run pendulum-ttcheck)
     target_link_options(${t} PRIVATE -static)
   endforeach()
 endif()

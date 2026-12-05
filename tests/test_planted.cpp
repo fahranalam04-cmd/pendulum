@@ -2,6 +2,7 @@
 // engine must really misbehave. (That the conformance harness then reports
 // it is checked by scripts/conformance.py --expect-failures.) Compiled only
 // when PENDULUM_PLANTED_BUGS is on.
+#include "debug/session.h"
 #include "helpers.h"
 #include "runtime/fast.h"
 #include "runtime/planted.h"
@@ -66,4 +67,97 @@ TEST(fast_engine_planted_bugs_change_what_they_claim_to) {
 
   // Neither touches the reference engine, and both are off again.
   CHECK_EQ(run("fast-switch").steps, reference.steps);
+}
+
+// The two bugs planted in time travel. Each must make "go back, compare
+// with a fresh run forward" fail on a program that writes across page
+// boundaries and reads what a host function wrote.
+namespace {
+
+wb::Bytes scribbler() {
+  wb::Module m;
+  const u32 i_i = m.type({wb::kI32}, {wb::kI32});
+  const u32 ii_i = m.type({wb::kI32, wb::kI32}, {wb::kI32});
+  const u32 fill = m.import_func("env", "fill", ii_i);
+  m.memory(1);
+  // scribble(n): for i in 0..n: mem32[4094 + 4096 * (i & 3)] += i   (every store straddles two pages)
+  //              every 8th round: fill(100 + i, 16), then add up what it wrote
+  m.export_func("scribble", m.func(i_i,
+      cat({{0x02, wb::kBlockVoid, 0x03, wb::kBlockVoid},
+           wb::local_get(1), wb::local_get(0), {0x4F}, wb::br_if(1),
+           wb::local_get(1), wb::i32_const(3), {0x71}, wb::i32_const(12), {0x74}, wb::i32_const(4094), {0x6A}, wb::local_tee(3),
+           wb::local_get(3), {0x28, 0x00, 0x00}, wb::local_get(1), {0x6A}, {0x36, 0x00, 0x00},
+           wb::local_get(1), wb::i32_const(7), {0x71}, {0x45}, {0x04, wb::kBlockVoid},
+           wb::local_get(1), wb::i32_const(100), {0x6A}, wb::i32_const(16), wb::call(fill), {0x1A},
+           wb::local_get(2), wb::local_get(1), wb::i32_const(100), {0x6A}, {0x28, 0x00, 0x00}, {0x6A}, wb::local_set(2),
+           {wb::kEnd},
+           wb::local_get(1), wb::i32_const(1), {0x6A}, wb::local_set(1),
+           wb::br(0), {wb::kEnd, wb::kEnd},
+           wb::local_get(2), wb::i32_const(4094), {0x28, 0x00, 0x00}, {0x6A}}),
+      {1, 3, wb::kI32}));
+  (void)fill;
+  return m.build();
+}
+
+struct Scribble {
+  World w;
+  u32 seed = 77;
+  bool ok = false;
+  explicit Scribble(const wb::Bytes& binary) {
+    w.linker.define_host_func(w.store, "env", "fill", FuncType{{ValType::i32(), ValType::i32()}, {ValType::i32()}},
+                              [this](HostContext& cx, std::span<const Value> args, std::span<Value> results) {
+                                Memory& mem = *cx.caller->memory_ptrs[0];
+                                u8* p = mem.write_ptr(args[0].as_i32(), args[1].as_i32());
+                                for (u32 i = 0; i < args[1].as_i32(); ++i) p[i] = static_cast<u8>(seed = seed * 1103515245u + 12345u);
+                                results[0] = Value::i32(0);
+                                return Trap::None;
+                              });
+    ok = w.load(binary);
+  }
+};
+
+// How many of a fixed set of (N, k) positions disagree with a fresh run.
+int disagreements(const wb::Bytes& binary) {
+  Scribble back(binary);
+  if (!back.ok) return -1;
+  SessionOptions options;
+  options.checkpoint_interval = 97;
+  Session s(back.w.store, options);
+  s.start(back.w.func("scribble"), std::vector<Value>{Value::i32(200)});
+  s.run();
+  const u64 end = s.now();
+  int bad = 0;
+  for (u64 n = end; n > 200; n -= end / 9) {
+    for (u64 k : std::initializer_list<u64>{1, 50, 180}) {
+      s.run_to(n);
+      s.run_to(n - k);
+      Scribble fresh(binary);
+      SessionOptions plain;
+      plain.time_travel = false;
+      Session f(fresh.w.store, plain);
+      f.start(fresh.w.func("scribble"), std::vector<Value>{Value::i32(200)});
+      f.run_to(n - k);
+      bad += s.state_hash() != f.state_hash();
+    }
+  }
+  return bad;
+}
+
+}  // namespace
+
+TEST(time_travel_planted_bugs_break_the_reverse_property) {
+  const wb::Bytes binary = scribbler();
+  CHECK_EQ(disagreements(binary), 0);
+
+  REQUIRE(planted::enable("dirty-page-not-tracked"));
+  const int untracked = disagreements(binary);
+  planted::dirty_page_not_tracked = false;
+  CHECK(untracked > 0);
+
+  REQUIRE(planted::enable("host-writes-not-logged"));
+  const int unlogged = disagreements(binary);
+  planted::host_writes_not_logged = false;
+  CHECK(unlogged > 0);
+
+  CHECK_EQ(disagreements(binary), 0);
 }

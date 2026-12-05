@@ -199,7 +199,8 @@
 // Instructions that belong to no family.
 #define PEN_FAST_BASE_OPS(Y)                                                                   \
   Y(Charge) Y(Copy) Y(Const) Y(Const64) Y(GlobalGet) Y(GlobalSet) Y(Select) Y(Br) Y(BrIf)         \
-  Y(BrUnless) Y(BrTable) Y(Call) Y(CallIndirect) Y(TailCall) Y(Ret) Y(Unreachable) Y(Fallback)
+  Y(BrUnless) Y(BrTable) Y(Call) Y(CallIndirect) Y(TailCall) Y(Ret) Y(Unreachable) Y(Fallback)    \
+  Y(Break)
 
 // Every internal opcode, in enum order: define PEN_Y(Name), then expand
 // PEN_FAST_ALL_OPS(). A binary operation contributes its register form and

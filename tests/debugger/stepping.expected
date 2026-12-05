@@ -1,0 +1,50 @@
+pendulum debugger: recording, 6 functions; type help for commands
+step 0: _start+0  i32.const
+(pendulum) step
+step 1: _start+1  call
+(pendulum) step 12
+step 13: fill+11  local.get
+(pendulum) next
+step 14: fill+12  local.tee
+(pendulum) next
+step 15: fill+13  call
+(pendulum) step 3
+step 18: square+2  i32.mul
+(pendulum) backtrace
+#0  square+2  i32.mul
+#1  fill+13  call
+#2  _start+1  call
+(pendulum) finish
+step 20: fill+14  i32.const
+(pendulum) reverse-step
+step 19: square+3  end
+(pendulum) reverse-step 4
+step 15: fill+13  call
+(pendulum) reverse-next
+step 14: fill+12  local.tee
+(pendulum) reverse-finish
+step 1: _start+1  call
+(pendulum) goto 100
+step 100: fill+16  i32.store
+(pendulum) stack
+  [1] 0x000000000000000a
+  [0] 0x000000000001000c
+(pendulum) locals
+  param 0 = 16 (0x10) i32
+  local 1 = 65548 (0x1000c) i32
+  local 2 = 3 (0x3) i32
+  local 3 = 3 (0x3) i32
+(pendulum) reverse-finish
+step 1: _start+1  call
+(pendulum) goto 0
+step 0: _start+0  i32.const
+(pendulum) reverse-step
+at the start of the recording
+step 0: _start+0  i32.const
+(pendulum) continue
+1345
+step 936: the program returned
+(pendulum) reverse-next
+step 935: _start+8  end
+(pendulum) info
+step 935, in the past; 1 host calls recorded, 15 checkpoints, 0 breakpoints; state 2bb72d9082326c64

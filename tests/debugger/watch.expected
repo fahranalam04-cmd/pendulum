@@ -1,0 +1,45 @@
+pendulum debugger: recording, 6 functions; type help for commands
+step 0: _start+0  i32.const
+(pendulum) watch 0x1000c 4
+watching 4 bytes at 0x1000c
+(pendulum) continue
+watchpoint: the instruction before this one wrote the watched range
+step 101: fill+17  local.get
+(pendulum) backtrace
+#0  fill+17  local.get
+#1  _start+1  call
+(pendulum) continue
+watchpoint: the instruction before this one wrote the watched range
+step 432: _start+5  i32.const
+(pendulum) continue
+1345
+step 936: the program returned
+(pendulum) x 0x10000 32
+00010000  01 00 00 00 02 00 00 00 05 00 00 00 63 00 00 00  |............c...|
+00010010  11 00 00 00 1a 00 00 00 25 00 00 00 32 00 00 00  |........%...2...|
+(pendulum) reverse-continue
+watchpoint: the instruction before this one wrote the watched range
+step 432: _start+5  i32.const
+(pendulum) reverse-continue
+watchpoint: the instruction before this one wrote the watched range
+step 101: fill+17  local.get
+(pendulum) reverse-continue
+at the start of the recording
+step 0: _start+0  i32.const
+(pendulum) unwatch
+not watching
+(pendulum) continue
+step 936: the program returned
+(pendulum) last-write 0x1000c 4
+0x1000c was last written at step 431 by _start+4  i32.store
+step 432: _start+5  i32.const
+(pendulum) last-write 0x10004
+0x10004 was last written at step 48 by fill+16  i32.store
+step 49: fill+17  local.get
+(pendulum) last-write 0x30000
+nothing before step 49 wrote 0x30000
+(pendulum) x 0x10000 64
+00010000  01 00 00 00 02 00 00 00 00 00 00 00 00 00 00 00  |................|
+00010010  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+00010020  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+00010030  00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|

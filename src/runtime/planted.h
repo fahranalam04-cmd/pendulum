@@ -40,12 +40,22 @@ extern bool fast_branch_signedness;
 // A fused compare-and-branch counts one step instead of two. Right results,
 // wrong step count: only the step-count comparison can see it.
 extern bool fast_fused_branch_steps;
+// The next two are bugs in time travel, for the reverse-execution property
+// test (docs/DESIGN.md section 9.3).
+// A write that crosses a 4 KiB page boundary marks only its first page
+// dirty, so a checkpoint misses the second.
+extern bool dirty_page_not_tracked;
+// The memory a host function writes is left out of the input log, so a
+// replay does not get what the program read.
+extern bool host_writes_not_logged;
 #else
 inline constexpr bool min_ignores_zero_sign = false;
 inline constexpr bool load16_s_zero_extends = false;
 inline constexpr bool br_table_wrong_default = false;
 inline constexpr bool fast_branch_signedness = false;
 inline constexpr bool fast_fused_branch_steps = false;
+inline constexpr bool dirty_page_not_tracked = false;
+inline constexpr bool host_writes_not_logged = false;
 #endif
 
 // Switches a planted bug on by name. Returns false if the name is unknown or

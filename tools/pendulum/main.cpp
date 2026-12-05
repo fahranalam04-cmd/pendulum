@@ -8,6 +8,13 @@
 #include <string>
 #include <vector>
 
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+#include <random>
+
+#include "debug/session.h"
+#include "debugger.h"
 #include "runtime/exec.h"
 #include "runtime/fast.h"
 #include "runtime/linker.h"
@@ -36,8 +43,15 @@ int usage() {
                "      --stats FILE           write the step count and engine statistics to FILE\n"
                "      --deterministic        give the program a fixed clock and fixed \"random\" bytes,\n"
                "                             so that every run takes exactly the same steps\n"
+               "      --record FILE          record the run: save every answer the host gave to FILE\n"
+               "      --replay FILE          replay a recording: the host is not consulted or touched\n"
+               "      --hashes FILE, --hash-every N   write a checksum of the whole state every N steps\n"
+               "      --checkpoint-interval N         steps between checkpoints while recording\n"
                "      --trace-wasi           log every WASI call and its result to stderr\n"
                "      --wasm2                accept WebAssembly 2.0 only\n"
+               "  pendulum debug    [run options] [--script FILE] <file.wasm> [program arguments...]\n"
+               "      the debugger: break, step, next, finish, continue, their reverse- forms, goto,\n"
+               "      watch, last-write, backtrace, locals, stack, x; commands from FILE or standard input\n"
                "  pendulum --version\n");
   return 2;
 }
@@ -140,7 +154,132 @@ struct RunOptions {
   std::string engine = "reference";
   std::string stats_file;
   bool deterministic = false;
+  // Time travel (docs/DESIGN.md section 9).
+  std::string record_file;   // save the input log here
+  std::string replay_file;   // answer host calls from this log instead of the host
+  std::string hashes_file;   // write "step hash" lines here
+  u64 hash_every = 0;        // ... every this many steps (and at the end)
+  u64 checkpoint_interval = 0;  // 0: the session's default
+  bool debug = false;           // `pendulum debug`: the command-line debugger
+  std::string script_file;      // ... reading its commands from here instead of standard input
+  bool session = false;         // run under a session even with none of the above
+  bool no_time_travel = false;  // ... but without tracking, checkpoints or log
+  u64 reverse_samples = 0;      // after the run, time this many single reverse steps at random positions
 };
+
+// A session's run of the program: recording or replaying, with state hashes
+// at regular steps if asked for. Returns the process exit code.
+int run_session(Store& store, const Module& module, const RunOptions& opt, u32 func, std::span<const Value> args,
+                bool print_results) {
+  // A recording names the module it was made from, so that it is not
+  // replayed against another one.
+  char module_digest[17];
+  std::snprintf(module_digest, sizeof module_digest, "%016llx",
+                static_cast<unsigned long long>(checksum_bytes(module.bytes.data(), module.bytes.size())));
+  SessionOptions so;
+  if (opt.checkpoint_interval) so.checkpoint_interval = opt.checkpoint_interval;
+  so.time_travel = !opt.no_time_travel;
+  Session session(store, so);
+  if (!opt.replay_file.empty()) {
+    std::string digest;
+    std::optional<InputLog> log = load_log(opt.replay_file, digest);
+    if (!log) {
+      std::fprintf(stderr, "error: cannot read the recording %s\n", opt.replay_file.c_str());
+      return 1;
+    }
+    if (digest.substr(0, 16) != module_digest) {
+      std::fprintf(stderr, "error: %s was recorded from a different module\n", opt.replay_file.c_str());
+      return 1;
+    }
+    session.use_log(std::move(*log), true);
+  }
+  if (const Trap trap = session.start(func, args); trap != Trap::None) {
+    std::fprintf(stderr, "trap: %s\n", trap_message(trap));
+    return 134;
+  }
+  std::FILE* hashes = opt.hashes_file.empty() ? nullptr : std::fopen(opt.hashes_file.c_str(), "w");
+  StopInfo end;
+  if (opt.hash_every && hashes) {
+    for (u64 step = opt.hash_every;; step += opt.hash_every) {
+      end = session.run_to(step);
+      std::fprintf(hashes, "%llu %016llx\n", static_cast<unsigned long long>(session.now()),
+                   static_cast<unsigned long long>(session.state_hash()));
+      if (end.ended()) break;
+    }
+  } else {
+    end = session.run();
+  }
+  if (hashes) std::fclose(hashes);
+  // Reverse-step latency: from random positions of the finished run, how
+  // long "one step back" takes (restore the checkpoint before it, replay to
+  // it). Getting to each position is not part of the time.
+  const u64 end_step = session.now();
+  std::vector<double> reverse_ms;
+  if (opt.reverse_samples && end.ended() && end.stop != Stop::Diverged && end_step > 0 && so.time_travel) {
+    std::mt19937_64 rng(20261205);
+    for (u64 i = 0; i < opt.reverse_samples; ++i) {
+      const u64 at = 1 + rng() % end_step;
+      session.run_to(at);
+      const auto t0 = std::chrono::steady_clock::now();
+      session.run_to(at - 1);
+      reverse_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+    }
+    std::sort(reverse_ms.begin(), reverse_ms.end());
+    session.run();  // back to the end, so that what follows describes the whole run
+  }
+  if (!opt.record_file.empty() && !save_log(opt.record_file, session.log(), module_digest)) {
+    std::fprintf(stderr, "error: cannot write the recording %s\n", opt.record_file.c_str());
+    return 1;
+  }
+  if (!opt.stats_file.empty()) {
+    if (std::FILE* f = std::fopen(opt.stats_file.c_str(), "w")) {
+      std::fprintf(f,
+                   "{\"engine\": \"%s\", \"steps\": %llu, \"state_hash\": \"%016llx\", \"time_travel\": %s, "
+                   "\"checkpoint_interval\": %llu, \"checkpoints\": %llu, \"checkpoint_bytes\": %llu, "
+                   "\"log_entries\": %llu, \"log_bytes\": %llu",
+                   opt.engine.c_str(), static_cast<unsigned long long>(session.now()),
+                   static_cast<unsigned long long>(session.state_hash()), so.time_travel ? "true" : "false",
+                   static_cast<unsigned long long>(so.checkpoint_interval),
+                   static_cast<unsigned long long>(session.checkpoints().size()),
+                   static_cast<unsigned long long>(session.checkpoint_bytes()),
+                   static_cast<unsigned long long>(session.log().entries.size()),
+                   static_cast<unsigned long long>(session.log().bytes()));
+      if (!reverse_ms.empty()) {
+        const std::size_t n = reverse_ms.size();
+        std::fprintf(f, ", \"reverse_step_ms\": {\"samples\": %zu, \"median\": %.4f, \"p99\": %.4f, \"max\": %.4f}", n,
+                     reverse_ms[n / 2], reverse_ms[std::min(n - 1, n * 99 / 100)], reverse_ms[n - 1]);
+      }
+      std::fprintf(f, "}\n");
+      std::fclose(f);
+    }
+  }
+  switch (end.stop) {
+    case Stop::Exited: return static_cast<int>(end.exit_code);
+    case Stop::Trapped:
+      std::fprintf(stderr, "trap: %s (after %llu steps)\n", trap_message(end.trap),
+                   static_cast<unsigned long long>(session.now()));
+      return 134;
+    case Stop::Diverged:
+      std::fprintf(stderr, "error: %s\n", end.message.c_str());
+      return 3;
+    default: break;
+  }
+  if (print_results) {
+    std::vector<Value> values;
+    u32 n = 0;
+    for (ValType t : store.funcs[func].type->results) {
+      Value v{t, session.thread().slots[n++], 0};
+      if (t.kind == ValType::V128) v.hi = session.thread().slots[n++];
+      values.push_back(v);
+    }
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      if (i) std::printf(" ");
+      print_value(values[i]);
+    }
+    if (!values.empty()) std::printf("\n");
+  }
+  return 0;
+}
 
 // Writes what `--stats` asks for: one JSON object. The step count is exact
 // for both engines, so equal counts are evidence the engines took the same
@@ -233,6 +372,24 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
     std::fprintf(stderr, "error: _start takes parameters; use --invoke\n");
     return 1;
   }
+  if (opt.debug) {
+    SessionOptions so;
+    if (opt.checkpoint_interval) so.checkpoint_interval = opt.checkpoint_interval;
+    Session session(store, so);
+    if (const Trap trap = session.start(ext->addr, args); trap != Trap::None) {
+      std::fprintf(stderr, "trap: %s\n", trap_message(trap));
+      return 134;
+    }
+    if (opt.script_file.empty()) return run_debugger(session, *m, *inst.instance, std::cin, false);
+    std::ifstream script(opt.script_file);
+    if (!script) {
+      std::fprintf(stderr, "error: cannot read %s\n", opt.script_file.c_str());
+      return 1;
+    }
+    return run_debugger(session, *m, *inst.instance, script, true);
+  }
+  if (opt.session || !opt.record_file.empty() || !opt.replay_file.empty() || opt.hash_every)
+    return run_session(store, *m, opt, ext->addr, args, !opt.invoke_export.empty());
   const InvokeResult r = invoke(store, ext->addr, args, opt.fuel);
   write_stats(opt, store, r);
   if (r.exited) return static_cast<int>(r.exit_code);
@@ -277,6 +434,21 @@ int main(int argc, char** argv) {
       opt.engine = v;
     } else if (a == "--deterministic") {
       opt.deterministic = true;
+    } else if (a == "--record" || a == "--replay" || a == "--hashes" || a == "--script") {
+      const char* v = value();
+      if (!v) return usage();
+      (a == "--record" ? opt.record_file : a == "--replay" ? opt.replay_file : a == "--hashes" ? opt.hashes_file : opt.script_file) = v;
+    } else if (a == "--hash-every" || a == "--checkpoint-interval" || a == "--reverse-samples") {
+      const char* v = value();
+      if (!v) return usage();
+      (a == "--hash-every" ? opt.hash_every : a == "--checkpoint-interval" ? opt.checkpoint_interval : opt.reverse_samples) =
+          std::strtoull(v, nullptr, 0);
+      if (a == "--reverse-samples") opt.session = true;
+    } else if (a == "--session") {
+      opt.session = true;
+    } else if (a == "--no-time-travel") {
+      opt.session = true;
+      opt.no_time_travel = true;
     } else if (a == "--stats") {
       const char* v = value();
       if (!v) return usage();
@@ -334,5 +506,9 @@ int main(int argc, char** argv) {
   }
   if (command == "inspect") return inspect(*m, with_code);
   if (command == "run") return run(m, opt);
+  if (command == "debug") {
+    opt.debug = true;
+    return run(m, opt);
+  }
   return usage();
 }

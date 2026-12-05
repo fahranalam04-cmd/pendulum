@@ -29,6 +29,7 @@ class Thread {
     sp = 0;
     steps = 0;
     yield_depth = 0;
+    min_depth = 0xFFFF'FFFF;
   }
 
   // One contiguous value stack for all frames. A frame's slots are
@@ -50,6 +51,12 @@ class Thread {
   // again when that function is done. Not part of the canonical state.
   u32 yield_depth = 0;
 
+  // The smallest number of frames the thread has had since this was last
+  // set, as seen between instructions (a return or an unwinding exception
+  // lowers it; a tail call does not). Lets a debugger ask "did control leave
+  // this function during that stretch?" of a run made at full speed.
+  u32 min_depth = 0xFFFF'FFFF;
+
   // Set when an engine returns RunStatus::HostCall. The host function's
   // arguments are the top slots of the stack. For an ordinary call the
   // calling frame's pc still points at the call instruction and the driver
@@ -64,6 +71,13 @@ enum class RunStatus : u8 {
   Trapped,
   Paused,    // steps == step_limit; resumable
   HostCall,  // the driver must service thread.pending_host, then resume
+  // Breakpoints are declared (fast_set_breakpoints) and the fast engine
+  // cannot go on from here without running code unseen: it is at the head of
+  // a segment that contains a breakpoint, or at a place only the reference
+  // engine can continue from. Nothing has run since the last stop. The
+  // caller steps on the reference engine, where it can look at every
+  // instruction, and asks again.
+  Break,
   // Internal to the engines and the driver (run_engine); never returned to
   // an embedder:
   Yielded,      // the reference engine returned to Thread::yield_depth

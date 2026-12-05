@@ -134,6 +134,13 @@ FOP(Fallback) {
 FOP(Unreachable) {
   TRAP(Trap::Unreachable);
 }
+// Stands in for the first instruction of a segment that contains a
+// breakpoint: stop here, at the segment head, and let the caller look.
+FOP(Break) {
+  cx->left = left;
+  fast_break(cx, ip, fp);
+  LEAVE();
+}
 
 // fp[a] = fp[b] op fp[c], and fp[a] = fp[b] op immediate.
 #define X(Name, T, R, expr, has_imm)                                  \

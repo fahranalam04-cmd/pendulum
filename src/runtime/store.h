@@ -180,6 +180,7 @@ class Store {
   // Execution support (see exec.cpp).
   std::unique_ptr<Thread> main_thread;
   u32 invoke_depth = 0;
+  u64 invoke_count = 0;  // invocations started, ever; lets a recorder notice a host function re-entering
 };
 
 }  // namespace pendulum

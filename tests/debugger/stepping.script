@@ -1,0 +1,21 @@
+# step, next, finish, goto, and their reverse forms.
+step
+step 12
+next
+next
+step 3
+backtrace
+finish
+reverse-step
+reverse-step 4
+reverse-next
+reverse-finish
+goto 100
+stack
+locals
+reverse-finish
+goto 0
+reverse-step
+continue
+reverse-next
+info

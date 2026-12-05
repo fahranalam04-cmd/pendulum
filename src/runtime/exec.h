@@ -3,6 +3,7 @@
 // (docs/DESIGN.md section 9.1).
 #pragma once
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -27,15 +28,25 @@ struct InvokeResult {
 InvokeResult invoke(Store& store, u32 func_addr, std::span<const Value> args,
                     u64 step_limit = kNoStepLimit);
 
+// Performs the host call an engine stopped at (RunStatus::HostCall): calls
+// the host function with the arguments on top of the stack, replaces them by
+// the results and counts the step. `exit` is set if the host function ended
+// the program instead. This is the live half of the one place where the
+// outside world enters an execution; the replaying half is in
+// src/debug/session.cpp.
+Trap service_host_call(Store& store, Thread& thread, std::optional<u32>& exit);
+
 // Evaluates a constant expression in the context of an instance.
 Value eval_const(const Store& store, const Instance& instance, const ConstExpr& expr, ValType type);
 
-// A 64-bit hash (FNV-1a) of the canonical state: every memory, global, table
-// and exception object of the store and, if `thread` is given, the thread's
-// step count, frames and live slots. Two engines stopped on the same step of
+// A 64-bit checksum of the canonical state: every memory, global, table and
+// exception object of the store, which segments have been dropped and, if
+// `thread` is given, the thread's step count, frames and live slots. Two engines stopped on the same step of
 // the same execution give the same hash. `thread` must be at a canonical
 // point, which a thread stopped by a step limit always is; after a trap on
 // the fast engine pass null (docs/DESIGN.md section 4.3).
 u64 hash_state(const Store& store, const Thread* thread);
+// The same checksum over a block of bytes.
+u64 checksum_bytes(const void* data, std::size_t size);
 
 }  // namespace pendulum

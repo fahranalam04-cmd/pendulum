@@ -168,12 +168,13 @@ cost only what changed:
   not touched. The log cursor is the host state. The cost of that choice is
   stated in section 9.3: a session cannot go back and then take a different
   path through the outside world.
-- **Interval and budget.** The interval is a number of steps, configurable;
-  the default is chosen from the measured trade-off between checkpoint memory
-  and reverse-step latency. When the checkpoints exceed a memory budget, every
-  second one among the older half is dropped, its page copies moving into its
-  successor where the successor has none, so old history gets sparser instead
-  of disappearing.
+- **Interval.** The interval is a number of steps, configurable
+  (`--checkpoint-interval`); `reports/timetravel_overhead.json` has the
+  measured trade-off between checkpoint memory and reverse-step latency at
+  three settings. There is no memory budget: checkpoints accumulate for as
+  long as the session runs, so a very long run needs a larger interval. The
+  obvious remedy, thinning old checkpoints by folding each dropped one's
+  pages into its successor, fits the data structure and is not built.
 
 ## 4. The step counter
 
@@ -551,9 +552,10 @@ next entry names (if not, the replay has diverged, and says at which step),
 applies the entry's memory writes through `write_ptr`, writes the results and
 counts the step, exactly as the live driver does. Nothing outside the store
 is touched, so a recording replays without the files it read, at any time, on
-either engine. Output is not lost: the bytes a program wrote to standard
-output are still in its memory at each `fd_write`, and the debugger decodes
-them from there.
+either engine. Output is suppressed with everything else: a replay prints
+nothing the program printed. (The bytes are still in the program's memory at
+each `fd_write`, which is where a later "show me the output so far" would
+read them.)
 
 What cannot be recorded: a host function that calls back into WebAssembly, or
 that changes a global, a table or a memory's size. WASI does none of these.
@@ -613,7 +615,7 @@ whose memory writes are not logged.
 `pendulum debug program.wasm [args]` is a command interpreter over a session:
 `break`, `delete`, `watch`, `continue`, `step`, `next`, `finish`, their
 `reverse-` forms, `goto <step>`, `backtrace`, `locals`, `stack`, `x` (memory
-dump), `last-write <address>`, `output`, `info`. Function names come from the
+dump), `last-write <address>`, `info`. Function names come from the
 name section; locals have their declared types (the validator keeps them);
 operand-stack slots are shown raw, because the engine keeps no types at run
 time. It reads commands from a file or standard input and prints nothing

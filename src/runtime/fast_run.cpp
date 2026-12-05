@@ -127,6 +127,12 @@ void fast_stop_at_head(FastCtx* cx, const FInstr* ip, const u64* fp) {
   cx->result = RunResult{RunStatus::NeedPrecise, Trap::None};
 }
 
+// Stops at the head of the segment `ip` begins because it holds a breakpoint.
+void fast_break(FastCtx* cx, const FInstr* ip, const u64* fp) {
+  fast_stop_at_head(cx, ip, fp);
+  cx->result = RunResult{RunStatus::Break, Trap::None};
+}
+
 // The instruction at `ip` traps. Its segment has not been charged yet, so
 // the instructions the segment completed before it are added here.
 //
@@ -242,6 +248,7 @@ const FInstr* fast_return(FastCtx* cx, const FInstr* ip, u64* fp) {
   const u32 top = base_of(cx, fp) + cx->cur->source->result_slots;
   cx->left -= ip->a;
   t.frames.pop_back();
+  t.min_depth = std::min(t.min_depth, static_cast<u32>(t.frames.size()));
   if (t.frames.empty()) {
     t.sp = top;
     t.steps = steps_now(cx);
@@ -349,23 +356,49 @@ const TailHandler kTailHandlers[] = {
 };
 #endif
 
+// What the `op` field holds for internal opcode `op` under `dispatch`: the
+// opcode itself for the switch, the handler's address otherwise.
+u64 bound_op(FOp op, Dispatch dispatch) {
+  const std::size_t index = static_cast<std::size_t>(op);
+#if PEN_HAVE_GOTO
+  if (dispatch == Dispatch::Goto)
+    return static_cast<u64>(reinterpret_cast<std::uintptr_t>(run_goto(nullptr, nullptr, nullptr, 0)[index]));
+#endif
+#if PEN_HAVE_TAIL
+  if (dispatch == Dispatch::Tail) return static_cast<u64>(reinterpret_cast<std::uintptr_t>(kTailHandlers[index]));
+#endif
+  (void)dispatch;
+  return static_cast<u64>(index);
+}
+
 // Replaces the opcodes of `fc` with handler addresses for threaded dispatch.
 void bind(FastCode& fc, Dispatch dispatch) {
   if (fc.bound || dispatch == Dispatch::Switch) return;
-  for (std::size_t i = 0; i < fc.code.size(); ++i) {
-    if (fc.is_data[i]) continue;
-    const std::size_t op = static_cast<std::size_t>(fc.code[i].op);
-#if PEN_HAVE_GOTO
-    if (dispatch == Dispatch::Goto)
-      fc.code[i].op = static_cast<u64>(reinterpret_cast<std::uintptr_t>(run_goto(nullptr, nullptr, nullptr, 0)[op]));
-#endif
-#if PEN_HAVE_TAIL
-    if (dispatch == Dispatch::Tail)
-      fc.code[i].op = static_cast<u64>(reinterpret_cast<std::uintptr_t>(kTailHandlers[op]));
-#endif
-    (void)op;
-  }
+  for (std::size_t i = 0; i < fc.code.size(); ++i)
+    if (!fc.is_data[i]) fc.code[i].op = bound_op(static_cast<FOp>(fc.code[i].op), dispatch);
   fc.bound = true;
+}
+
+// Makes the Break instructions in `fc` match the breakpoints declared for
+// its function: the head of every segment that contains one is replaced.
+void apply_breakpoints(FastState& fs, FastCode& fc) {
+  for (const auto& [index, original] : fc.patched) fc.code[index].op = original;
+  fc.patched.clear();
+  const auto it = fs.breakpoints.find(fc.source);
+  if (it == fs.breakpoints.end() || !fc.usable) return;
+  for (u32 pc : it->second) {
+    if (pc >= fc.entry_of.size()) continue;
+    // The segment containing pc starts at the nearest head at or before it.
+    // (A breakpoint in dead code has a head before it too; harmless.)
+    u32 head = pc;
+    while (head > 0 && fc.entry_of[head] == kNoEntry) --head;
+    const u32 index = fc.entry_of[head];
+    if (index == kNoEntry) continue;
+    const bool already = std::any_of(fc.patched.begin(), fc.patched.end(), [&](const auto& p) { return p.first == index; });
+    if (already) continue;
+    fc.patched.emplace_back(index, fc.code[index].op);
+    fc.code[index].op = bound_op(FOp::Break, fs.options.dispatch);
+  }
 }
 
 }  // namespace
@@ -436,6 +469,7 @@ FastCode* fast_code_for(Store& store, u32 func_addr) {
     ++fs.functions_translated;
     if (slot->usable) {
       bind(*slot, fs.options.dispatch);
+      apply_breakpoints(fs, *slot);
       fs.slack = std::max<u64>(fs.slack, f.code->instrs.size() + 1);
       fs.source_instrs += f.code->instrs.size();
       fs.fast_instrs += slot->code.size();
@@ -446,6 +480,21 @@ FastCode* fast_code_for(Store& store, u32 func_addr) {
   }
   fs.by_func[func_addr] = slot.get();
   return slot.get();
+}
+
+void fast_set_breakpoints(Store& store, const Code* code, std::vector<u32> pcs) {
+  FastState& fs = *store.fast;
+  if (pcs.empty()) fs.breakpoints.erase(code);
+  else fs.breakpoints[code] = std::move(pcs);
+  const auto it = fs.by_code.find(code);
+  if (it != fs.by_code.end() && it->second) apply_breakpoints(fs, *it->second);
+}
+
+bool fast_at_segment_head(Store& store, const Thread& thread) {
+  if (!store.fast || thread.frames.empty()) return false;
+  const Frame& fr = thread.frames.back();
+  const FastCode* fc = fast_code_for(store, fr.func);
+  return fc->usable && fr.pc < fc->entry_of.size() && fc->entry_of[fr.pc] != kNoEntry;
 }
 
 RunResult run_fast(Store& store, Thread& t, u64 step_limit, FastCode& fc, u32 entry) {
@@ -485,12 +534,17 @@ RunResult run_fast(Store& store, Thread& t, u64 step_limit, FastCode& fc, u32 en
 RunResult run_engine(Store& store, Thread& t, u64 step_limit) {
   FastState* fs = store.fast.get();
   if (!fs) return run_reference(store, t, step_limit);
+  // With breakpoints declared, nothing may run on the reference engine
+  // unseen: wherever this driver would use it for more than the caller asked
+  // for, it returns Break instead and the caller steps, looking as it goes.
+  const bool armed = !fs->breakpoints.empty();
   for (;;) {
     if (t.steps >= step_limit) return RunResult{RunStatus::Paused, Trap::None};
     const Frame& fr = t.frames.back();
     FastCode* fc = fast_code_for(store, fr.func);
     RunResult r;
     if (!fc->usable) {
+      if (armed) return RunResult{RunStatus::Break, Trap::None};
       // This function runs on the reference engine, until it returns to (or
       // an exception unwinds to) its caller.
       t.yield_depth = static_cast<u32>(t.frames.size() - 1);
@@ -500,12 +554,14 @@ RunResult run_engine(Store& store, Thread& t, u64 step_limit) {
       return r;
     }
     if (step_limit - t.steps <= fs->slack) {
+      if (armed) return RunResult{RunStatus::Break, Trap::None};
       // Too close to the limit for an engine that only checks it now and
       // then: the reference engine stops on the exact step.
       return run_reference(store, t, step_limit);
     }
     const u32 entry = fc->entry_of[fr.pc];
     if (entry == kNoEntry) {
+      if (armed) return RunResult{RunStatus::Break, Trap::None};
       // In the middle of a segment (a run was paused here earlier): single
       // steps on the reference engine reach the next segment head.
       r = run_reference(store, t, t.steps + 1);
@@ -514,7 +570,7 @@ RunResult run_engine(Store& store, Thread& t, u64 step_limit) {
     }
     r = run_fast(store, t, step_limit, *fc, entry);
     if (r.status == RunStatus::Reenter || r.status == RunStatus::NeedPrecise) continue;
-    return r;
+    return r;  // including Break: the caller owns breakpoints
   }
 }
 

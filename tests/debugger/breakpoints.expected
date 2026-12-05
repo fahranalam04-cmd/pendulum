@@ -1,0 +1,43 @@
+pendulum debugger: recording, 6 functions; type help for commands
+step 0: _start+0  i32.const
+(pendulum) break fill
+breakpoint 1 at fill+0  block
+(pendulum) break square+2
+breakpoint 2 at square+2  i32.mul
+(pendulum) break @0xec
+breakpoint 3 at sum+17  i32.load
+(pendulum) break nowhere
+no such place: nowhere
+(pendulum) info
+step 0, at the present; 0 host calls recorded, 1 checkpoints, 3 breakpoints; state dfaf96f0837f7ae0
+(pendulum) continue
+breakpoint
+step 2: fill+0  block
+(pendulum) backtrace
+#0  fill+0  block
+#1  _start+1  call
+(pendulum) continue
+breakpoint
+step 18: square+2  i32.mul
+(pendulum) backtrace
+#0  square+2  i32.mul
+#1  fill+13  call
+#2  _start+1  call
+(pendulum) locals
+  param 0 = 0 (0x0) i32
+(pendulum) delete 2
+2 breakpoints
+(pendulum) continue
+breakpoint
+step 447: sum+17  i32.load
+(pendulum) continue
+breakpoint
+step 468: sum+17  i32.load
+(pendulum) backtrace
+#0  sum+17  i32.load
+#1  _start+6  call
+(pendulum) delete
+0 breakpoints
+(pendulum) continue
+1345
+step 936: the program returned

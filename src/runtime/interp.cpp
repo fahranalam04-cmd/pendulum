@@ -28,6 +28,8 @@ bool load16_s_zero_extends = false;
 bool br_table_wrong_default = false;
 bool fast_branch_signedness = false;
 bool fast_fused_branch_steps = false;
+bool dirty_page_not_tracked = false;
+bool host_writes_not_logged = false;
 Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
@@ -36,6 +38,8 @@ bool enable(const char* name) {
   if (n == "br-table-default") return br_table_wrong_default = true;
   if (n == "fast-branch-signedness") return fast_branch_signedness = true;
   if (n == "fast-fused-branch-steps") return fast_fused_branch_steps = true;
+  if (n == "dirty-page-not-tracked") return dirty_page_not_tracked = true;
+  if (n == "host-writes-not-logged") return host_writes_not_logged = true;
   return false;
 }
 #else
@@ -1088,6 +1092,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       if (exn_ref == kNullRef) TRAP(Trap::ResourceLimit);  // still nothing unwound
     }
     t.frames.resize(match.frame + 1);
+    t.min_depth = std::min(t.min_depth, static_cast<u32>(t.frames.size()));
     load_frame();
     u64* const dst = fp + match.target->height;
     if (exn_slots) std::memmove(dst, exn_payload, exn_slots * sizeof(u64));
@@ -1113,6 +1118,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       t.steps = steps;
       return RunResult{RunStatus::Finished, Trap::None};
     }
+    t.min_depth = std::min(t.min_depth, static_cast<u32>(t.frames.size()));
     load_frame();
     if (t.frames.size() <= t.yield_depth) {
       SAVE();

@@ -1,0 +1,16 @@
+# Watchpoints, reverse-continue, and "who wrote this last?".
+watch 0x1000c 4
+continue
+backtrace
+continue
+continue
+x 0x10000 32
+reverse-continue
+reverse-continue
+reverse-continue
+unwatch
+continue
+last-write 0x1000c 4
+last-write 0x10004
+last-write 0x30000
+x 0x10000 64

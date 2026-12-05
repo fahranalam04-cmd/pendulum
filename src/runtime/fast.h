@@ -121,6 +121,9 @@ struct FastCode {
   // Marks the words of `code` that are data (wide constants, branch tables)
   // rather than instructions; they are skipped when handlers are bound.
   std::vector<u8> is_data;
+  // Segment heads currently replaced by Break, with the instruction each
+  // one replaced (see fast_set_breakpoints).
+  std::vector<std::pair<u32, u64>> patched;
 };
 
 // Per-store state of the fast engine: its options and the translated code.
@@ -129,6 +132,8 @@ struct FastState {
   FastOptions options;
   std::unordered_map<const Code*, std::unique_ptr<FastCode>> by_code;
   std::vector<FastCode*> by_func;  // indexed by function address; null = not looked up yet
+  // The source instructions that hold a breakpoint, per function body.
+  std::unordered_map<const Code*, std::vector<u32>> breakpoints;
   // The engine only checks the step limit where control goes backwards or
   // changes frame, so it must stop this many steps short of the limit: the
   // longest run it can make between two checks, which is bounded by the
@@ -159,6 +164,17 @@ bool select_engine(Store& store, std::string_view name);
 std::unique_ptr<FastCode> translate_fast(const Module& module, const Code& code, const FastOptions& options,
                                          u64* fallback_instrs = nullptr);
 
+// Breakpoints (docs/DESIGN.md section 9.3). Declares that the source
+// instructions `pcs` of `code` hold breakpoints, replacing any earlier set
+// for that function. The engine does not stop *at* a breakpoint: it stops,
+// with RunStatus::Break, at the head of any segment that contains one, and
+// code without breakpoints is untouched. Requires the fast engine.
+void fast_set_breakpoints(Store& store, const Code* code, std::vector<u32> pcs);
+
+// True if the thread's top frame is at the head of a segment of a function
+// the fast engine runs, i.e. the fast engine would start right here.
+bool fast_at_segment_head(Store& store, const Thread& thread);
+
 // The translated code of function `func_addr`, translating it on first use.
 // Must not be called for a host function.
 FastCode* fast_code_for(Store& store, u32 func_addr);
@@ -171,7 +187,8 @@ RunResult run_fast(Store& store, Thread& thread, u64 step_limit, FastCode& code,
 
 // The engine-independent entry point used by the driver: runs on the engine
 // the store is configured for, switching engines where one cannot continue.
-// Returns only Finished, Trapped, Paused or HostCall.
+// Returns only Finished, Trapped, Paused or HostCall, and Break if
+// breakpoints have been declared.
 RunResult run_engine(Store& store, Thread& thread, u64 step_limit);
 
 }  // namespace pendulum

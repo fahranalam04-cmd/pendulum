@@ -36,6 +36,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -47,6 +48,16 @@ TIMEOUT_S = SPEC["procedure"]["timeout_seconds"]
 # Each is a set of `pendulum run` options; see docs/DESIGN.md section 6a.
 ABLATION = {name: ["--engine", name]
             for name in ("reference", "fast-switch-plain", "fast-switch", "fast-goto", "fast-tail")}
+
+
+# The cost of time travel (gate G4): the fast engine as it normally runs, and
+# the same under a session that tracks writes, takes checkpoints and logs
+# host calls.
+TIMETRAVEL = {"plain": ["--engine", "fast"], "recording": ["--engine", "fast", "--session"]}
+REVERSE_SAMPLES = 200
+# Checkpoint intervals (steps) for the memory against latency trade-off; the
+# middle one is the session's default.
+INTERVALS = [1_000_000, 4_000_000, 16_000_000]
 
 
 def data_dir() -> pathlib.Path:
@@ -125,7 +136,10 @@ def engines(args) -> dict[str, Engine | None]:
         out[name] = Engine(name, pend, "map", prefix=["run"] + flags,
                            dir_flag=lambda d: ["--dir", d + "::/"], env_flag=lambda k, v: ["--env", f"{k}={v}"]) if pend else None
 
-    if args.ablation:
+    if args.timetravel:
+        for name, flags in TIMETRAVEL.items():
+            pendulum("pendulum:" + name, flags)
+    elif args.ablation:
         for name, flags in ABLATION.items():
             pendulum("pendulum:" + name, flags)
     else:
@@ -307,6 +321,9 @@ def main() -> int:
     ap.add_argument("--iwasm-fast", default=os.environ.get("IWASM_FAST"))
     ap.add_argument("--wasmi", default=os.environ.get("WASMI"))
     ap.add_argument("--ablation", action="store_true", help="measure Pendulum's engine configurations instead")
+    ap.add_argument("--timetravel", action="store_true",
+                    help="measure what recording costs instead: plain runs against recorded ones, then "
+                         "checkpoint memory and reverse-step latency per workload")
     ap.add_argument("--only-engines")
     ap.add_argument("--only-workloads")
     ap.add_argument("--runs", type=int, default=RUNS, help="for trial runs only; the report requires the fixed number")
@@ -322,7 +339,7 @@ def main() -> int:
     ap.add_argument("--status-file", help="keep a small JSON file here saying what this run is doing")
     args = ap.parse_args()
 
-    status = Status(args.status_file, "ablation" if args.ablation else "benchmarks")
+    status = Status(args.status_file, "timetravel" if args.timetravel else "ablation" if args.ablation else "benchmarks")
     try_again = 75
     lock = find_on_path("with-bench-lock.sh")
     if not lock and not args.allow_unlocked:
@@ -465,7 +482,53 @@ def main() -> int:
         return out
 
     summary = {}
-    if not args.ablation:
+    if args.timetravel:
+        plain, rec = "pendulum:plain", "pendulum:recording"
+        slow = {w: speedup(plain, rec, w) for w in workloads}  # how many times faster plain is than recording
+        summary["recording_slowdown"] = {
+            "what": "time of a recorded run divided by time of a plain run (for CoreMark, plain score divided by "
+                    "recorded score); 1.10 means recording costs 10%",
+            "per_workload": {w: round(v, 4) for w, v in slow.items() if v},
+            "geometric_mean": gm({w: v for w, v in slow.items() if v}),
+        }
+        # One more recorded run of each workload, not timed as a whole, for
+        # the sizes and for the latency of single reverse steps.
+        details = {}
+        scratch = pathlib.Path(tempfile.mkdtemp(prefix="pendulum-tt-"))
+        for wname, w in workloads.items():
+            details[wname] = {}
+            for interval in INTERVALS:
+                stats = scratch / f"{wname}-{interval}.json"
+                eng = Engine("detail", find_exe(args.pendulum), "map",
+                             prefix=["run", "--engine", "fast", "--session", "--checkpoint-interval", str(interval),
+                                     "--stats", str(stats), "--reverse-samples", str(REVERSE_SAMPLES)],
+                             dir_flag=lambda d: ["--dir", d + "::/"], env_flag=lambda k, v: ["--env", f"{k}={v}"])
+                r = run_once(eng, w, realprog)
+                if r["status"] != "ok" or not stats.exists():
+                    details[wname][str(interval)] = {"status": r["status"]}
+                    continue
+                st = json.loads(stats.read_text(encoding="utf-8"))
+                millions = st["steps"] / 1e6
+                d = {
+                    "steps": st["steps"], "checkpoints": st["checkpoints"], "checkpoint_bytes": st["checkpoint_bytes"],
+                    "checkpoint_bytes_per_million_steps": round(st["checkpoint_bytes"] / millions) if millions else None,
+                    "host_calls_logged": st["log_entries"], "log_bytes": st["log_bytes"],
+                    "reverse_step_ms": st.get("reverse_step_ms"),
+                }
+                details[wname][str(interval)] = d
+                rs = st.get("reverse_step_ms") or {}
+                print(f"{wname:9} interval {interval:>10,}: {st['steps']:,} steps, {st['checkpoints']} checkpoints, "
+                      f"{d['checkpoint_bytes_per_million_steps']:,} bytes per million steps, "
+                      f"reverse step median {rs.get('median')} ms, 99th percentile {rs.get('p99')} ms", flush=True)
+            status("running", f"details for {wname}")
+        shutil.rmtree(scratch, ignore_errors=True)
+        summary["default_checkpoint_interval_steps"] = INTERVALS[1]
+        summary["per_workload_by_checkpoint_interval"] = details
+        summary["reverse_step_note"] = (f"{REVERSE_SAMPLES} single reverse steps per workload, each from a random "
+                                        "position of the finished run; the time is restoring the checkpoint before "
+                                        "the position and replaying to one step short of it")
+        print(f"recording slowdown, geometric mean: {summary['recording_slowdown']['geometric_mean']}")
+    elif not args.ablation:
         me = "pendulum-fast"
         summary["pendulum_fast_versus"] = {b: geomean(me, b) for b in names if b != me}
         cm_vs_classic = speedup(me, "wamr-classic", "coremark")
@@ -473,10 +536,15 @@ def main() -> int:
         cm_vs_wasm3 = speedup(me, "wasm3", "coremark")
         summary["targets"] = {
             "beat WAMR classic on CoreMark": {"ratio": cm_vs_classic, "met": bool(cm_vs_classic and cm_vs_classic > 1)},
-            "beat WAMR classic on the geometric mean": {
-                "ratio": gm_vs_classic and gm_vs_classic["geometric_mean_speedup"],
-                "workloads_used": gm_vs_classic and gm_vs_classic["workloads_used"],
-                "met": bool(gm_vs_classic and gm_vs_classic["geometric_mean_speedup"] > 1)},
+            # Judged on the workloads both engines completed. A workload on
+            # which WAMR classic was stopped at the timeout would otherwise
+            # dominate the mean with a ratio that is only a lower bound.
+            "beat WAMR classic on the geometric mean": (lambda g: {
+                "ratio": g and g.get("geometric_mean_speedup_without_those", g["geometric_mean_speedup"]),
+                "judged_on": g and sorted(set(g["workloads_used"]) - set(g.get("is_lower_bound_because_of_timeouts_on", []))),
+                "ratio_counting_timeouts_as_the_limit": g and g["geometric_mean_speedup"],
+                "met": bool(g and (g.get("geometric_mean_speedup_without_those", g["geometric_mean_speedup"]) or 0) > 1),
+            })(gm_vs_classic),
             "at least 70% of wasm3 on CoreMark": {"ratio": cm_vs_wasm3, "met": bool(cm_vs_wasm3 and cm_vs_wasm3 >= 0.7)},
         }
         for k, v in summary["targets"].items():
@@ -487,7 +555,8 @@ def main() -> int:
 
     full = not args.only_engines and not args.only_workloads and args.runs == RUNS
     if args.report or full:
-        path = pathlib.Path(args.report or REPO / "reports" / ("ablation.json" if args.ablation else "benchmarks.json"))
+        path = pathlib.Path(args.report or REPO / "reports" / (
+            "timetravel_overhead.json" if args.timetravel else "ablation.json" if args.ablation else "benchmarks.json"))
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
         dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO,
                                     capture_output=True, text=True).stdout.strip())
@@ -525,7 +594,9 @@ def main() -> int:
             "results": results,
             "summary": summary,
         }
-        if args.ablation:
+        if args.timetravel:
+            report["configurations"] = TIMETRAVEL
+        elif args.ablation:
             report["configurations"] = ABLATION
         path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {path}")

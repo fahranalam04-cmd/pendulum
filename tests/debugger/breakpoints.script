@@ -1,0 +1,17 @@
+# Function and code-offset breakpoints, backtrace, delete.
+break fill
+break square+2
+break @0xec
+break nowhere
+info
+continue
+backtrace
+continue
+backtrace
+locals
+delete 2
+continue
+continue
+backtrace
+delete
+continue

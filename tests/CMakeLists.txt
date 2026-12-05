@@ -6,6 +6,7 @@ add_executable(pendulum-tests
   test_module.cpp
   test_interp.cpp
   test_fast.cpp
+  test_session.cpp
   test_linker.cpp
   test_exceptions.cpp
   test_limits.cpp
@@ -24,6 +25,22 @@ if(PENDULUM_PLANTED_BUGS)
   target_sources(pendulum-tests PRIVATE test_planted.cpp)
 endif()
 add_test(NAME unit COMMAND pendulum-tests)
+
+# Scripted debugger sessions (docs/DESIGN.md section 9.4): a command file
+# and the transcript it must produce, on both engines. The program is
+# tests/debugger/demo.wasm, built from demo.c.
+file(GLOB PENDULUM_DEBUGGER_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/debugger/*.script)
+foreach(script ${PENDULUM_DEBUGGER_SCRIPTS})
+  get_filename_component(name ${script} NAME_WE)
+  foreach(engine reference fast)
+    add_test(NAME debugger-${name}-${engine}
+             COMMAND ${CMAKE_COMMAND} -DPENDULUM=$<TARGET_FILE:pendulum-cli> -DENGINE=${engine}
+                     -DPROGRAM=${CMAKE_CURRENT_SOURCE_DIR}/debugger/demo.wasm -DSCRIPT=${script}
+                     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/debugger/${name}.expected
+                     -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/debugger-${name}-${engine}.actual
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/debugger/run.cmake)
+  endforeach()
+endforeach()
 
 # The portability check: every source and test through a second compiler,
 # once more with Linux's integer types (scripts/clang_syntax_check.sh). It
