@@ -1,15 +1,15 @@
 {
  "meta": {
-  "date": "2026-12-04T19:17:04+00:00",
+  "date": "2026-12-05T21:09:56+00:00",
   "machine": "AMD64",
   "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
   "os": "Windows-10-10.0.19045-SP0",
   "python": "3.14.2",
   "pendulum": "pendulum 0.2.0",
   "wasmtime": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
-  "git_commit": "1af2647b2111e1072c0b8072253b85cdc65d8cb3",
+  "git_commit": "aad1cb1f73f3beece4d4ee344b2e4eae4439e09d",
   "git_dirty": false,
-  "command": "python scripts/real_programs.py --pendulum build/pendulum --engine fast --keep-output",
+  "command": "python scripts/real_programs.py --pendulum build/pendulum --engine fast",
   "note": "Times are incidental wall-clock seconds for one run on a shared laptop, not benchmarks.",
   "pendulum_engine": "fast"
  },
@@ -23,8 +23,8 @@
    "final_state_hash_equal": 44,
    "output_or_state_differs": 0
   },
-  "mismatches": 1,
-  "unusable": 0,
+  "mismatches": 0,
+  "unusable": 1,
   "programs_missing": 0,
   "by_program": {
    "cpython": {
@@ -114,7 +114,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.05
+    "seconds_incidental": 2.2
    },
    "pendulum": {
     "exit": 0,
@@ -123,11 +123,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.38,
+    "seconds_incidental": 0.82,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 103251112,
+     "steps": 103251032,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 1996,
@@ -136,14 +136,14 @@
      "fast_instructions": 281409,
      "source_instructions_left_to_reference": 227,
      "stopped_by_fuel": false,
-     "state_hash": "af68788feda143b5"
+     "state_hash": "f34be88d2a55d234"
     }
    },
    "compared_with_reference_engine": {
     "steps": 175628596,
     "reference_steps": 175628596,
-    "state_hash": "60f790f20c0fd41f",
-    "reference_state_hash": "60f790f20c0fd41f",
+    "state_hash": "16a6f1133bf8175e",
+    "reference_state_hash": "16a6f1133bf8175e",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 238,
     "source_instructions_translated": 611856,
@@ -163,7 +163,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.35
+    "seconds_incidental": 0.74
    },
    "pendulum": {
     "exit": 0,
@@ -172,11 +172,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.82,
+    "seconds_incidental": 3.97,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 1219790279,
+     "steps": 1219790199,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2635,
@@ -185,14 +185,14 @@
      "fast_instructions": 384662,
      "source_instructions_left_to_reference": 325,
      "stopped_by_fuel": false,
-     "state_hash": "087dc26e090ab663"
+     "state_hash": "1ec6ae9c70333caf"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1267000076,
     "reference_steps": 1267000076,
-    "state_hash": "2f13baef57f52385",
-    "reference_state_hash": "2f13baef57f52385",
+    "state_hash": "c31452f17b6d1726",
+    "reference_state_hash": "c31452f17b6d1726",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 325,
     "source_instructions_translated": 723696,
@@ -212,7 +212,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.2
+    "seconds_incidental": 0.48
    },
    "pendulum": {
     "exit": 0,
@@ -221,11 +221,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.71,
+    "seconds_incidental": 1.36,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 700056057,
+     "steps": 700056737,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2336,
@@ -234,14 +234,14 @@
      "fast_instructions": 351539,
      "source_instructions_left_to_reference": 308,
      "stopped_by_fuel": false,
-     "state_hash": "5af6ca58efa5ba08"
+     "state_hash": "899eac345b318198"
     }
    },
    "compared_with_reference_engine": {
     "steps": 747280444,
     "reference_steps": 747280444,
-    "state_hash": "44ab960ae30e9760",
-    "reference_state_hash": "44ab960ae30e9760",
+    "state_hash": "601e156b84d769c4",
+    "reference_state_hash": "601e156b84d769c4",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 308,
     "source_instructions_translated": 662828,
@@ -261,7 +261,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.4
+    "seconds_incidental": 0.83
    },
    "pendulum": {
     "exit": 0,
@@ -270,11 +270,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.59,
+    "seconds_incidental": 5.78,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 1820813827,
+     "steps": 1820814547,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2645,
@@ -283,14 +283,14 @@
      "fast_instructions": 377813,
      "source_instructions_left_to_reference": 332,
      "stopped_by_fuel": false,
-     "state_hash": "cce99ea961cea96d"
+     "state_hash": "4ee3a9ecc684689f"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1867778204,
     "reference_steps": 1867778204,
-    "state_hash": "912558c502913a17",
-    "reference_state_hash": "912558c502913a17",
+    "state_hash": "14ddc17969bd4e76",
+    "reference_state_hash": "14ddc17969bd4e76",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 332,
     "source_instructions_translated": 709324,
@@ -310,7 +310,7 @@
     "stderr_bytes": 429,
     "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
     "files_in_work": 13,
-    "seconds_incidental": 0.66
+    "seconds_incidental": 1.18
    },
    "pendulum": {
     "exit": 1,
@@ -319,11 +319,11 @@
     "stderr_bytes": 429,
     "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
     "files_in_work": 13,
-    "seconds_incidental": 3.63,
+    "seconds_incidental": 7.64,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 2535038282,
+     "steps": 2535038242,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2787,
@@ -332,14 +332,14 @@
      "fast_instructions": 402616,
      "source_instructions_left_to_reference": 314,
      "stopped_by_fuel": false,
-     "state_hash": "c9e224a4c1a5d388"
+     "state_hash": "ce8bcab2f59b4f16"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2581802969,
     "reference_steps": 2581802969,
-    "state_hash": "f0732c679c3c72fa",
-    "reference_state_hash": "f0732c679c3c72fa",
+    "state_hash": "27ea5d401ae64189",
+    "reference_state_hash": "27ea5d401ae64189",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 314,
     "source_instructions_translated": 756924,
@@ -359,7 +359,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.16
+    "seconds_incidental": 0.38
    },
    "pendulum": {
     "exit": 0,
@@ -368,11 +368,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.61,
+    "seconds_incidental": 1.22,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 573897979,
+     "steps": 573898459,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2139,
@@ -381,14 +381,14 @@
      "fast_instructions": 305510,
      "source_instructions_left_to_reference": 302,
      "stopped_by_fuel": false,
-     "state_hash": "053acd29ba14b063"
+     "state_hash": "c21c5f8567346fb6"
     }
    },
    "compared_with_reference_engine": {
     "steps": 646242320,
     "reference_steps": 646242320,
-    "state_hash": "1a1e01b933c0fdce",
-    "reference_state_hash": "1a1e01b933c0fdce",
+    "state_hash": "662985d5e11d9445",
+    "reference_state_hash": "662985d5e11d9445",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 309,
     "source_instructions_translated": 646030,
@@ -408,7 +408,7 @@
     "stderr_bytes": 8,
     "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
     "files_in_work": 13,
-    "seconds_incidental": 0.22
+    "seconds_incidental": 0.36
    },
    "pendulum": {
     "exit": 0,
@@ -417,11 +417,11 @@
     "stderr_bytes": 8,
     "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
     "files_in_work": 13,
-    "seconds_incidental": 0.45,
+    "seconds_incidental": 0.77,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 103427386,
+     "steps": 103426386,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 1992,
@@ -430,14 +430,14 @@
      "fast_instructions": 281846,
      "source_instructions_left_to_reference": 233,
      "stopped_by_fuel": false,
-     "state_hash": "d78d2a82307b6ba4"
+     "state_hash": "ba3d0d6e53240bf3"
     }
    },
    "compared_with_reference_engine": {
     "steps": 175788956,
     "reference_steps": 175788956,
-    "state_hash": "e0e9e2d855765316",
-    "reference_state_hash": "e0e9e2d855765316",
+    "state_hash": "beaaa942055638cc",
+    "reference_state_hash": "beaaa942055638cc",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 241,
     "source_instructions_translated": 611886,
@@ -457,7 +457,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 15,
-    "seconds_incidental": 0.19
+    "seconds_incidental": 0.38
    },
    "pendulum": {
     "exit": 0,
@@ -466,11 +466,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 15,
-    "seconds_incidental": 0.48,
+    "seconds_incidental": 0.94,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 109159454,
+     "steps": 109159294,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2141,
@@ -479,14 +479,14 @@
      "fast_instructions": 297019,
      "source_instructions_left_to_reference": 246,
      "stopped_by_fuel": false,
-     "state_hash": "7bff24e15560c48e"
+     "state_hash": "7cf254d05d63edbd"
     }
    },
    "compared_with_reference_engine": {
     "steps": 181470984,
     "reference_steps": 181470984,
-    "state_hash": "14f49d1157b1e83a",
-    "reference_state_hash": "14f49d1157b1e83a",
+    "state_hash": "e39a3da78d80c6a2",
+    "reference_state_hash": "e39a3da78d80c6a2",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 249,
     "source_instructions_translated": 628634,
@@ -506,7 +506,7 @@
     "stderr_bytes": 282,
     "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
     "files_in_work": 13,
-    "seconds_incidental": 0.53
+    "seconds_incidental": 1.13
    },
    "pendulum": {
     "exit": 1,
@@ -515,11 +515,11 @@
     "stderr_bytes": 282,
     "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
     "files_in_work": 13,
-    "seconds_incidental": 4.07,
+    "seconds_incidental": 7.58,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 2529574982,
+     "steps": 2529574822,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2851,
@@ -528,14 +528,14 @@
      "fast_instructions": 407912,
      "source_instructions_left_to_reference": 322,
      "stopped_by_fuel": false,
-     "state_hash": "dc22432f06253f67"
+     "state_hash": "250770df79d1c4a3"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2576724239,
     "reference_steps": 2576724239,
-    "state_hash": "be45da6fe4968e29",
-    "reference_state_hash": "be45da6fe4968e29",
+    "state_hash": "5412354a89132b4b",
+    "reference_state_hash": "5412354a89132b4b",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 322,
     "source_instructions_translated": 766725,
@@ -555,7 +555,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.16
+    "seconds_incidental": 0.31
    },
    "pendulum": {
     "exit": 7,
@@ -564,7 +564,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.38,
+    "seconds_incidental": 0.72,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -577,14 +577,14 @@
      "fast_instructions": 281765,
      "source_instructions_left_to_reference": 230,
      "stopped_by_fuel": false,
-     "state_hash": "0f59ff579122ff23"
+     "state_hash": "a7da69f5c310e3c9"
     }
    },
    "compared_with_reference_engine": {
     "steps": 175473844,
     "reference_steps": 175473844,
-    "state_hash": "411ae9cbf7470b37",
-    "reference_state_hash": "411ae9cbf7470b37",
+    "state_hash": "3d893a6679e571f9",
+    "reference_state_hash": "3d893a6679e571f9",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 238,
     "source_instructions_translated": 611735,
@@ -604,7 +604,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.44
+    "seconds_incidental": 1.05
    },
    "pendulum": {
     "exit": 0,
@@ -613,11 +613,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 3.42,
+    "seconds_incidental": 6.59,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 2364195955,
+     "steps": 2364195275,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2762,
@@ -626,14 +626,14 @@
      "fast_instructions": 392436,
      "source_instructions_left_to_reference": 362,
      "stopped_by_fuel": false,
-     "state_hash": "5a2d0e7dc2b88a9f"
+     "state_hash": "995423f51a06502b"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2410730242,
     "reference_steps": 2410730242,
-    "state_hash": "e75ec9e48bc5ad3e",
-    "reference_state_hash": "e75ec9e48bc5ad3e",
+    "state_hash": "8d58396ea199bc28",
+    "reference_state_hash": "8d58396ea199bc28",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 362,
     "source_instructions_translated": 738307,
@@ -653,7 +653,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.18
+    "seconds_incidental": 0.48
    },
    "pendulum": {
     "exit": 0,
@@ -662,11 +662,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.76,
+    "seconds_incidental": 1.53,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 1342959894,
+     "steps": 1342960334,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2098,
@@ -675,14 +675,14 @@
      "fast_instructions": 297844,
      "source_instructions_left_to_reference": 282,
      "stopped_by_fuel": false,
-     "state_hash": "37891705fa3cbe56"
+     "state_hash": "f04aef2080cfd895"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1415249965,
     "reference_steps": 1415249965,
-    "state_hash": "4532e3f007232030",
-    "reference_state_hash": "4532e3f007232030",
+    "state_hash": "5298c74f4f1f6b5e",
+    "reference_state_hash": "5298c74f4f1f6b5e",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 290,
     "source_instructions_translated": 631474,
@@ -702,7 +702,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 4.75
+    "seconds_incidental": 8.44
    },
    "pendulum": {
     "exit": 0,
@@ -711,11 +711,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 43.34,
+    "seconds_incidental": 83.75,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 77310646442,
+     "steps": 77098453662,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3407,
@@ -724,14 +724,14 @@
      "fast_instructions": 450296,
      "source_instructions_left_to_reference": 403,
      "stopped_by_fuel": false,
-     "state_hash": "cb33ebb7350bbc65"
+     "state_hash": "669311b40ab6923b"
     }
    },
    "compared_with_reference_engine": {
     "steps": 77019202777,
     "reference_steps": 77019202777,
-    "state_hash": "47171873cc5b3a3b",
-    "reference_state_hash": "47171873cc5b3a3b",
+    "state_hash": "b4222b08db74a6a0",
+    "reference_state_hash": "b4222b08db74a6a0",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 417,
     "source_instructions_translated": 862144,
@@ -751,7 +751,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.22
+    "seconds_incidental": 2.56
    },
    "pendulum": {
     "exit": 1,
@@ -760,11 +760,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 10.61,
+    "seconds_incidental": 18.69,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 7626518652,
+     "steps": 7624259537,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3373,
@@ -773,14 +773,14 @@
      "fast_instructions": 454100,
      "source_instructions_left_to_reference": 431,
      "stopped_by_fuel": false,
-     "state_hash": "838ed7ef32919443"
+     "state_hash": "8385e5049e369d89"
     }
    },
    "compared_with_reference_engine": {
     "steps": 7672516379,
     "reference_steps": 7672516379,
-    "state_hash": "f2113ee83d56a84a",
-    "reference_state_hash": "f2113ee83d56a84a",
+    "state_hash": "8e1c81ac31866cd5",
+    "reference_state_hash": "8e1c81ac31866cd5",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 431,
     "source_instructions_translated": 852331,
@@ -800,7 +800,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.12
+    "seconds_incidental": 2.42
    },
    "pendulum": {
     "exit": 0,
@@ -809,11 +809,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 8.8,
+    "seconds_incidental": 15.95,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 5628256475,
+     "steps": 5628257195,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3093,
@@ -822,14 +822,14 @@
      "fast_instructions": 428674,
      "source_instructions_left_to_reference": 353,
      "stopped_by_fuel": false,
-     "state_hash": "0f7785d88abe1cb6"
+     "state_hash": "73dc18d600b05713"
     }
    },
    "compared_with_reference_engine": {
     "steps": 5674611395,
     "reference_steps": 5674611395,
-    "state_hash": "b7169a5dec3a590e",
-    "reference_state_hash": "b7169a5dec3a590e",
+    "state_hash": "50422cb562a54e88",
+    "reference_state_hash": "50422cb562a54e88",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 353,
     "source_instructions_translated": 806492,
@@ -849,7 +849,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.39
+    "seconds_incidental": 3.08
    },
    "pendulum": {
     "exit": 0,
@@ -858,11 +858,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 10.7,
+    "seconds_incidental": 20.43,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 7675225173,
+     "steps": 7675224446,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3195,
@@ -871,14 +871,14 @@
      "fast_instructions": 436077,
      "source_instructions_left_to_reference": 356,
      "stopped_by_fuel": false,
-     "state_hash": "54a2b76b145b85c4"
+     "state_hash": "00c4766c2d638181"
     }
    },
    "compared_with_reference_engine": {
     "steps": 7722095121,
     "reference_steps": 7722095121,
-    "state_hash": "b7ffc5d44a8fa5bd",
-    "reference_state_hash": "b7ffc5d44a8fa5bd",
+    "state_hash": "3d17adbd21567913",
+    "reference_state_hash": "3d17adbd21567913",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 356,
     "source_instructions_translated": 820385,
@@ -898,7 +898,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.59
+    "seconds_incidental": 3.46
    },
    "pendulum": {
     "exit": 0,
@@ -907,11 +907,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 11.46,
+    "seconds_incidental": 21.54,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 8834424715,
+     "steps": 8834425304,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3086,
@@ -920,14 +920,14 @@
      "fast_instructions": 427559,
      "source_instructions_left_to_reference": 358,
      "stopped_by_fuel": false,
-     "state_hash": "d9337506b9026321"
+     "state_hash": "d9bb74a0c249f178"
     }
    },
    "compared_with_reference_engine": {
     "steps": 8880514553,
     "reference_steps": 8880514553,
-    "state_hash": "1aead02ed3d20b7c",
-    "reference_state_hash": "1aead02ed3d20b7c",
+    "state_hash": "c09859f1c75fee70",
+    "reference_state_hash": "c09859f1c75fee70",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 358,
     "source_instructions_translated": 804689,
@@ -947,7 +947,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.43
+    "seconds_incidental": 2.65
    },
    "pendulum": {
     "exit": 0,
@@ -956,11 +956,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 11.73,
+    "seconds_incidental": 19.62,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 8181209866,
+     "steps": 8335946285,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3300,
@@ -969,14 +969,14 @@
      "fast_instructions": 446379,
      "source_instructions_left_to_reference": 377,
      "stopped_by_fuel": false,
-     "state_hash": "5804a62c01ccad13"
+     "state_hash": "379df713b63e6928"
     }
    },
    "compared_with_reference_engine": {
     "steps": 8452531240,
     "reference_steps": 8452531240,
-    "state_hash": "38f854415a6553eb",
-    "reference_state_hash": "38f854415a6553eb",
+    "state_hash": "fec4263618d2ab73",
+    "reference_state_hash": "fec4263618d2ab73",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 377,
     "source_instructions_translated": 839293,
@@ -996,7 +996,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 4.78
+    "seconds_incidental": 9.35
    },
    "pendulum": {
     "exit": 0,
@@ -1005,11 +1005,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 67.96,
+    "seconds_incidental": 112.87,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 85171495309,
+     "steps": 84654998539,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3207,
@@ -1018,14 +1018,14 @@
      "fast_instructions": 441324,
      "source_instructions_left_to_reference": 378,
      "stopped_by_fuel": false,
-     "state_hash": "cb01693a02e67a85"
+     "state_hash": "08ee5ee9f02e0e0d"
     }
    },
    "compared_with_reference_engine": {
     "steps": 85880455699,
     "reference_steps": 85880455699,
-    "state_hash": "b260cab0634b88f4",
-    "reference_state_hash": "b260cab0634b88f4",
+    "state_hash": "a00fee1291b16349",
+    "reference_state_hash": "a00fee1291b16349",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 378,
     "source_instructions_translated": 831498,
@@ -1045,7 +1045,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.33
+    "seconds_incidental": 1.24
    },
    "pendulum": {
     "exit": 0,
@@ -1054,11 +1054,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 15.61,
+    "seconds_incidental": 9.94,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 6326336276,
+     "steps": 6326424350,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3036,
@@ -1067,14 +1067,14 @@
      "fast_instructions": 418018,
      "source_instructions_left_to_reference": 364,
      "stopped_by_fuel": false,
-     "state_hash": "453f528bcc57bc3b"
+     "state_hash": "dd0bca480d4c072c"
     }
    },
    "compared_with_reference_engine": {
     "steps": 6372368747,
     "reference_steps": 6372368747,
-    "state_hash": "56b8797f34282749",
-    "reference_state_hash": "56b8797f34282749",
+    "state_hash": "e08ea57c2560e0e6",
+    "reference_state_hash": "e08ea57c2560e0e6",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 364,
     "source_instructions_translated": 784816,
@@ -1094,7 +1094,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 4.11
+    "seconds_incidental": 2.32
    },
    "pendulum": {
     "exit": 0,
@@ -1103,11 +1103,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 36.67,
+    "seconds_incidental": 22.47,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 24301952589,
+     "steps": 24448360090,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3298,
@@ -1116,14 +1116,14 @@
      "fast_instructions": 444355,
      "source_instructions_left_to_reference": 379,
      "stopped_by_fuel": false,
-     "state_hash": "124d61ff0a6dfd21"
+     "state_hash": "c1f62c779d1f8611"
     }
    },
    "compared_with_reference_engine": {
     "steps": 23530260847,
     "reference_steps": 23530260847,
-    "state_hash": "4257ebd865ad03be",
-    "reference_state_hash": "4257ebd865ad03be",
+    "state_hash": "5dcc907d05b4cb15",
+    "reference_state_hash": "5dcc907d05b4cb15",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 379,
     "source_instructions_translated": 834781,
@@ -1143,7 +1143,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.81
+    "seconds_incidental": 0.97
    },
    "pendulum": {
     "exit": 0,
@@ -1152,11 +1152,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 11.88,
+    "seconds_incidental": 7.32,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 4551280302,
+     "steps": 4551279782,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 2905,
@@ -1165,14 +1165,14 @@
      "fast_instructions": 410625,
      "source_instructions_left_to_reference": 356,
      "stopped_by_fuel": false,
-     "state_hash": "1200d1cafc28201b"
+     "state_hash": "0343d7b566cd4596"
     }
    },
    "compared_with_reference_engine": {
     "steps": 4598011447,
     "reference_steps": 4598011447,
-    "state_hash": "a7fe96407059f156",
-    "reference_state_hash": "a7fe96407059f156",
+    "state_hash": "68449b3f12616c46",
+    "reference_state_hash": "68449b3f12616c46",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 356,
     "source_instructions_translated": 772604,
@@ -1192,7 +1192,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.71
+    "seconds_incidental": 1.65
    },
    "pendulum": {
     "exit": 0,
@@ -1201,11 +1201,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 27.16,
+    "seconds_incidental": 16.22,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 12977897660,
+     "steps": 12997400484,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3319,
@@ -1214,14 +1214,14 @@
      "fast_instructions": 435128,
      "source_instructions_left_to_reference": 387,
      "stopped_by_fuel": false,
-     "state_hash": "6249f7f65fa425c6"
+     "state_hash": "325038dae0025c1d"
     }
    },
    "compared_with_reference_engine": {
     "steps": 13026980366,
     "reference_steps": 13026980366,
-    "state_hash": "86a400cb885a32f5",
-    "reference_state_hash": "86a400cb885a32f5",
+    "state_hash": "2a703e7d753d6528",
+    "reference_state_hash": "2a703e7d753d6528",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 387,
     "source_instructions_translated": 815938,
@@ -1241,7 +1241,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.5
+    "seconds_incidental": 1.38
    },
    "pendulum": {
     "exit": 0,
@@ -1250,11 +1250,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 21.87,
+    "seconds_incidental": 11.28,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 7260181449,
+     "steps": 7260181763,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3305,
@@ -1263,14 +1263,14 @@
      "fast_instructions": 449021,
      "source_instructions_left_to_reference": 373,
      "stopped_by_fuel": false,
-     "state_hash": "1401e5d189e4273a"
+     "state_hash": "cee96b2fbf0cbf61"
     }
    },
    "compared_with_reference_engine": {
     "steps": 7306267967,
     "reference_steps": 7306267967,
-    "state_hash": "323a416c6a3a24a4",
-    "reference_state_hash": "323a416c6a3a24a4",
+    "state_hash": "7d303edc9110ef2d",
+    "reference_state_hash": "7d303edc9110ef2d",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 373,
     "source_instructions_translated": 845071,
@@ -1290,7 +1290,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 5.1
+    "seconds_incidental": 2.99
    },
    "pendulum": {
     "exit": 0,
@@ -1299,11 +1299,11 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 73.82,
+    "seconds_incidental": 42.91,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 47659501543,
+     "steps": 47668200915,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 3138,
@@ -1312,14 +1312,14 @@
      "fast_instructions": 427633,
      "source_instructions_left_to_reference": 405,
      "stopped_by_fuel": false,
-     "state_hash": "d29b520f3940344d"
+     "state_hash": "35371ec8d039abc4"
     }
    },
    "compared_with_reference_engine": {
     "steps": 47744981660,
     "reference_steps": 47744981660,
-    "state_hash": "2a2ca2c69d4fb73c",
-    "reference_state_hash": "2a2ca2c69d4fb73c",
+    "state_hash": "fd4e70d4a1a58c50",
+    "reference_state_hash": "fd4e70d4a1a58c50",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 405,
     "source_instructions_translated": 803126,
@@ -1339,7 +1339,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.13
+    "seconds_incidental": 0.11
    },
    "pendulum": {
     "exit": 0,
@@ -1348,7 +1348,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.14,
+    "seconds_incidental": 0.09,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1361,14 +1361,14 @@
      "fast_instructions": 86709,
      "source_instructions_left_to_reference": 191,
      "stopped_by_fuel": false,
-     "state_hash": "79b39ed27951e438"
+     "state_hash": "1435e094a63a57c4"
     }
    },
    "compared_with_reference_engine": {
     "steps": 475396,
     "reference_steps": 475396,
-    "state_hash": "3230d4d3275e119d",
-    "reference_state_hash": "3230d4d3275e119d",
+    "state_hash": "889dd9dc9681d688",
+    "reference_state_hash": "889dd9dc9681d688",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 191,
     "source_instructions_translated": 164838,
@@ -1388,7 +1388,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.19
+    "seconds_incidental": 0.1
    },
    "pendulum": {
     "exit": 0,
@@ -1397,7 +1397,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 1.48,
+    "seconds_incidental": 0.91,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1410,14 +1410,14 @@
      "fast_instructions": 202677,
      "source_instructions_left_to_reference": 471,
      "stopped_by_fuel": false,
-     "state_hash": "55509326a59498da"
+     "state_hash": "2e8fe6538ab5349b"
     }
    },
    "compared_with_reference_engine": {
     "steps": 959308337,
     "reference_steps": 959308337,
-    "state_hash": "457e519efd0142ae",
-    "reference_state_hash": "457e519efd0142ae",
+    "state_hash": "8115e8d9cdfbda34",
+    "reference_state_hash": "8115e8d9cdfbda34",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 471,
     "source_instructions_translated": 384932,
@@ -1437,7 +1437,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 14,
-    "seconds_incidental": 0.15
+    "seconds_incidental": 0.09
    },
    "pendulum": {
     "exit": 0,
@@ -1446,7 +1446,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 14,
-    "seconds_incidental": 0.35,
+    "seconds_incidental": 0.2,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1459,14 +1459,14 @@
      "fast_instructions": 152104,
      "source_instructions_left_to_reference": 306,
      "stopped_by_fuel": false,
-     "state_hash": "b99106500fa76a15"
+     "state_hash": "404d76dd406f7398"
     }
    },
    "compared_with_reference_engine": {
     "steps": 90920102,
     "reference_steps": 90920102,
-    "state_hash": "7f4c7ba2b0e2c960",
-    "reference_state_hash": "7f4c7ba2b0e2c960",
+    "state_hash": "d2a9cee7695eb311",
+    "reference_state_hash": "d2a9cee7695eb311",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 306,
     "source_instructions_translated": 289983,
@@ -1486,7 +1486,7 @@
     "stderr_bytes": 135,
     "stderr_sha256": "67b70c950031699e95253e3d852b6dc23ea0fd582b2acc26594cd5b6d75b3cf9",
     "files_in_work": 13,
-    "seconds_incidental": 0.07
+    "seconds_incidental": 0.06
    },
    "pendulum": {
     "exit": 1,
@@ -1495,7 +1495,7 @@
     "stderr_bytes": 135,
     "stderr_sha256": "67b70c950031699e95253e3d852b6dc23ea0fd582b2acc26594cd5b6d75b3cf9",
     "files_in_work": 13,
-    "seconds_incidental": 0.13,
+    "seconds_incidental": 0.08,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1508,14 +1508,14 @@
      "fast_instructions": 87638,
      "source_instructions_left_to_reference": 200,
      "stopped_by_fuel": false,
-     "state_hash": "0c1a259d6ccfdf1e"
+     "state_hash": "4061c128e03aa50f"
     }
    },
    "compared_with_reference_engine": {
     "steps": 448534,
     "reference_steps": 448534,
-    "state_hash": "ccf52d29c6cd93d4",
-    "reference_state_hash": "ccf52d29c6cd93d4",
+    "state_hash": "3ada3a3a2bea1d44",
+    "reference_state_hash": "3ada3a3a2bea1d44",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 200,
     "source_instructions_translated": 167305,
@@ -1535,7 +1535,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.09
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -1544,7 +1544,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.14,
+    "seconds_incidental": 0.08,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1557,14 +1557,14 @@
      "fast_instructions": 132168,
      "source_instructions_left_to_reference": 276,
      "stopped_by_fuel": false,
-     "state_hash": "1282a43733369d1e"
+     "state_hash": "2b55e2225c0a1643"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1070612,
     "reference_steps": 1070612,
-    "state_hash": "c41b4d1c53551ae7",
-    "reference_state_hash": "c41b4d1c53551ae7",
+    "state_hash": "1e8e13cd66682ddc",
+    "reference_state_hash": "1e8e13cd66682ddc",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 276,
     "source_instructions_translated": 253019,
@@ -1584,7 +1584,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.14
+    "seconds_incidental": 0.09
    },
    "pendulum": {
     "exit": 0,
@@ -1593,7 +1593,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.53,
+    "seconds_incidental": 0.34,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1606,14 +1606,14 @@
      "fast_instructions": 140298,
      "source_instructions_left_to_reference": 307,
      "stopped_by_fuel": false,
-     "state_hash": "d7abec4d62a4059d"
+     "state_hash": "714f26269c773ec2"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1456479109,
     "reference_steps": 1456479109,
-    "state_hash": "70d15abfbdee9434",
-    "reference_state_hash": "70d15abfbdee9434",
+    "state_hash": "b7d8806ca345d2fd",
+    "reference_state_hash": "b7d8806ca345d2fd",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 307,
     "source_instructions_translated": 252302,
@@ -1633,7 +1633,7 @@
     "stderr_bytes": 95,
     "stderr_sha256": "45f47ef1bb2b633c3e7b439137da9e0230fe9d9a2af182e4f972af946ea3531f",
     "files_in_work": 13,
-    "seconds_incidental": 0.06
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 1,
@@ -1642,7 +1642,7 @@
     "stderr_bytes": 95,
     "stderr_sha256": "45f47ef1bb2b633c3e7b439137da9e0230fe9d9a2af182e4f972af946ea3531f",
     "files_in_work": 13,
-    "seconds_incidental": 0.11,
+    "seconds_incidental": 0.05,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1655,14 +1655,14 @@
      "fast_instructions": 83589,
      "source_instructions_left_to_reference": 139,
      "stopped_by_fuel": false,
-     "state_hash": "b554d27b87c11459"
+     "state_hash": "7b2895c9c9aecdfe"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2961206,
     "reference_steps": 2961206,
-    "state_hash": "bb361b49d6a2644e",
-    "reference_state_hash": "bb361b49d6a2644e",
+    "state_hash": "c9737281e40c9294",
+    "reference_state_hash": "c9737281e40c9294",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 139,
     "source_instructions_translated": 150279,
@@ -1682,7 +1682,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.07
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 0,
@@ -1691,7 +1691,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.12,
+    "seconds_incidental": 0.05,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1704,14 +1704,14 @@
      "fast_instructions": 90907,
      "source_instructions_left_to_reference": 172,
      "stopped_by_fuel": false,
-     "state_hash": "89b4de24704f16d5"
+     "state_hash": "81ff7857abccd377"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2633514,
     "reference_steps": 2633514,
-    "state_hash": "c7828cb0f1f5c63f",
-    "reference_state_hash": "c7828cb0f1f5c63f",
+    "state_hash": "3b0d0313965de888",
+    "reference_state_hash": "3b0d0313965de888",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 172,
     "source_instructions_translated": 164766,
@@ -1731,7 +1731,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.07
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 5,
@@ -1740,7 +1740,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.11,
+    "seconds_incidental": 0.06,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1753,14 +1753,14 @@
      "fast_instructions": 83431,
      "source_instructions_left_to_reference": 138,
      "stopped_by_fuel": false,
-     "state_hash": "b294da020e4f57c9"
+     "state_hash": "00275d217105d473"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2659525,
     "reference_steps": 2659525,
-    "state_hash": "a1a95b89a922e295",
-    "reference_state_hash": "a1a95b89a922e295",
+    "state_hash": "f5aa9f22c492e64c",
+    "reference_state_hash": "f5aa9f22c492e64c",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 138,
     "source_instructions_translated": 152347,
@@ -1780,7 +1780,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.11
+    "seconds_incidental": 0.06
    },
    "pendulum": {
     "exit": 0,
@@ -1789,7 +1789,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.49,
+    "seconds_incidental": 0.24,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -1802,14 +1802,14 @@
      "fast_instructions": 96346,
      "source_instructions_left_to_reference": 173,
      "stopped_by_fuel": false,
-     "state_hash": "bc656bb40714dee3"
+     "state_hash": "5485b5abb7ad4b5a"
     }
    },
    "compared_with_reference_engine": {
     "steps": 380786860,
     "reference_steps": 380786860,
-    "state_hash": "b864adb03b6d40cf",
-    "reference_state_hash": "b864adb03b6d40cf",
+    "state_hash": "3fc2ad9c640444f4",
+    "reference_state_hash": "3fc2ad9c640444f4",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 173,
     "source_instructions_translated": 175116,
@@ -1825,24 +1825,24 @@
    "wasmtime": {
     "exit": 0,
     "stdout_bytes": 519,
-    "stdout_sha256": "795276a3f8469c0fcc4d20a5834dae85ac778771295aedd8f0af952bbbac369d",
-    "stderr_bytes": 0,
-    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "files_in_work": 13,
-    "seconds_incidental": 0.42
-   },
-   "pendulum": {
-    "exit": 0,
-    "stdout_bytes": 519,
     "stdout_sha256": "1a35a74a4b8b8bf350ea821b502ac325b5a2bf12d785c62a5e66134370051def",
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.04,
+    "seconds_incidental": 0.2
+   },
+   "pendulum": {
+    "exit": 0,
+    "stdout_bytes": 519,
+    "stdout_sha256": "70619aee30599fe23640b27146f04d2c9e5cf998aa4798aa9b4e0f9dff63f230",
+    "stderr_bytes": 0,
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "files_in_work": 13,
+    "seconds_incidental": 1.03,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 2049961834,
+     "steps": 2049961919,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 463,
@@ -1851,21 +1851,21 @@
      "fast_instructions": 46585,
      "source_instructions_left_to_reference": 110,
      "stopped_by_fuel": false,
-     "state_hash": "2c2e9dd6892074a1"
+     "state_hash": "e6a137b7543fe9aa"
     }
    },
    "compared_with_reference_engine": {
     "steps": 2049964395,
     "reference_steps": 2049964395,
-    "state_hash": "4a318714694a61f3",
-    "reference_state_hash": "4a318714694a61f3",
+    "state_hash": "9bbfd2118535fed5",
+    "reference_state_hash": "9bbfd2118535fed5",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 110,
     "source_instructions_translated": 86816,
     "steps_equal": true,
     "state_equal": true
    },
-   "status": "mismatch",
+   "status": "oracle-not-deterministic",
    "differs_in": [
     "stdout"
    ]
@@ -1880,7 +1880,7 @@
     "stderr_bytes": 151,
     "stderr_sha256": "e2d44b8fd89ec1dffebb8448aab5b77bf754267c429272a0e8818532e1a70272",
     "files_in_work": 13,
-    "seconds_incidental": 0.05
+    "seconds_incidental": 0.03
    },
    "pendulum": {
     "exit": 1,
@@ -1889,11 +1889,11 @@
     "stderr_bytes": 151,
     "stderr_sha256": "e2d44b8fd89ec1dffebb8448aab5b77bf754267c429272a0e8818532e1a70272",
     "files_in_work": 13,
-    "seconds_incidental": 0.05,
+    "seconds_incidental": 0.03,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 1319331,
+     "steps": 1316525,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 398,
@@ -1902,14 +1902,14 @@
      "fast_instructions": 40798,
      "source_instructions_left_to_reference": 89,
      "stopped_by_fuel": false,
-     "state_hash": "6d54692bb6477d01"
+     "state_hash": "9223842590440047"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1317510,
     "reference_steps": 1317510,
-    "state_hash": "2231877ff8798490",
-    "reference_state_hash": "2231877ff8798490",
+    "state_hash": "d667da848d5ef8fe",
+    "reference_state_hash": "d667da848d5ef8fe",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 89,
     "source_instructions_translated": 75745,
@@ -1929,7 +1929,7 @@
     "stderr_bytes": 148,
     "stderr_sha256": "4db3694baaab02ca9eb8b037f0cacbd443fc50d6a31691ada51613696aa36aaf",
     "files_in_work": 14,
-    "seconds_incidental": 0.08
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 1,
@@ -1938,11 +1938,11 @@
     "stderr_bytes": 148,
     "stderr_sha256": "4db3694baaab02ca9eb8b037f0cacbd443fc50d6a31691ada51613696aa36aaf",
     "files_in_work": 14,
-    "seconds_incidental": 0.07,
+    "seconds_incidental": 0.03,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 1625221,
+     "steps": 1628730,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 410,
@@ -1951,14 +1951,14 @@
      "fast_instructions": 40618,
      "source_instructions_left_to_reference": 88,
      "stopped_by_fuel": false,
-     "state_hash": "b0a82730bf192c3b"
+     "state_hash": "cb0844819ffd0216"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1630836,
     "reference_steps": 1630836,
-    "state_hash": "1756b806f1af9131",
-    "reference_state_hash": "1756b806f1af9131",
+    "state_hash": "52b7bac19dbc6659",
+    "reference_state_hash": "52b7bac19dbc6659",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 88,
     "source_instructions_translated": 74942,
@@ -1978,7 +1978,7 @@
     "stderr_bytes": 10,
     "stderr_sha256": "272537450a808cf739a0a1ff9f5301ad60f1cd8544643363f0288ec56400f31d",
     "files_in_work": 13,
-    "seconds_incidental": 0.05
+    "seconds_incidental": 0.03
    },
    "pendulum": {
     "exit": 3,
@@ -1987,11 +1987,11 @@
     "stderr_bytes": 10,
     "stderr_sha256": "272537450a808cf739a0a1ff9f5301ad60f1cd8544643363f0288ec56400f31d",
     "files_in_work": 13,
-    "seconds_incidental": 0.05,
+    "seconds_incidental": 0.04,
     "timeout": false,
     "stats": {
      "engine": "fast",
-     "steps": 456926,
+     "steps": 454848,
      "dispatch": "goto",
      "fusion": true,
      "functions_translated": 289,
@@ -2000,14 +2000,14 @@
      "fast_instructions": 35242,
      "source_instructions_left_to_reference": 92,
      "stopped_by_fuel": false,
-     "state_hash": "a2d56cda4dcbe8ec"
+     "state_hash": "ca11d2141bfa46a2"
     }
    },
    "compared_with_reference_engine": {
     "steps": 455764,
     "reference_steps": 455764,
-    "state_hash": "e6ae0c98f8c2df36",
-    "reference_state_hash": "e6ae0c98f8c2df36",
+    "state_hash": "3884c0b91dd452b2",
+    "reference_state_hash": "3884c0b91dd452b2",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 92,
     "source_instructions_translated": 65694,
@@ -2027,7 +2027,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.1
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -2036,7 +2036,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.09,
+    "seconds_incidental": 0.05,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -2049,14 +2049,14 @@
      "fast_instructions": 69323,
      "source_instructions_left_to_reference": 4,
      "stopped_by_fuel": false,
-     "state_hash": "b7f84cf3f0006fb6"
+     "state_hash": "376cf28e492fda1b"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1017495,
     "reference_steps": 1017495,
-    "state_hash": "b7f84cf3f0006fb6",
-    "reference_state_hash": "b7f84cf3f0006fb6",
+    "state_hash": "376cf28e492fda1b",
+    "reference_state_hash": "376cf28e492fda1b",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 4,
     "source_instructions_translated": 126724,
@@ -2076,7 +2076,7 @@
     "stderr_bytes": 15483,
     "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
     "files_in_work": 14,
-    "seconds_incidental": 0.15
+    "seconds_incidental": 0.07
    },
    "pendulum": {
     "exit": 0,
@@ -2085,7 +2085,7 @@
     "stderr_bytes": 15483,
     "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
     "files_in_work": 14,
-    "seconds_incidental": 0.15,
+    "seconds_incidental": 0.09,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -2098,14 +2098,14 @@
      "fast_instructions": 70101,
      "source_instructions_left_to_reference": 4,
      "stopped_by_fuel": false,
-     "state_hash": "5dbb8afa03063edd"
+     "state_hash": "0f8b96d10e0be0e3"
     }
    },
    "compared_with_reference_engine": {
     "steps": 4930580,
     "reference_steps": 4930580,
-    "state_hash": "5dbb8afa03063edd",
-    "reference_state_hash": "5dbb8afa03063edd",
+    "state_hash": "0f8b96d10e0be0e3",
+    "reference_state_hash": "0f8b96d10e0be0e3",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 4,
     "source_instructions_translated": 128220,
@@ -2125,7 +2125,7 @@
     "stderr_bytes": 127,
     "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
     "files_in_work": 13,
-    "seconds_incidental": 0.06
+    "seconds_incidental": 0.03
    },
    "pendulum": {
     "exit": 1,
@@ -2134,7 +2134,7 @@
     "stderr_bytes": 127,
     "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
     "files_in_work": 13,
-    "seconds_incidental": 0.08,
+    "seconds_incidental": 0.04,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -2147,14 +2147,14 @@
      "fast_instructions": 46545,
      "source_instructions_left_to_reference": 4,
      "stopped_by_fuel": false,
-     "state_hash": "079a9b3a0d891857"
+     "state_hash": "d256ca6501459d20"
     }
    },
    "compared_with_reference_engine": {
     "steps": 584589,
     "reference_steps": 584589,
-    "state_hash": "079a9b3a0d891857",
-    "reference_state_hash": "079a9b3a0d891857",
+    "state_hash": "d256ca6501459d20",
+    "reference_state_hash": "d256ca6501459d20",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 4,
     "source_instructions_translated": 81409,
@@ -2174,7 +2174,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.09
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 0,
@@ -2183,7 +2183,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.05,
+    "seconds_incidental": 0.03,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -2196,14 +2196,14 @@
      "fast_instructions": 28117,
      "source_instructions_left_to_reference": 4,
      "stopped_by_fuel": false,
-     "state_hash": "2b092f726fa7cb9e"
+     "state_hash": "c3aae352b0b82240"
     }
    },
    "compared_with_reference_engine": {
     "steps": 1095638,
     "reference_steps": 1095638,
-    "state_hash": "1de1d669ebb6b829",
-    "reference_state_hash": "1de1d669ebb6b829",
+    "state_hash": "912032b412b97b33",
+    "reference_state_hash": "912032b412b97b33",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 4,
     "source_instructions_translated": 52788,
@@ -2223,7 +2223,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.09
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -2232,7 +2232,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.07,
+    "seconds_incidental": 0.04,
     "timeout": false,
     "stats": {
      "engine": "fast",
@@ -2245,14 +2245,14 @@
      "fast_instructions": 49158,
      "source_instructions_left_to_reference": 4,
      "stopped_by_fuel": false,
-     "state_hash": "253268865039c96b"
+     "state_hash": "793a69c1285fbd7b"
     }
    },
    "compared_with_reference_engine": {
     "steps": 934384,
     "reference_steps": 934384,
-    "state_hash": "253268865039c96b",
-    "reference_state_hash": "253268865039c96b",
+    "state_hash": "793a69c1285fbd7b",
+    "reference_state_hash": "793a69c1285fbd7b",
     "output_differs_in": [],
     "source_instructions_left_to_reference": 4,
     "source_instructions_translated": 95696,
