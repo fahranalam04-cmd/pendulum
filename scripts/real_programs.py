@@ -161,6 +161,10 @@ def main() -> int:
     unusable = 0
     steps_equal = steps_unequal = states_equal = engines_differ = 0
     for inv in invocations:
+        # Not a timed run: give way to anything that holds the benchmark lock.
+        lock = os.environ.get("PENDULUM_BENCH_LOCK_DIR")
+        while lock and os.path.isdir(lock):
+            time.sleep(15)
         wasm = realprog / MANIFEST["programs"][inv["program"]]["wasm"]
         if not wasm.exists():
             rows.append({"id": inv["id"], "program": inv["program"], "status": "program-missing"})

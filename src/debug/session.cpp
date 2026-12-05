@@ -388,7 +388,10 @@ void Session::restore(std::size_t k) {
     ++t;
   }
   store_.total_table_elems = total_elems;
-  store_.exns.resize(c.exns->size());
+  // Exception objects are only ever appended, so equal counts mean equal
+  // contents; otherwise take the checkpoint's (a restore can go forwards).
+  if (store_.exns.size() > c.exns->size()) store_.exns.resize(c.exns->size());
+  else if (store_.exns.size() < c.exns->size()) store_.exns = *c.exns;
   std::size_t e = 0, d = 0;
   for (auto& inst : store_.instances) {
     for (ElemInst& elem : inst->elems) {

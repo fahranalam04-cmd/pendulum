@@ -107,6 +107,19 @@ def low_priority_kwargs() -> dict:
     return {"preexec_fn": lambda: os.nice(10)}
 
 
+def yield_to_benchmarks() -> None:
+    """Waits while a benchmark holds the machine's lock. This campaign is not
+    timed, so it gives way to anything that is. The lock is a directory;
+    PENDULUM_BENCH_LOCK_DIR names it (unset: there is no such lock)."""
+    lock = os.environ.get("PENDULUM_BENCH_LOCK_DIR")
+    waited = False
+    while lock and os.path.isdir(lock):
+        if not waited:
+            print("  a benchmark holds the lock; pausing", flush=True)
+            waited = True
+        time.sleep(15)
+
+
 def child(cmd, stdin: bytes | None = None):
     """Run a child at low priority. Returns (returncode or None on timeout, stdout, seconds)."""
     t0 = time.perf_counter()
@@ -423,6 +436,7 @@ class Campaign:
         batch = self.args.jobs * 8
         with ThreadPoolExecutor(self.args.jobs) as ex:
             while not self.stop and (limit is None or seed - self.args.seed_start < limit):
+                yield_to_benchmarks()
                 n = batch if limit is None else min(batch, limit - (seed - self.args.seed_start))
                 list(ex.map(self.one, range(seed, seed + n)))
                 seed += n
