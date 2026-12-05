@@ -193,6 +193,18 @@ def summarise(values: list[float]) -> dict:
     return {"median": statistics.median(values), "min": min(values), "max": max(values), "runs": values}
 
 
+def find_on_path(name: str) -> str | None:
+    """Finds a script on PATH by its exact file name. shutil.which() is not
+    used: on Windows it only finds names whose extension is in PATHEXT, so it
+    never finds a `.sh` file, and the first version of this harness therefore
+    ran without the lock while saying nothing."""
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        cand = pathlib.Path(d) / name
+        if d and cand.is_file():
+            return str(cand)
+    return None
+
+
 def cpu_load() -> float | None:
     """The machine's CPU load in percent, averaged over all logical CPUs, as
     the operating system reports it at this moment; None if unknown. Sampled
@@ -274,6 +286,8 @@ def main() -> int:
     ap.add_argument("--only-workloads")
     ap.add_argument("--runs", type=int, default=RUNS, help="for trial runs only; the report requires the fixed number")
     ap.add_argument("--report")
+    ap.add_argument("--allow-unlocked", action="store_true",
+                    help="run without with-bench-lock.sh (for machines that have no such lock)")
     ap.add_argument("--max-load", type=float, default=SPEC["procedure"]["quiet_machine"]["max_cpu_load_percent"],
                     help="start only when the machine's CPU load over 30 s is below this percentage")
     ap.add_argument("--quiet-wait-hours", type=float, default=SPEC["procedure"]["quiet_machine"]["give_up_after_hours"],
@@ -281,7 +295,10 @@ def main() -> int:
     args = ap.parse_args()
 
     # Serialise with every other benchmark on the machine.
-    lock = shutil.which("with-bench-lock.sh")
+    lock = find_on_path("with-bench-lock.sh")
+    if not lock and not args.allow_unlocked:
+        sys.exit("with-bench-lock.sh is not on PATH. Every timed run must hold the machine's benchmark lock; "
+                 "pass --allow-unlocked only where no such lock exists (the report will say so).")
     if not os.environ.get("PENDULUM_BENCH_QUIET"):
         # Before taking the lock, so that waiting does not hold up anyone else.
         os.environ["PENDULUM_BENCH_QUIET"] = json.dumps(wait_for_quiet(args.max_load, args.quiet_wait_hours))

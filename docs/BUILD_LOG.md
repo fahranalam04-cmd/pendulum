@@ -313,3 +313,14 @@ falls on all of them; it waits for the machine's CPU load to drop below 15%
 before starting and says so in the report if it gives up waiting; and it
 records the load between rounds. The discarded run's numbers are not used
 anywhere.
+
+**A complete, quiet, five-run measurement was thrown away because it had not
+held the lock.** The harness re-executes itself under `with-bench-lock.sh`,
+which it looked for with Python's `shutil.which`. On Windows that function
+only finds names whose extension is in `PATHEXT`, so it never finds a `.sh`
+file; it returned nothing, and the harness's "if there is a lock, take it"
+quietly became "run without it". The report's own meta block said
+`ran_under_bench_lock: false`, which is how it was noticed, after the run.
+The harness now looks the file up by name, refuses to run without it unless
+told to, and the measurement was repeated. The lesson is the same as the
+SQLite one: a check that can silently not happen is not a check.
