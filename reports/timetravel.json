@@ -1,0 +1,1185 @@
+{
+ "property": {
+  "meta": {
+   "date": "2026-12-05T07:33:03+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck --trials 10000"
+  },
+  "trials": 10146,
+  "mismatches": 0,
+  "modules": 1031,
+  "modules_with_trials": 849,
+  "steps_forward": 843526018,
+  "steps_gone_back": 1102294421,
+  "checkpoints": 469096,
+  "host_calls_logged": 211,
+  "by_kind": {
+   "generated": {
+    "trials": 10104,
+    "mismatches": 0
+   },
+   "wasi": {
+    "trials": 42,
+    "mismatches": 0
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": null,
+  "wall_seconds": 33.2,
+  "problems": [],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed."
+ },
+ "control:dirty-page-not-tracked": {
+  "meta": {
+   "date": "2026-12-05T07:33:04+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant dirty-page-not-tracked --label control:dirty-page-not-tracked"
+  },
+  "trials": 372,
+  "mismatches": 1,
+  "modules": 34,
+  "modules_with_trials": 32,
+  "steps_forward": 13296172,
+  "steps_gone_back": 6351591,
+  "checkpoints": 14779,
+  "host_calls_logged": 23,
+  "by_kind": {
+   "generated": {
+    "trials": 360,
+    "mismatches": 0
+   },
+   "wasi": {
+    "trials": 12,
+    "mismatches": 1
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": "dirty-page-not-tracked",
+  "wall_seconds": 1.4,
+  "problems": [
+   {
+    "what": "sqlite-dump",
+    "mismatches": 1,
+    "trials": 6
+   }
+  ],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "detected": true,
+  "modules_until_detected": 2
+ },
+ "control:host-writes-not-logged": {
+  "meta": {
+   "date": "2026-12-05T07:33:06+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "a00fecc666f66187f2702366e9b3f8625fa1e48a",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant host-writes-not-logged --label control:host-writes-not-logged"
+  },
+  "trials": 366,
+  "mismatches": 6,
+  "modules": 33,
+  "modules_with_trials": 31,
+  "steps_forward": 12227138,
+  "steps_gone_back": 5683468,
+  "checkpoints": 13709,
+  "host_calls_logged": 11,
+  "by_kind": {
+   "generated": {
+    "trials": 360,
+    "mismatches": 0
+   },
+   "wasi": {
+    "trials": 6,
+    "mismatches": 6
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": "host-writes-not-logged",
+  "wall_seconds": 1.2,
+  "problems": [
+   {
+    "what": "sqlite-inline",
+    "mismatches": 6,
+    "trials": 6
+   }
+  ],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "detected": true,
+  "modules_until_detected": 1
+ },
+ "debugger_on_sqlite": {
+  "meta": {
+   "date": "2026-12-05T07:40:39+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "3cffdcf69638f036ca186cef0f959ba1347a70f4",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py debugger --pendulum build/pendulum"
+  },
+  "exit_code": 0,
+  "last_write_answered": true,
+  "transcript": [
+   "pendulum debugger: recording, 2316 functions; type help for commands",
+   "step 0: _start+0  block",
+   "(pendulum) break sqlite3_step",
+   "breakpoint 1 at sqlite3_step+0  global.get",
+   "(pendulum) continue",
+   "breakpoint",
+   "step 336428: sqlite3_step+0  global.get",
+   "(pendulum) continue",
+   "breakpoint",
+   "step 456763: sqlite3_step+0  global.get",
+   "(pendulum) x 0x47fb8 16",
+   "00047fb8  88 7c 03 00 8c 7c 03 00 00 00 00 00 88 e7 00 00  |.|...|..........|",
+   "(pendulum) last-write 0x47fb8 4",
+   "0x47fb8 was last written at step 382823 by sqlite3VdbeCreate+85  i32.store",
+   "step 382824: sqlite3VdbeCreate+86  local.get",
+   "(pendulum) backtrace",
+   "#0  sqlite3VdbeCreate+86  local.get",
+   "#1  sqlite3GetVdbe+17  call",
+   "#2  sqlite3StartTable+482  call",
+   "#3  yy_reduce+377  call",
+   "#4  sqlite3RunParser+954  call",
+   "#5  sqlite3Prepare+271  call",
+   "#6  sqlite3LockAndPrepare+62  call",
+   "#7  sqlite3_prepare_v2+7  call",
+   "#8  shell_exec+130  call",
+   "#9  runOneSqlLine+71  call",
+   "#10  main+3021  call",
+   "#11  __main_void+44  call",
+   "#12  _start+13  call",
+   "(pendulum) x 0x47fb8 16",
+   "00047fb8  88 7c 03 00 61 00 00 00 48 00 00 00 00 00 00 00  |.|..a...H.......|",
+   "(pendulum) reverse-finish",
+   "step 382572: sqlite3GetVdbe+17  call",
+   "(pendulum) continue",
+   "breakpoint",
+   "step 456763: sqlite3_step+0  global.get",
+   "(pendulum) finish",
+   "breakpoint",
+   "step 536055: sqlite3_step+0  global.get",
+   "(pendulum) reverse-continue",
+   "breakpoint",
+   "step 456763: sqlite3_step+0  global.get",
+   "(pendulum) info",
+   "step 456763, in the past; 9 host calls recorded, 1 checkpoints, 1 breakpoints; state 94b69e2605a70c0c"
+  ]
+ },
+ "control-generated-modules-only:dirty-page-not-tracked": {
+  "meta": {
+   "date": "2026-12-05T07:36:00+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "dfe2452800eb48c6251c30bc195efa2a9c0a6f50",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --jobs 3 --plant dirty-page-not-tracked --label control-generated-modules-only:dirty-page-not-tracked"
+  },
+  "trials": 20220,
+  "mismatches": 0,
+  "modules": 2048,
+  "modules_with_trials": 1685,
+  "steps_forward": 582086003,
+  "steps_gone_back": 295098253,
+  "checkpoints": 987530,
+  "host_calls_logged": 0,
+  "by_kind": {
+   "generated": {
+    "trials": 20220,
+    "mismatches": 0
+   },
+   "wasi": {
+    "trials": 0,
+    "mismatches": 0
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": "dirty-page-not-tracked",
+  "wall_seconds": 71.9,
+  "problems": [],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "detected": false,
+  "modules_until_detected": null
+ },
+ "determinism": {
+  "meta": {
+   "date": "2026-12-05T07:40:23+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "dfe2452800eb48c6251c30bc195efa2a9c0a6f50",
+   "git_dirty": true,
+   "command": "python scripts/timetravel.py determinism --pendulum build/pendulum"
+  },
+  "summary": {
+   "recorded_runs": 31,
+   "replayed_identically": 31,
+   "fewest_steps_sampled_in_a_run": 1100,
+   "programs": [
+    "cpython",
+    "lua",
+    "quickjs",
+    "sqlite",
+    "wasm-objdump",
+    "wasm2wat",
+    "wat2wasm"
+   ],
+   "runs_also_replayed_on_the_reference_engine": 21,
+   "what_identical_means": "the checksum of the whole state (hash_state: memories, globals, tables, thread) at every sampled step count, the number of sampled steps and the exit code are all equal to the recording's; the replay had no access to files, arguments or environment"
+  },
+  "runs": [
+   {
+    "id": "py-version",
+    "program": "cpython",
+    "steps": 103250912,
+    "exit_code": 0,
+    "hash_every_steps": 93864,
+    "steps_sampled": 1101,
+    "host_calls_logged": 127,
+    "log_bytes": 107369,
+    "checkpoints": 26,
+    "checkpoint_bytes": 21279218,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-json",
+    "program": "cpython",
+    "steps": 1219789919,
+    "exit_code": 0,
+    "hash_every_steps": 1108900,
+    "steps_sampled": 1100,
+    "host_calls_logged": 384,
+    "log_bytes": 530713,
+    "checkpoints": 305,
+    "checkpoint_bytes": 201734969,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 13.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-hashlib",
+    "program": "cpython",
+    "steps": 700056377,
+    "exit_code": 0,
+    "hash_every_steps": 636414,
+    "steps_sampled": 1101,
+    "host_calls_logged": 160,
+    "log_bytes": 129276,
+    "checkpoints": 176,
+    "checkpoint_bytes": 35101916,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 11.4,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-decimal",
+    "program": "cpython",
+    "steps": 1820814227,
+    "exit_code": 0,
+    "hash_every_steps": 1655286,
+    "steps_sampled": 1100,
+    "host_calls_logged": 394,
+    "log_bytes": 814547,
+    "checkpoints": 456,
+    "checkpoint_bytes": 321851228,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 17.0,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-bigint",
+    "program": "cpython",
+    "steps": 2535038202,
+    "exit_code": 1,
+    "hash_every_steps": 2304579,
+    "steps_sampled": 1101,
+    "host_calls_logged": 627,
+    "log_bytes": 964110,
+    "checkpoints": 634,
+    "checkpoint_bytes": 478619282,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 18.4,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-float",
+    "program": "cpython",
+    "steps": 573898139,
+    "exit_code": 0,
+    "hash_every_steps": 521725,
+    "steps_sampled": 1101,
+    "host_calls_logged": 127,
+    "log_bytes": 107581,
+    "checkpoints": 144,
+    "checkpoint_bytes": 26702892,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 11.0,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 12.6,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-binary-stdout",
+    "program": "cpython",
+    "steps": 103426546,
+    "exit_code": 0,
+    "hash_every_steps": 94024,
+    "steps_sampled": 1101,
+    "host_calls_logged": 128,
+    "log_bytes": 107532,
+    "checkpoints": 26,
+    "checkpoint_bytes": 21200526,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.5,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.6,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-files",
+    "program": "cpython",
+    "steps": 109159054,
+    "exit_code": 0,
+    "hash_every_steps": 99235,
+    "steps_sampled": 1101,
+    "host_calls_logged": 218,
+    "log_bytes": 557150,
+    "checkpoints": 28,
+    "checkpoint_bytes": 22921012,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 11.7,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.7,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-uncaught-exception",
+    "program": "cpython",
+    "steps": 2529574582,
+    "exit_code": 1,
+    "hash_every_steps": 2299613,
+    "steps_sampled": 1101,
+    "host_calls_logged": 664,
+    "log_bytes": 1374518,
+    "checkpoints": 633,
+    "checkpoint_bytes": 479277065,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 14.9,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-exit-code",
+    "program": "cpython",
+    "steps": 103093294,
+    "exit_code": 7,
+    "hash_every_steps": 93721,
+    "steps_sampled": 1101,
+    "host_calls_logged": 128,
+    "log_bytes": 107397,
+    "checkpoints": 26,
+    "checkpoint_bytes": 21522446,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 7,
+      "stdout_bytes": 0,
+      "seconds_incidental": 9.8,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 7,
+      "stdout_bytes": 0,
+      "seconds_incidental": 9.9,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-stdlib-mix",
+    "program": "cpython",
+    "steps": 2364195515,
+    "exit_code": 0,
+    "hash_every_steps": 2149269,
+    "steps_sampled": 1100,
+    "host_calls_logged": 503,
+    "log_bytes": 1033065,
+    "checkpoints": 592,
+    "checkpoint_bytes": 415519268,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 16.5,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "py-sieve",
+    "program": "cpython",
+    "steps": 1342960214,
+    "exit_code": 0,
+    "hash_every_steps": 1220873,
+    "steps_sampled": 1100,
+    "host_calls_logged": 127,
+    "log_bytes": 107572,
+    "checkpoints": 336,
+    "checkpoint_bytes": 44497612,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 10.5,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "sqlite-inline",
+    "program": "sqlite",
+    "steps": 475396,
+    "exit_code": 0,
+    "hash_every_steps": 432,
+    "steps_sampled": 1101,
+    "host_calls_logged": 13,
+    "log_bytes": 2034,
+    "checkpoints": 1,
+    "checkpoint_bytes": 160169,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "sqlite-queries",
+    "program": "sqlite",
+    "steps": 959308337,
+    "exit_code": 0,
+    "hash_every_steps": 872098,
+    "steps_sampled": 1101,
+    "host_calls_logged": 31,
+    "log_bytes": 7443,
+    "checkpoints": 240,
+    "checkpoint_bytes": 49539928,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 1.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "sqlite-file-database",
+    "program": "sqlite",
+    "steps": 90920102,
+    "exit_code": 0,
+    "hash_every_steps": 82654,
+    "steps_sampled": 1101,
+    "host_calls_logged": 976,
+    "log_bytes": 123551,
+    "checkpoints": 23,
+    "checkpoint_bytes": 3769043,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.4,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.6,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "sqlite-error",
+    "program": "sqlite",
+    "steps": 448534,
+    "exit_code": 1,
+    "hash_every_steps": 407,
+    "steps_sampled": 1103,
+    "host_calls_logged": 15,
+    "log_bytes": 2293,
+    "checkpoints": 1,
+    "checkpoint_bytes": 160169,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1103,
+      "steps_sampled": 1103,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1103,
+      "steps_sampled": 1103,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "sqlite-dump",
+    "program": "sqlite",
+    "steps": 1070612,
+    "exit_code": 0,
+    "hash_every_steps": 973,
+    "steps_sampled": 1101,
+    "host_calls_logged": 14,
+    "log_bytes": 2264,
+    "checkpoints": 1,
+    "checkpoint_bytes": 160169,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "qjs-program",
+    "program": "quickjs",
+    "steps": 1456479109,
+    "exit_code": 0,
+    "hash_every_steps": 1324071,
+    "steps_sampled": 1101,
+    "host_calls_logged": 32,
+    "log_bytes": 18122,
+    "checkpoints": 365,
+    "checkpoint_bytes": 13744153,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 1.0,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "qjs-uncaught-exception",
+    "program": "quickjs",
+    "steps": 2961206,
+    "exit_code": 1,
+    "hash_every_steps": 2692,
+    "steps_sampled": 1101,
+    "host_calls_logged": 20,
+    "log_bytes": 19015,
+    "checkpoints": 1,
+    "checkpoint_bytes": 139669,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.7,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.6,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "qjs-eval",
+    "program": "quickjs",
+    "steps": 2633514,
+    "exit_code": 0,
+    "hash_every_steps": 2394,
+    "steps_sampled": 1101,
+    "host_calls_logged": 8,
+    "log_bytes": 1458,
+    "checkpoints": 1,
+    "checkpoint_bytes": 139669,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.7,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.6,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "qjs-std-files",
+    "program": "quickjs",
+    "steps": 2659525,
+    "exit_code": 5,
+    "hash_every_steps": 2417,
+    "steps_sampled": 1101,
+    "host_calls_logged": 25,
+    "log_bytes": 20057,
+    "checkpoints": 1,
+    "checkpoint_bytes": 139669,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 5,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.7,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 5,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.7,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "qjs-strings-sort",
+    "program": "quickjs",
+    "steps": 380786860,
+    "exit_code": 0,
+    "hash_every_steps": 346169,
+    "steps_sampled": 1101,
+    "host_calls_logged": 9,
+    "log_bytes": 1753,
+    "checkpoints": 96,
+    "checkpoint_bytes": 20981764,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 1.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 2.0,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "lua-program",
+    "program": "lua",
+    "steps": 2049958657,
+    "exit_code": 0,
+    "hash_every_steps": 1863602,
+    "steps_sampled": 1100,
+    "host_calls_logged": 32,
+    "log_bytes": 6624,
+    "checkpoints": 513,
+    "checkpoint_bytes": 609458425,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1100,
+      "steps_sampled": 1100,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 12.7,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "lua-coroutines",
+    "program": "lua",
+    "steps": 1316400,
+    "exit_code": 1,
+    "hash_every_steps": 1196,
+    "steps_sampled": 1101,
+    "host_calls_logged": 24,
+    "log_bytes": 4574,
+    "checkpoints": 1,
+    "checkpoint_bytes": 33069,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "lua-files-then-error",
+    "program": "lua",
+    "steps": 1628899,
+    "exit_code": 1,
+    "hash_every_steps": 1480,
+    "steps_sampled": 1101,
+    "host_calls_logged": 48,
+    "log_bytes": 10716,
+    "checkpoints": 1,
+    "checkpoint_bytes": 33069,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "lua-exit-code",
+    "program": "lua",
+    "steps": 453762,
+    "exit_code": 3,
+    "hash_every_steps": 412,
+    "steps_sampled": 1102,
+    "host_calls_logged": 10,
+    "log_bytes": 1615,
+    "checkpoints": 1,
+    "checkpoint_bytes": 33069,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1102,
+      "steps_sampled": 1102,
+      "exit_code": 3,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1102,
+      "steps_sampled": 1102,
+      "exit_code": 3,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.1,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "wabt-wat2wasm",
+    "program": "wat2wasm",
+    "steps": 1017495,
+    "exit_code": 0,
+    "hash_every_steps": 924,
+    "steps_sampled": 1102,
+    "host_calls_logged": 20,
+    "log_bytes": 5005,
+    "checkpoints": 1,
+    "checkpoint_bytes": 119153,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1102,
+      "steps_sampled": 1102,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1102,
+      "steps_sampled": 1102,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "wabt-wat2wasm-debug-names",
+    "program": "wat2wasm",
+    "steps": 4930580,
+    "exit_code": 0,
+    "hash_every_steps": 4482,
+    "steps_sampled": 1101,
+    "host_calls_logged": 9543,
+    "log_bytes": 1186044,
+    "checkpoints": 2,
+    "checkpoint_bytes": 194410,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.3,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.3,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "wabt-wat2wasm-type-error",
+    "program": "wat2wasm",
+    "steps": 584589,
+    "exit_code": 1,
+    "hash_every_steps": 531,
+    "steps_sampled": 1101,
+    "host_calls_logged": 17,
+    "log_bytes": 3681,
+    "checkpoints": 1,
+    "checkpoint_bytes": 119153,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.3,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "wabt-objdump",
+    "program": "wasm-objdump",
+    "steps": 1095638,
+    "exit_code": 0,
+    "hash_every_steps": 996,
+    "steps_sampled": 1101,
+    "host_calls_logged": 18,
+    "log_bytes": 3929,
+    "checkpoints": 1,
+    "checkpoint_bytes": 102753,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   },
+   {
+    "id": "wabt-wasm2wat",
+    "program": "wasm2wat",
+    "steps": 934384,
+    "exit_code": 0,
+    "hash_every_steps": 849,
+    "steps_sampled": 1101,
+    "host_calls_logged": 19,
+    "log_bytes": 3939,
+    "checkpoints": 1,
+    "checkpoint_bytes": 115053,
+    "replays": {
+     "fast": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     },
+     "reference": {
+      "identical": true,
+      "steps_with_equal_checksum": 1101,
+      "steps_sampled": 1101,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "seconds_incidental": 0.2,
+      "stderr_tail": ""
+     }
+    },
+    "ok": true
+   }
+  ]
+ }
+}
