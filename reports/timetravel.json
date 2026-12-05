@@ -1,21 +1,23 @@
 {
  "property": {
   "meta": {
-   "date": "2026-12-05T20:36:31+00:00",
+   "date": "2026-12-05T21:50:55+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck --trials 10000 --jobs 1"
+   "command": "python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck --trials 10000"
   },
   "trials": 10146,
   "mismatches": 0,
   "modules": 1031,
   "modules_with_trials": 849,
   "steps_forward": 843526018,
-  "steps_gone_back": 1102294421,
-  "checkpoints": 469096,
+  "steps_gone_back": 793073162,
+  "checkpoints": 218604,
+  "checkpoints_thinned": 283281,
+  "snapshots": 1750,
   "host_calls_logged": 211,
   "by_kind": {
    "generated": {
@@ -31,71 +33,75 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": null,
-  "wall_seconds": 118.5,
+  "wall_seconds": 29.5,
   "problems": [],
-  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed."
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed."
  },
  "control:dirty-page-not-tracked": {
   "meta": {
-   "date": "2026-12-05T20:36:37+00:00",
+   "date": "2026-12-05T21:51:36+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --jobs 1 --plant dirty-page-not-tracked --label control:dirty-page-not-tracked"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant dirty-page-not-tracked --label control:dirty-page-not-tracked"
   },
-  "trials": 372,
-  "mismatches": 1,
-  "modules": 34,
-  "modules_with_trials": 32,
-  "steps_forward": 13296172,
-  "steps_gone_back": 6351591,
-  "checkpoints": 14779,
-  "host_calls_logged": 23,
+  "trials": 402,
+  "mismatches": 6,
+  "modules": 39,
+  "modules_with_trials": 37,
+  "steps_forward": 573241959,
+  "steps_gone_back": 654073268,
+  "checkpoints": 9182,
+  "checkpoints_thinned": 13602,
+  "snapshots": 76,
+  "host_calls_logged": 211,
   "by_kind": {
    "generated": {
     "trials": 360,
     "mismatches": 0
    },
    "wasi": {
-    "trials": 12,
-    "mismatches": 1
+    "trials": 42,
+    "mismatches": 6
    }
   },
   "generator_revision": 4,
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "dirty-page-not-tracked",
-  "wall_seconds": 5.5,
+  "wall_seconds": 8.7,
   "problems": [
    {
-    "what": "sqlite-dump",
-    "mismatches": 1,
+    "what": "py-version",
+    "mismatches": 6,
     "trials": 6
    }
   ],
-  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed.",
   "detected": true,
-  "modules_until_detected": 2
+  "modules_until_detected": 7
  },
  "control:host-writes-not-logged": {
   "meta": {
-   "date": "2026-12-05T20:36:42+00:00",
+   "date": "2026-12-05T21:51:37+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --jobs 1 --plant host-writes-not-logged --label control:host-writes-not-logged"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant host-writes-not-logged --label control:host-writes-not-logged"
   },
   "trials": 366,
   "mismatches": 6,
   "modules": 33,
   "modules_with_trials": 31,
   "steps_forward": 12227138,
-  "steps_gone_back": 5683468,
-  "checkpoints": 13709,
+  "steps_gone_back": 7567518,
+  "checkpoints": 9161,
+  "checkpoints_thinned": 12289,
+  "snapshots": 69,
   "host_calls_logged": 11,
   "by_kind": {
    "generated": {
@@ -111,7 +117,7 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "host-writes-not-logged",
-  "wall_seconds": 4.8,
+  "wall_seconds": 1.1,
   "problems": [
    {
     "what": "sqlite-inline",
@@ -119,7 +125,7 @@
     "trials": 6
    }
   ],
-  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed.",
   "detected": true,
   "modules_until_detected": 1
  },
@@ -184,21 +190,23 @@
  },
  "control-generated-modules-only:dirty-page-not-tracked": {
   "meta": {
-   "date": "2026-12-05T20:40:30+00:00",
+   "date": "2026-12-05T21:52:40+00:00",
    "machine": "AMD64",
    "os": "Windows-10-10.0.19045-SP0",
    "python": "3.14.2",
-   "git_commit": "5e57008c47aed56ac8893764b309c6ad4e67aabe",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
    "git_dirty": false,
-   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --jobs 1 --plant dirty-page-not-tracked --label control-generated-modules-only:dirty-page-not-tracked"
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --plant dirty-page-not-tracked --label control-generated-modules-only:dirty-page-not-tracked"
   },
   "trials": 20220,
   "mismatches": 0,
   "modules": 2048,
   "modules_with_trials": 1685,
   "steps_forward": 582086003,
-  "steps_gone_back": 295098253,
-  "checkpoints": 987530,
+  "steps_gone_back": 298884187,
+  "checkpoints": 463158,
+  "checkpoints_thinned": 546207,
+  "snapshots": 3423,
   "host_calls_logged": 0,
   "by_kind": {
    "generated": {
@@ -214,9 +222,9 @@
   "seed_start": 700000,
   "trials_per_generated_module": 12,
   "planted_bug": "dirty-page-not-tracked",
-  "wall_seconds": 226.7,
+  "wall_seconds": 55.8,
   "problems": [],
-  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' are chosen at random per module; engines alternate by seed.",
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed.",
   "detected": false,
   "modules_until_detected": null
  },
@@ -1231,5 +1239,97 @@
     "ok": false
    }
   ]
+ },
+ "control:thinning-drops-pages": {
+  "meta": {
+   "date": "2026-12-05T21:50:57+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 10000 --plant thinning-drops-pages --label control:thinning-drops-pages"
+  },
+  "trials": 372,
+  "mismatches": 6,
+  "modules": 34,
+  "modules_with_trials": 32,
+  "steps_forward": 13296172,
+  "steps_gone_back": 9611466,
+  "checkpoints": 9165,
+  "checkpoints_thinned": 13360,
+  "snapshots": 70,
+  "host_calls_logged": 23,
+  "by_kind": {
+   "generated": {
+    "trials": 360,
+    "mismatches": 0
+   },
+   "wasi": {
+    "trials": 12,
+    "mismatches": 6
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": "thinning-drops-pages",
+  "wall_seconds": 1.8,
+  "problems": [
+   {
+    "what": "sqlite-dump",
+    "mismatches": 6,
+    "trials": 6
+   }
+  ],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed.",
+  "detected": true,
+  "modules_until_detected": 2
+ },
+ "control-generated-modules-only:thinning-drops-pages": {
+  "meta": {
+   "date": "2026-12-05T21:51:27+00:00",
+   "machine": "AMD64",
+   "os": "Windows-10-10.0.19045-SP0",
+   "python": "3.14.2",
+   "git_commit": "af1252fb832a8f1f846e7d6da0ce6e0bd2ed8f9e",
+   "git_dirty": false,
+   "command": "python scripts/timetravel.py property --ttcheck build-test/pendulum-ttcheck --trials 20000 --no-wasi --plant thinning-drops-pages --label control-generated-modules-only:thinning-drops-pages"
+  },
+  "trials": 11400,
+  "mismatches": 3,
+  "modules": 1152,
+  "modules_with_trials": 950,
+  "steps_forward": 318026006,
+  "steps_gone_back": 163030835,
+  "checkpoints": 245170,
+  "checkpoints_thinned": 313554,
+  "snapshots": 1954,
+  "host_calls_logged": 0,
+  "by_kind": {
+   "generated": {
+    "trials": 11400,
+    "mismatches": 3
+   },
+   "wasi": {
+    "trials": 0,
+    "mismatches": 0
+   }
+  },
+  "generator_revision": 4,
+  "seed_start": 700000,
+  "trials_per_generated_module": 12,
+  "planted_bug": "thinning-drops-pages",
+  "wall_seconds": 29.5,
+  "problems": [
+   {
+    "what": "seed 701136",
+    "mismatches": 3,
+    "trials": 12
+   }
+  ],
+  "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh instance, with no write tracking, checkpoints or log, is run forward to N - k; the two states are compared field by field and by checksum. Checkpoint intervals from 1 step to 'never' and a bound on checkpoint memory from none to 'thin everything' are chosen at random per module, and one position in six is pinned with a snapshot; engines alternate by seed.",
+  "detected": true,
+  "modules_until_detected": 1137
  }
 }
