@@ -419,7 +419,7 @@ How to read these numbers honestly:
   not an achievement, and this README shows a planted bug it cannot see. The
   claims this project is meant to be judged on are the real programs, the
   two engines agreeing step for step, speed against other interpreters, and
-  time travel, which is **not yet built**.
+  time travel.
 - The denominators are fixed in `conformance/pins.json` and re-derived on every
   run from the harness's own conversion; the run stops if they differ.
 - Assertions are judged by outcome class (rejected before instantiation,
