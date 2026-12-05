@@ -217,19 +217,23 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
   if (hashes) std::fclose(hashes);
   // Reverse-step latency: from random positions of the finished run, how
   // long "one step back" takes (restore the checkpoint before it, replay to
-  // it). Getting to each position is not part of the time.
+  // it). Getting to each position is timed separately, as a jump: where
+  // old checkpoints have been thinned out that is the long part.
   const u64 end_step = session.now();
-  std::vector<double> reverse_ms;
+  std::vector<double> reverse_ms, jump_ms;
   if (opt.reverse_samples && end.ended() && end.stop != Stop::Diverged && end_step > 0 && so.time_travel) {
     std::mt19937_64 rng(20261205);
     for (u64 i = 0; i < opt.reverse_samples; ++i) {
       const u64 at = 1 + rng() % end_step;
+      const auto j0 = std::chrono::steady_clock::now();
       session.run_to(at);
+      jump_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - j0).count());
       const auto t0 = std::chrono::steady_clock::now();
       session.run_to(at - 1);
       reverse_ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
     }
     std::sort(reverse_ms.begin(), reverse_ms.end());
+    std::sort(jump_ms.begin(), jump_ms.end());
     session.run();  // back to the end, so that what follows describes the whole run
   }
   if (!opt.record_file.empty() && !save_log(opt.record_file, session.log(), module_digest)) {
@@ -256,6 +260,8 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
         const std::size_t n = reverse_ms.size();
         std::fprintf(f, ", \"reverse_step_ms\": {\"samples\": %zu, \"median\": %.4f, \"p99\": %.4f, \"max\": %.4f}", n,
                      reverse_ms[n / 2], reverse_ms[std::min(n - 1, n * 99 / 100)], reverse_ms[n - 1]);
+        std::fprintf(f, ", \"jump_ms\": {\"samples\": %zu, \"median\": %.4f, \"p99\": %.4f, \"max\": %.4f}", n,
+                     jump_ms[n / 2], jump_ms[std::min(n - 1, n * 99 / 100)], jump_ms[n - 1]);
       }
       std::fprintf(f, "}\n");
       std::fclose(f);

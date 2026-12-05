@@ -53,7 +53,11 @@ ABLATION = {name: ["--engine", name]
 # The cost of time travel (gate G4): the fast engine as it normally runs, and
 # the same under a session that tracks writes, takes checkpoints and logs
 # host calls.
-TIMETRAVEL = {"plain": ["--engine", "fast"], "recording": ["--engine", "fast", "--session"]}
+# "recording" is a session as it is by default, checkpoint memory bounded;
+# "recording-unbounded" keeps every checkpoint (the only behaviour there was
+# when reports/timetravel_overhead.json was first measured).
+TIMETRAVEL = {"plain": ["--engine", "fast"], "recording": ["--engine", "fast", "--session"],
+              "recording-unbounded": ["--engine", "fast", "--session", "--checkpoint-budget", "0"]}
 REVERSE_SAMPLES = 200
 # Checkpoint intervals (steps) for the memory against latency trade-off; the
 # middle one is the session's default.
@@ -491,21 +495,32 @@ def main() -> int:
             "per_workload": {w: round(v, 4) for w, v in slow.items() if v},
             "geometric_mean": gm({w: v for w, v in slow.items() if v}),
         }
+        slow_u = {w: speedup(plain, "pendulum:recording-unbounded", w) for w in workloads}
+        summary["recording_slowdown_without_the_memory_bound"] = {
+            "per_workload": {w: round(v, 4) for w, v in slow_u.items() if v},
+            "geometric_mean": gm({w: v for w, v in slow_u.items() if v}),
+        }
         # One more recorded run of each workload, not timed as a whole, for
         # the sizes and for the latency of single reverse steps.
         details = {}
+        bounded = {}
         scratch = pathlib.Path(tempfile.mkdtemp(prefix="pendulum-tt-"))
         for wname, w in workloads.items():
             details[wname] = {}
-            for interval in INTERVALS:
+            # Every interval with no bound on checkpoint memory, then the
+            # default interval once more with the default bound.
+            for interval, budget in [(i, ["--checkpoint-budget", "0"]) for i in INTERVALS] + [(INTERVALS[1], [])]:
                 stats = scratch / f"{wname}-{interval}.json"
+                stats.unlink(missing_ok=True)
                 eng = Engine("detail", find_exe(args.pendulum), "map",
                              prefix=["run", "--engine", "fast", "--session", "--checkpoint-interval", str(interval),
-                                     "--stats", str(stats), "--reverse-samples", str(REVERSE_SAMPLES)],
+                                     *budget, "--stats", str(stats), "--reverse-samples", str(REVERSE_SAMPLES)],
                              dir_flag=lambda d: ["--dir", d + "::/"], env_flag=lambda k, v: ["--env", f"{k}={v}"])
                 r = run_once(eng, w, realprog)
+                into = details[wname] if budget else bounded
+                key = str(interval) if budget else wname
                 if r["status"] != "ok" or not stats.exists():
-                    details[wname][str(interval)] = {"status": r["status"]}
+                    into[key] = {"status": r["status"]}
                     continue
                 st = json.loads(stats.read_text(encoding="utf-8"))
                 millions = st["steps"] / 1e6
@@ -513,17 +528,28 @@ def main() -> int:
                     "steps": st["steps"], "checkpoints": st["checkpoints"], "checkpoint_bytes": st["checkpoint_bytes"],
                     "checkpoint_bytes_per_million_steps": round(st["checkpoint_bytes"] / millions) if millions else None,
                     "host_calls_logged": st["log_entries"], "log_bytes": st["log_bytes"],
-                    "reverse_step_ms": st.get("reverse_step_ms"),
+                    "checkpoint_budget_bytes": st["checkpoint_budget_bytes"],
+                    "checkpoints_thinned": st["checkpoints_thinned"],
+                    "reverse_step_ms": st.get("reverse_step_ms"), "jump_ms": st.get("jump_ms"),
                 }
-                details[wname][str(interval)] = d
+                into[key] = d
                 rs = st.get("reverse_step_ms") or {}
-                print(f"{wname:9} interval {interval:>10,}: {st['steps']:,} steps, {st['checkpoints']} checkpoints, "
-                      f"{d['checkpoint_bytes_per_million_steps']:,} bytes per million steps, "
-                      f"reverse step median {rs.get('median')} ms, 99th percentile {rs.get('p99')} ms", flush=True)
+                js = st.get("jump_ms") or {}
+                print(f"{wname:9} interval {interval:>10,}, budget {st['checkpoint_budget_bytes']:>11,}: "
+                      f"{st['steps']:,} steps, {st['checkpoints']} checkpoints ({st['checkpoints_thinned']} thinned), "
+                      f"{st['checkpoint_bytes']:,} bytes, reverse step median {rs.get('median')} ms, "
+                      f"99th percentile {rs.get('p99')} ms; jump median {js.get('median')} ms, "
+                      f"99th percentile {js.get('p99')} ms, slowest {js.get('max')} ms", flush=True)
             status("running", f"details for {wname}")
         shutil.rmtree(scratch, ignore_errors=True)
         summary["default_checkpoint_interval_steps"] = INTERVALS[1]
         summary["per_workload_by_checkpoint_interval"] = details
+        summary["per_workload_by_checkpoint_interval_note"] = "no bound on checkpoint memory (--checkpoint-budget 0)"
+        summary["per_workload_with_the_default_memory_bound"] = bounded
+        summary["jump_note"] = (f"jump_ms: the {REVERSE_SAMPLES} moves from one random position to the next that "
+                                "precede the timed reverse steps. Where checkpoints have been thinned out a jump "
+                                "replays from an older checkpoint, and leaves a checkpoint near where it lands, "
+                                "which is why the reverse step that follows is short either way")
         summary["reverse_step_note"] = (f"{REVERSE_SAMPLES} single reverse steps per workload, each from a random "
                                         "position of the finished run; the time is restoring the checkpoint before "
                                         "the position and replaying to one step short of it")
