@@ -426,4 +426,4 @@ workload's 8 billion steps, which is the plainest statement of the missing
 memory bound. The measurement sat in the queue for almost six hours behind
 another project's benchmark series; the harness's rule of looking at the load
 again once it holds the lock, and giving the lock back if the machine is
-busy, was used for real twice during that wait.
+busy, was used for real during that wait (at 02:11, when the other series restarted the moment the lock came free).
