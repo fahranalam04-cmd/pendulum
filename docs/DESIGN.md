@@ -596,8 +596,25 @@ Every position is a step count.
   `Break` instruction; the engine stops there (a canonical point), the
   session single-steps the reference engine through that segment looking for
   p, and the fast engine takes over again at the next segment head. Code
-  without breakpoints runs at full speed. Watchpoints stop the fast engine
-  through the write hook and are then located exactly the same way.
+  without breakpoints runs at full speed. One more rule makes this sound:
+  while breakpoints are declared, the driver never runs anything on the
+  reference engine by itself (the last steps before a step limit, a function
+  the fast engine cannot run, the rest of a segment a run was paused in). It
+  returns to the session, which steps and looks. Without that rule a
+  breakpoint near a checkpoint boundary was missed; see the build log.
+- **Forward watchpoints** cost nothing until they fire. The write hook
+  counts writes to the watched range. The session runs the fast engine one
+  checkpoint interval at a time; if the count moved, it goes back to where
+  that stretch began and steps forward to the first instruction that moved
+  it. Going back to find something is the same operation as everything else
+  here.
+- **`next` and `finish`** put a temporary breakpoint on the position the
+  frame in question returns to, and ignore it while the stack is deeper
+  (recursion). Their reverse forms need "the last position at which the
+  call depth was at most d". The engines keep the smallest depth they pass
+  through (`Thread::min_depth`, updated on returns and unwinding), so an
+  interval can be replayed at full speed to learn whether it contains such a
+  position, and only one that does is stepped through.
 - **The present.** After going back, the future is what was recorded. The
   session cannot go back and then make different host calls: that would need
   the host itself (files, descriptors, the terminal) to be restorable. When a
@@ -768,19 +785,29 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
 
 ## 13. Status and what would be done differently
 
-Implemented at the end of milestone 3: sections 3.1, 4, 5, 6, 6a, 7, 8, 9.1,
-10 and 10a. Everything marked "(planned)" is design only.
+Implemented at the end of milestone 4: sections 3, 4, 5, 6, 6a, 7, 8, 9, 10
+and 10a. Section 11 is design only.
 The properties milestone 4 depends on are tested on both engines: an
 execution can be paused at every step and resumed without ever overshooting
 the limit, the thread state at a step is plain data that can be copied out
 and restored, and the fast engine stopped on a step is in the reference
 engine's state for that step (`tests/test_interp.cpp`, `tests/test_fast.cpp`).
-Two pieces of milestone 4 exist early because milestone 3's checks needed
-them: a hash of the canonical state (`hash_state`) and a host with no outside
-inputs (`DeterministicWasiHost`), which is a stand-in for the recorded input
-log of section 9.2.
+Time travel is tested by a property (going back equals a fresh run forward,
+`tools/ttcheck`), by replaying recordings of real programs against recorded
+state checksums (`scripts/timetravel.py`), by comparing every debugger search
+with a plain walk over the execution (`tests/test_session.cpp`), and by
+scripted debugger sessions on both engines (`tests/debugger`).
 
 With more time, or done again:
+
+- **Time travel has no memory bound and no types on the operand stack.**
+  Checkpoints accumulate for the life of a session (section 3.3). The
+  debugger shows operand slots raw; the validator knows their types at every
+  instruction and could record them. Recording begins at the invoked
+  function, so a module whose start function makes host calls is not
+  recordable from its first instruction. A recording is tied to the module
+  by a checksum and to this build's numbering of host functions, not to a
+  stable format.
 
 - **The fast engine stops at what the targets needed.** Things known to be
   left on the table, none of them measured: 64-bit float constants cost a
