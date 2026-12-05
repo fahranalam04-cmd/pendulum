@@ -581,3 +581,183 @@ TEST(exception_objects_are_restored_in_both_directions) {
     }
   }
 }
+
+// ---- the bound on checkpoint memory ----
+
+namespace {
+
+// How many of a set of random (N, k) positions a session with this budget
+// gets wrong: "run to N, go back k" against a fresh machine run forward.
+// `thinned` and `bytes` report what the bound did.
+int wrong_positions_with_budget(const wb::Bytes& binary, const char* engine, u64 interval, u64 budget, u64& thinned,
+                                u64& bytes) {
+  Machine back(binary, 99, engine);
+  if (!back.ok) return -1;
+  SessionOptions options;
+  options.checkpoint_interval = interval;
+  options.checkpoint_budget_bytes = budget;
+  Session s(back.w.store, options);
+  if (s.start(back.w.func("churn"), std::vector<Value>{Value::i32(260)}) != Trap::None) return -1;
+  s.run();
+  const u64 end = s.now();
+  thinned = s.checkpoints_thinned();
+  bytes = s.checkpoint_bytes();
+  std::mt19937 rng(4242);
+  int wrong = 0;
+  for (int trial = 0; trial < 40; ++trial) {
+    const u64 n = 1 + rng() % end;
+    const u64 k = 1 + rng() % n;
+    s.run_to(n);
+    s.run_to(n - k);
+    Machine fresh(binary, 99, engine);
+    SessionOptions plain;
+    plain.time_travel = false;
+    Session f(fresh.w.store, plain);
+    f.start(fresh.w.func("churn"), std::vector<Value>{Value::i32(260)});
+    f.run_to(n - k);
+    wrong += s.now() != n - k || s.state_hash() != f.state_hash();
+  }
+  return wrong;
+}
+
+}  // namespace
+
+TEST(a_checkpoint_budget_thins_old_checkpoints_and_every_position_stays_reachable) {
+  const wb::Bytes binary = churn_module();
+  for (const char* engine : engines()) {
+    u64 thinned = 0, unbounded = 0;
+    CHECK_EQ(wrong_positions_with_budget(binary, engine, 37, 0, thinned, unbounded), 0);
+    CHECK_EQ(thinned, 0u);
+    // A quarter of what the run takes unbounded, then next to nothing (the
+    // floor: only the first and the newest checkpoint are kept).
+    u64 bytes = 0;
+    const u64 quarter = unbounded / 4;
+    CHECK_EQ(wrong_positions_with_budget(binary, engine, 37, quarter, thinned, bytes), 0);
+    CHECK(thinned > 0);
+    CHECK(bytes <= quarter);
+    CHECK_EQ(wrong_positions_with_budget(binary, engine, 37, 1, thinned, bytes), 0);
+    CHECK(thinned > 0);
+    CHECK(bytes < unbounded);
+  }
+}
+
+// The searches a debugger makes walk the checkpoints backwards. With most
+// of them thinned out the answers must be the ones an unbounded session gives.
+TEST(searches_give_the_same_answers_when_checkpoints_have_been_thinned_out) {
+  const wb::Bytes binary = churn_module();
+  for (const char* engine : engines()) {
+    for (const u64 budget : {u64{1}, u64{24} << 10}) {
+      Machine ma(binary, 21, engine), mb(binary, 21, engine);
+      REQUIRE(ma.ok && mb.ok);
+      SessionOptions unbounded, bounded;
+      unbounded.checkpoint_interval = bounded.checkpoint_interval = 64;
+      unbounded.checkpoint_budget_bytes = 0;
+      bounded.checkpoint_budget_bytes = budget;
+      Session a(ma.w.store, unbounded), b(mb.w.store, bounded);
+      REQUIRE(a.start(ma.w.func("boom"), std::vector<Value>{Value::i32(220)}) == Trap::None);
+      REQUIRE(b.start(mb.w.func("boom"), std::vector<Value>{Value::i32(220)}) == Trap::None);
+      a.run();
+      b.run();
+      REQUIRE(b.checkpoints_thinned() > 0);
+      const u64 end = a.now();
+      REQUIRE(b.now() == end);
+
+      // last_write, from the end and from the middle.
+      for (const u64 from : {end, end / 2, end / 5}) {
+        for (const u64 addr : {u64{37 * 5}, u64{4100}, u64{4095}, u64{70000}, u64{50001}, u64{4106}}) {
+          a.run_to(from);
+          b.run_to(from);
+          const auto wa = a.last_write(0, addr, 2), wb_ = b.last_write(0, addr, 2);
+          CHECK_EQ(wa.has_value(), wb_.has_value());
+          if (wa && wb_) CHECK_EQ(wa->step, wb_->step);
+          CHECK_EQ(a.now(), b.now());
+          CHECK_EQ(a.state_hash(), b.state_hash());
+        }
+      }
+      // reverse-continue to a breakpoint, all the way to the start.
+      const u32 churn = ma.w.func("churn");
+      const u32 pc = find_instr(ma.w.store, churn, Op::GlobalSet);
+      a.set_breakpoints({Location{churn, pc}});
+      b.set_breakpoints({Location{mb.w.func("churn"), pc}});
+      a.run_to(end);
+      b.run_to(end);
+      for (int hit = 0; hit < 12; ++hit) {
+        const StopInfo sa = a.reverse_continue(), sb = b.reverse_continue();
+        CHECK(sa.stop == sb.stop);
+        CHECK_EQ(a.now(), b.now());
+      }
+      a.set_breakpoints({});
+      b.set_breakpoints({});
+      // reverse-next and reverse-finish from inside the call.
+      for (const u64 from : {end - 1, end / 2, end / 7}) {
+        a.run_to(from);
+        b.run_to(from);
+        for (int n = 0; n < 5; ++n) {
+          a.reverse_next();
+          b.reverse_next();
+          CHECK_EQ(a.now(), b.now());
+        }
+        a.reverse_finish();
+        b.reverse_finish();
+        CHECK_EQ(a.now(), b.now());
+        CHECK_EQ(a.state_hash(), b.state_hash());
+      }
+    }
+  }
+}
+
+TEST(a_snapshot_is_a_checkpoint_that_thinning_leaves_alone) {
+  const wb::Bytes binary = churn_module();
+  Machine m(binary, 5, "reference");
+  REQUIRE(m.ok);
+  SessionOptions options;
+  options.checkpoint_interval = 50;
+  options.checkpoint_budget_bytes = 1;  // thin everything that may be thinned
+  Session s(m.w.store, options);
+  REQUIRE(s.start(m.w.func("churn"), std::vector<Value>{Value::i32(260)}) == Trap::None);
+  s.run_to(1234);
+  CHECK_EQ(s.snapshot(), 1234u);
+  const u64 hash = s.state_hash();
+  s.run();
+  const u64 end = s.now();
+  // A second one, added to history after the fact.
+  s.run_to(777);
+  CHECK_EQ(s.snapshot(), 777u);
+  const u64 hash777 = s.state_hash();
+  s.run_to(end);
+  auto pinned_at = [&s](u64 step) {
+    for (const Checkpoint& c : s.checkpoints())
+      if (c.steps == step) return c.pinned;
+    return false;
+  };
+  CHECK(pinned_at(1234));
+  CHECK(pinned_at(777));
+  CHECK(s.checkpoints_thinned() > 0);
+  s.run_to(1234);
+  CHECK_EQ(s.state_hash(), hash);
+  s.run_to(777);
+  CHECK_EQ(s.state_hash(), hash777);
+  s.run_to(1300);
+  s.run_to(1234);
+  CHECK_EQ(s.state_hash(), hash);
+}
+
+#if defined(PENDULUM_PLANTED_BUGS)
+#include "runtime/planted.h"
+// The negative control for thinning: a dropped checkpoint whose pages are
+// thrown away instead of folded into its successor must break the property.
+TEST(thinning_that_drops_pages_breaks_the_reverse_property) {
+  const wb::Bytes binary = churn_module();
+  u64 thinned = 0, bytes = 0;
+  CHECK_EQ(wrong_positions_with_budget(binary, "reference", 37, 1, thinned, bytes), 0);
+  REQUIRE(planted::enable("thinning-drops-pages"));
+  const int wrong = wrong_positions_with_budget(binary, "reference", 37, 1, thinned, bytes);
+  planted::thinning_drops_pages = false;
+  CHECK(wrong > 0);
+  // And with no bound there is nothing to thin, so nothing to get wrong.
+  REQUIRE(planted::enable("thinning-drops-pages"));
+  const int unbounded = wrong_positions_with_budget(binary, "reference", 37, 0, thinned, bytes);
+  planted::thinning_drops_pages = false;
+  CHECK_EQ(unbounded, 0);
+}
+#endif

@@ -227,6 +227,7 @@ int main(int argc, char** argv) {
   const std::vector<u8> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   auto loaded = load_module(bytes, Features::wasm3());
   u64 done = 0, mismatches = 0, targets_used = 0, steps_forward = 0, went_back = 0, checkpoints = 0, host_calls = 0;
+  u64 thinned = 0, snapshots = 0;
   const char* skipped = "";
   if (!loaded) {
     skipped = "the module does not load";
@@ -271,6 +272,10 @@ int main(int argc, char** argv) {
       if (!a.ok) break;
       SessionOptions options;
       options.checkpoint_interval = pick_interval(end);
+      // So is the bound on checkpoint memory: none, one so small that
+      // everything that may be thinned out is, and sizes in between.
+      static const u64 budgets[] = {0, 1, 96 << 10, 512 << 10, 8 << 20};
+      options.checkpoint_budget_bytes = budgets[rng() % (sizeof budgets / sizeof budgets[0])];
       Session sa(a.store, options);
       if (sa.start(a.instance->funcs[target.func_index], target.args) != Trap::None) continue;
       sa.run();
@@ -287,6 +292,11 @@ int main(int argc, char** argv) {
         const u64 n = 1 + rng() % end;
         const u64 k = 1 + rng() % n;
         sa.run_to(n);
+        // Now and then, a pinned checkpoint in the middle of history.
+        if (rng() % 6 == 0 && !sa.at_end()) {
+          sa.snapshot();
+          ++snapshots;
+        }
         sa.run_to(n - k);
         went_back += k;
         World b(m, config);
@@ -301,21 +311,25 @@ int main(int argc, char** argv) {
         ++done;
         if (!diff.empty()) {
           ++mismatches;
-          std::fprintf(stderr, "MISMATCH %s: function %s, run to %llu, back %llu, checkpoint interval %llu: %s differs\n",
+          std::fprintf(stderr,
+                       "MISMATCH %s: function %s, run to %llu, back %llu, checkpoint interval %llu, budget %llu: %s differs\n",
                        path.c_str(), target.name.c_str(), static_cast<unsigned long long>(n),
                        static_cast<unsigned long long>(k), static_cast<unsigned long long>(options.checkpoint_interval),
-                       diff.c_str());
+                       static_cast<unsigned long long>(options.checkpoint_budget_bytes), diff.c_str());
         }
       }
       checkpoints += sa.checkpoints().size();
+      thinned += sa.checkpoints_thinned();
       host_calls += sa.log().entries.size();
     }
   }
   std::printf("{\"trials\": %llu, \"mismatches\": %llu, \"targets\": %llu, \"steps_forward\": %llu, "
-              "\"steps_gone_back\": %llu, \"checkpoints\": %llu, \"host_calls_logged\": %llu, \"skipped\": \"%s\"}\n",
+              "\"steps_gone_back\": %llu, \"checkpoints\": %llu, \"checkpoints_thinned\": %llu, \"snapshots\": %llu, "
+              "\"host_calls_logged\": %llu, \"skipped\": \"%s\"}\n",
               static_cast<unsigned long long>(done), static_cast<unsigned long long>(mismatches),
               static_cast<unsigned long long>(targets_used), static_cast<unsigned long long>(steps_forward),
               static_cast<unsigned long long>(went_back), static_cast<unsigned long long>(checkpoints),
+              static_cast<unsigned long long>(thinned), static_cast<unsigned long long>(snapshots),
               static_cast<unsigned long long>(host_calls), skipped);
   return mismatches ? 1 : 0;
 }

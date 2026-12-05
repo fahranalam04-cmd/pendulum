@@ -48,6 +48,9 @@ extern bool dirty_page_not_tracked;
 // The memory a host function writes is left out of the input log, so a
 // replay does not get what the program read.
 extern bool host_writes_not_logged;
+// When an old checkpoint is thinned out, the pages only it held are thrown
+// away instead of being folded into its successor.
+extern bool thinning_drops_pages;
 #else
 inline constexpr bool min_ignores_zero_sign = false;
 inline constexpr bool load16_s_zero_extends = false;
@@ -56,6 +59,7 @@ inline constexpr bool fast_branch_signedness = false;
 inline constexpr bool fast_fused_branch_steps = false;
 inline constexpr bool dirty_page_not_tracked = false;
 inline constexpr bool host_writes_not_logged = false;
+inline constexpr bool thinning_drops_pages = false;
 #endif
 
 // Switches a planted bug on by name. Returns false if the name is unknown or

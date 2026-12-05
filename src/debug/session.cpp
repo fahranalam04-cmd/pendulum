@@ -85,6 +85,8 @@ Trap Session::start(u32 func_addr, std::span<const Value> args) {
   furthest_ = 0;
   cursor_ = 0;
   checkpoints_.clear();
+  checkpoint_bytes_ = 0;
+  thinned_ = 0;
   page_copies_.assign(store_.memories.size(), {});
   elems_at_start_.clear();
   for (const auto& inst : store_.instances)
@@ -98,11 +100,7 @@ u64 Session::state_hash() const {
   return hash_state(store_, trapped ? nullptr : &thread_);
 }
 
-u64 Session::checkpoint_bytes() const {
-  u64 n = 0;
-  for (const Checkpoint& c : checkpoints_) n += c.bytes();
-  return n;
-}
+u64 Session::checkpoint_bytes() const { return checkpoint_bytes_; }
 
 std::size_t Session::checkpoint_before(u64 step) const {
   const auto it = std::upper_bound(checkpoints_.begin(), checkpoints_.end(), step,
@@ -123,6 +121,18 @@ StopInfo Session::run_to(u64 step) {
     // that instead of replaying the steps in between.
     const std::size_t k = checkpoint_before(step);
     if (checkpoints_[k].steps > thread_.steps) restore(k);
+  }
+  if (options_.time_travel && !ended_ && step <= furthest_) {
+    // Where checkpoints have been thinned out the target can be a long
+    // replay away. Leave a checkpoint just before it, so that the next move
+    // around here (a debugger stepping back again) is short.
+    const u64 interval = options_.checkpoint_interval;
+    const u64 near = step - step % interval;
+    if (near > thread_.steps && near - thread_.steps > interval) {
+      const StopInfo s = forward(near);
+      if (s.ended() || thread_.steps != near) return s;
+      if (checkpoints_[checkpoint_before(near)].steps != near) take_checkpoint();
+    }
   }
   return forward(step);
 }
@@ -169,9 +179,10 @@ StopInfo Session::forward(u64 limit, bool stop_at_break_heads) {
             // checkpoint's again, so nothing has been written "since" it.
             base_ = k;
             for (auto& m : store_.memories) m->clear_dirty();
-          } else {
+          } else if (thread_.steps > checkpoints_.back().steps) {
             take_checkpoint();
           }
+          // Otherwise this is history whose checkpoint here was thinned out.
         }
         break;
       case RunStatus::Finished:
@@ -292,8 +303,14 @@ StopInfo Session::replay_host_call() {
 // ---- checkpoints ----
 
 void Session::take_checkpoint() {
+  // The new checkpoint goes after every checkpoint at or before this
+  // position: at the end while recording, in the middle when one is added
+  // to history. Either way it holds the pages written since base_, which is
+  // at least the pages written since its predecessor.
   const bool first = checkpoints_.empty();
-  const Checkpoint* prev = first ? nullptr : &checkpoints_.back();
+  const std::size_t at = first ? 0 : checkpoint_before(thread_.steps) + 1;
+  const bool append = at == checkpoints_.size();
+  const Checkpoint* prev = first ? nullptr : &checkpoints_[at - 1];
   Checkpoint c;
   c.steps = thread_.steps;
   c.log_cursor = cursor_;
@@ -320,7 +337,7 @@ void Session::take_checkpoint() {
     for (const DataInst& d : inst->datas) c.data_sizes.push_back(d.size);
   }
 
-  const u32 index = static_cast<u32>(checkpoints_.size());
+  const u32 index = static_cast<u32>(at);
   page_copies_.resize(store_.memories.size());
   for (std::size_t m = 0; m < store_.memories.size(); ++m) {
     Memory& mem = *store_.memories[m];
@@ -335,13 +352,110 @@ void Session::take_checkpoint() {
       if (first ? page_is_zero(src) : !mem.page_dirty(p)) continue;
       cm.page_index.push_back(static_cast<u32>(p));
       cm.data.insert(cm.data.end(), src, src + kTrackPage);
-      page_copies_[m][static_cast<std::size_t>(p)].push_back(index);
+      if (append) page_copies_[m][static_cast<std::size_t>(p)].push_back(index);
     }
     mem.clear_dirty();
     c.memories.push_back(std::move(cm));
   }
-  checkpoints_.push_back(std::move(c));
-  base_ = index;
+  checkpoint_bytes_ += c.bytes();
+  checkpoints_.insert(checkpoints_.begin() + static_cast<std::ptrdiff_t>(at), std::move(c));
+  base_ = at;
+  if (!append) rebuild_page_copies();
+  thin_checkpoints();
+}
+
+void Session::rebuild_page_copies() {
+  for (auto& per_memory : page_copies_)
+    for (auto& holders : per_memory) holders.clear();
+  for (std::size_t k = 0; k < checkpoints_.size(); ++k) {
+    const Checkpoint& c = checkpoints_[k];
+    for (std::size_t m = 0; m < c.memories.size(); ++m) {
+      auto& per_memory = page_copies_[m];
+      for (u32 p : c.memories[m].page_index) {
+        if (per_memory.size() <= p) per_memory.resize(std::size_t{p} + 1);
+        per_memory[p].push_back(static_cast<u32>(k));
+      }
+    }
+  }
+}
+
+// Drops checkpoint `i` and folds the pages only it held into its successor,
+// which then holds every page written since the checkpoint before `i`.
+void Session::drop_checkpoint(std::size_t i) {
+  Checkpoint& a = checkpoints_[i];
+  Checkpoint& b = checkpoints_[i + 1];
+  checkpoint_bytes_ -= a.bytes() + b.bytes();
+  for (std::size_t m = 0; m < a.memories.size() && !planted::thinning_drops_pages; ++m) {
+    const Checkpoint::Mem& am = a.memories[m];
+    Checkpoint::Mem& bm = b.memories[m];
+    if (am.page_index.empty()) continue;
+    Checkpoint::Mem out;
+    out.pages = bm.pages;
+    out.page_index.reserve(am.page_index.size() + bm.page_index.size());
+    std::size_t x = 0, y = 0;
+    auto take = [&out](const Checkpoint::Mem& from, std::size_t n) {
+      out.page_index.push_back(from.page_index[n]);
+      const u8* src = from.data.data() + n * kTrackPage;
+      out.data.insert(out.data.end(), src, src + kTrackPage);
+    };
+    while (x < am.page_index.size() || y < bm.page_index.size()) {
+      if (y == bm.page_index.size() || (x < am.page_index.size() && am.page_index[x] < bm.page_index[y])) {
+        take(am, x++);
+      } else {
+        if (x < am.page_index.size() && am.page_index[x] == bm.page_index[y]) ++x;  // the newer copy wins
+        take(bm, y++);
+      }
+    }
+    bm = std::move(out);
+  }
+  checkpoint_bytes_ += b.bytes();
+  checkpoints_.erase(checkpoints_.begin() + static_cast<std::ptrdiff_t>(i));
+  ++thinned_;
+}
+
+void Session::thin_checkpoints() {
+  const u64 budget = options_.checkpoint_budget_bytes;
+  if (budget == 0 || checkpoint_bytes_ <= budget) return;
+  // Thin to a little under the budget, so that this is not done again for
+  // every checkpoint that follows.
+  const u64 goal = budget - budget / 8;
+  const u64 base_step = checkpoints_[base_].steps;
+  bool dropped = false;
+  while (checkpoint_bytes_ > goal) {
+    // Drop the checkpoint whose loss lengthens a replay least in proportion
+    // to how far back it is: the gap it leaves, over the age of the
+    // checkpoint before it. That keeps recent history dense and makes the
+    // spacing grow with age. The first, the newest, the base and pinned
+    // checkpoints stay.
+    const u64 newest = checkpoints_.back().steps;
+    std::size_t best = 0;
+    double best_score = 0;
+    for (std::size_t i = 1; i + 1 < checkpoints_.size(); ++i) {
+      const Checkpoint& c = checkpoints_[i];
+      if (c.pinned || c.steps == base_step) continue;
+      const double gap = static_cast<double>(checkpoints_[i + 1].steps - checkpoints_[i - 1].steps);
+      const double age = static_cast<double>(newest - checkpoints_[i - 1].steps);
+      const double score = gap / age;
+      if (best == 0 || score < best_score) {
+        best = i;
+        best_score = score;
+      }
+    }
+    if (best == 0) break;  // nothing left that may go: the floor
+    drop_checkpoint(best);
+    dropped = true;
+  }
+  if (dropped) {
+    rebuild_page_copies();
+    base_ = checkpoint_before(base_step);
+  }
+}
+
+u64 Session::snapshot() {
+  if (!started_ || ended_ || !options_.time_travel) return thread_.steps;
+  if (checkpoints_[checkpoint_before(thread_.steps)].steps != thread_.steps) take_checkpoint();
+  checkpoints_[checkpoint_before(thread_.steps)].pinned = true;
+  return thread_.steps;
 }
 
 void Session::copy_page_from_history(std::size_t m, u64 page, std::size_t k) {
@@ -548,9 +662,12 @@ bool Session::interval_may_stop(std::size_t j, u64 x) const {
 StopInfo Session::reverse_continue() {
   const u64 x = thread_.steps;
   if (x == 0 || !options_.time_travel) return StopInfo{Stop::Start, Trap::None, 0, {}};
-  for (std::size_t j = checkpoint_before(x - 1);; --j) {
+  // One stretch between checkpoints at a time, newest first. The stretch is
+  // looked up by position on every round, not kept as an index: moving
+  // about can add checkpoints to history and thin others out.
+  for (u64 hi = x; hi > 0;) {
+    const std::size_t j = checkpoint_before(hi - 1);
     const u64 lo = checkpoints_[j].steps;
-    const u64 hi = j + 1 < checkpoints_.size() ? std::min(x, checkpoints_[j + 1].steps) : x;
     if (interval_may_stop(j, x)) {
       // Run this interval forwards, stopping wherever a forward run would,
       // and keep the last stop before x.
@@ -575,7 +692,7 @@ StopInfo Session::reverse_continue() {
         return StopInfo{why, Trap::None, 0, {}};
       }
     }
-    if (j == 0) break;
+    hi = lo;
   }
   run_to(0);
   return StopInfo{Stop::Start, Trap::None, 0, {}};
@@ -665,22 +782,31 @@ u64 Session::last_position_at_depth(u32 d, u64 x) {
     hi = lo;
     if (hi == 0) return 0;
   }
-  // Then one checkpoint interval at a time. An interval is replayed at full
-  // speed first, with the engines keeping the smallest depth they pass
-  // through; only an interval that dips to `d` is stepped through.
-  for (std::size_t j = checkpoint_before(hi - 1);; --j) {
-    const u64 lo = checkpoints_[j].steps;
+  // Then one stretch between checkpoints at a time. A stretch is replayed at
+  // full speed first, in pieces of one checkpoint interval, with the engines
+  // keeping the smallest depth they pass through; only pieces that dip to
+  // `d` are stepped through, the latest first. (Where checkpoints have been
+  // thinned out a stretch is many intervals long; stepping through all of
+  // it would take minutes.)
+  const u64 interval = options_.checkpoint_interval;
+  for (;;) {
+    const u64 lo = checkpoints_[checkpoint_before(hi - 1)].steps;
     run_to(lo);
-    bool dips = thread_.frames.size() <= d;
-    if (!dips) {
+    std::vector<u64> dipping;  // where the pieces that dip start
+    for (u64 from = lo; from < hi && !ended_ && thread_.steps == from;) {
+      const u64 to = std::min(hi, (from / interval + 1) * interval);
+      const bool here = thread_.frames.size() <= d;
       thread_.min_depth = static_cast<u32>(thread_.frames.size());
-      forward(hi);  // not run_to: that may jump to a later checkpoint without executing anything
-      dips = thread_.min_depth <= d;
+      forward(to);  // not run_to: that may jump to a later checkpoint without executing anything
+      if (here || thread_.min_depth <= d) dipping.push_back(from);
+      from = to;
     }
-    if (dips)
-      if (const auto found = scan_for_depth(lo, hi, d)) return *found;
+    for (std::size_t n = dipping.size(); n-- > 0;) {
+      const u64 end = std::min(hi, (dipping[n] / interval + 1) * interval);
+      if (const auto found = scan_for_depth(dipping[n], end, d)) return *found;
+    }
     hi = lo;
-    if (j == 0) return 0;
+    if (hi == 0) return 0;
   }
 }
 

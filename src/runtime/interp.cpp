@@ -30,6 +30,7 @@ bool fast_branch_signedness = false;
 bool fast_fused_branch_steps = false;
 bool dirty_page_not_tracked = false;
 bool host_writes_not_logged = false;
+bool thinning_drops_pages = false;
 Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
@@ -40,6 +41,7 @@ bool enable(const char* name) {
   if (n == "fast-fused-branch-steps") return fast_fused_branch_steps = true;
   if (n == "dirty-page-not-tracked") return dirty_page_not_tracked = true;
   if (n == "host-writes-not-logged") return host_writes_not_logged = true;
+  if (n == "thinning-drops-pages") return thinning_drops_pages = true;
   return false;
 }
 #else

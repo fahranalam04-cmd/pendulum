@@ -48,6 +48,8 @@ int usage() {
                "      --replay FILE          replay a recording: the host is not consulted or touched\n"
                "      --hashes FILE, --hash-every N   write a checksum of the whole state every N steps\n"
                "      --checkpoint-interval N         steps between checkpoints while recording\n"
+               "      --checkpoint-budget MB          bound on checkpoint memory (default 256; 0: none); older\n"
+               "                                      checkpoints are thinned out to stay within it\n"
                "      --trace-wasi           log every WASI call and its result to stderr\n"
                "      --wasm2                accept WebAssembly 2.0 only\n"
                "  pendulum debug    [run options] [--script FILE] <file.wasm> [program arguments...]\n"
@@ -161,6 +163,7 @@ struct RunOptions {
   std::string hashes_file;   // write "step hash" lines here
   u64 hash_every = 0;        // ... every this many steps (and at the end)
   u64 checkpoint_interval = 0;  // 0: the session's default
+  u64 checkpoint_budget_mb = ~u64{0};  // all ones: the session's default; 0: no bound
   bool debug = false;           // `pendulum debug`: the command-line debugger
   std::string script_file;      // ... reading its commands from here instead of standard input
   bool session = false;         // run under a session even with none of the above
@@ -179,6 +182,7 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
                 static_cast<unsigned long long>(checksum_bytes(module.bytes.data(), module.bytes.size())));
   SessionOptions so;
   if (opt.checkpoint_interval) so.checkpoint_interval = opt.checkpoint_interval;
+  if (opt.checkpoint_budget_mb != ~u64{0}) so.checkpoint_budget_bytes = opt.checkpoint_budget_mb << 20;
   so.time_travel = !opt.no_time_travel;
   Session session(store, so);
   if (!opt.replay_file.empty()) {
@@ -236,12 +240,15 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
     if (std::FILE* f = std::fopen(opt.stats_file.c_str(), "w")) {
       std::fprintf(f,
                    "{\"engine\": \"%s\", \"steps\": %llu, \"state_hash\": \"%016llx\", \"time_travel\": %s, "
-                   "\"checkpoint_interval\": %llu, \"checkpoints\": %llu, \"checkpoint_bytes\": %llu, "
+                   "\"checkpoint_interval\": %llu, \"checkpoint_budget_bytes\": %llu, \"checkpoints\": %llu, "
+                   "\"checkpoints_thinned\": %llu, \"checkpoint_bytes\": %llu, "
                    "\"log_entries\": %llu, \"log_bytes\": %llu",
                    opt.engine.c_str(), static_cast<unsigned long long>(session.now()),
                    static_cast<unsigned long long>(session.state_hash()), so.time_travel ? "true" : "false",
                    static_cast<unsigned long long>(so.checkpoint_interval),
+                   static_cast<unsigned long long>(so.checkpoint_budget_bytes),
                    static_cast<unsigned long long>(session.checkpoints().size()),
+                   static_cast<unsigned long long>(session.checkpoints_thinned()),
                    static_cast<unsigned long long>(session.checkpoint_bytes()),
                    static_cast<unsigned long long>(session.log().entries.size()),
                    static_cast<unsigned long long>(session.log().bytes()));
@@ -376,6 +383,7 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
   if (opt.debug) {
     SessionOptions so;
     if (opt.checkpoint_interval) so.checkpoint_interval = opt.checkpoint_interval;
+    if (opt.checkpoint_budget_mb != ~u64{0}) so.checkpoint_budget_bytes = opt.checkpoint_budget_mb << 20;
     Session session(store, so);
     if (const Trap trap = session.start(ext->addr, args); trap != Trap::None) {
       std::fprintf(stderr, "trap: %s\n", trap_message(trap));
@@ -439,11 +447,13 @@ int main(int argc, char** argv) {
       const char* v = value();
       if (!v) return usage();
       (a == "--record" ? opt.record_file : a == "--replay" ? opt.replay_file : a == "--hashes" ? opt.hashes_file : opt.script_file) = v;
-    } else if (a == "--hash-every" || a == "--checkpoint-interval" || a == "--reverse-samples") {
+    } else if (a == "--hash-every" || a == "--checkpoint-interval" || a == "--reverse-samples" || a == "--checkpoint-budget") {
       const char* v = value();
       if (!v) return usage();
-      (a == "--hash-every" ? opt.hash_every : a == "--checkpoint-interval" ? opt.checkpoint_interval : opt.reverse_samples) =
-          std::strtoull(v, nullptr, 0);
+      (a == "--hash-every" ? opt.hash_every
+       : a == "--checkpoint-interval" ? opt.checkpoint_interval
+       : a == "--checkpoint-budget" ? opt.checkpoint_budget_mb
+       : opt.reverse_samples) = std::strtoull(v, nullptr, 0);
       if (a == "--reverse-samples") opt.session = true;
     } else if (a == "--plant") {
       // A planted bug, for negative controls (test builds only).

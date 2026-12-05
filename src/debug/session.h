@@ -51,6 +51,7 @@ struct InputLog {
 
 struct Checkpoint {
   u64 steps = 0;
+  bool pinned = false;  // asked for by name (Session::snapshot): never thinned out
   u64 log_cursor = 0;  // entries of the input log consumed so far
   std::vector<u64> slots;
   std::vector<Frame> frames;
@@ -113,6 +114,14 @@ struct SessionOptions {
   // Steps between checkpoints. Smaller means faster reverse steps and more
   // memory; reports/timetravel.json has the measured trade-off.
   u64 checkpoint_interval = 4'000'000;
+  // The most memory the checkpoints may take, in bytes; 0 means no bound.
+  // When a new checkpoint takes the total over it, older checkpoints are
+  // thinned out: one is dropped and the pages only it held are folded into
+  // its successor, so the further back a position is, the longer the replay
+  // that reaches it. The first checkpoint, the newest, and pinned ones are
+  // never dropped, so the bound has a floor of roughly twice the program's
+  // memory (docs/DESIGN.md section 3.3).
+  u64 checkpoint_budget_bytes = u64{256} << 20;
   // When false the session only goes forward: no write tracking, no
   // checkpoints, no log. For measuring what the others cost.
   bool time_travel = true;
@@ -186,6 +195,13 @@ class Session {
   const InputLog& log() const { return log_; }
   const std::vector<Checkpoint>& checkpoints() const { return checkpoints_; }
   u64 checkpoint_bytes() const;
+  // How many checkpoints have been thinned out to stay within the budget.
+  u64 checkpoints_thinned() const { return thinned_; }
+  // Makes the current position one that can be returned to at the cost of a
+  // restore alone: a checkpoint is taken here (unless one exists) and is
+  // exempt from thinning. Returns the step. Does nothing once the execution
+  // has ended or without time travel.
+  u64 snapshot();
   u32 function() const { return func_; }
 
  private:
@@ -211,6 +227,10 @@ class Session {
   StopInfo finish(StopInfo info);
 
   void take_checkpoint();
+  // Brings the checkpoints back under the budget (see SessionOptions).
+  void thin_checkpoints();
+  void drop_checkpoint(std::size_t index);
+  void rebuild_page_copies();
   void restore(std::size_t index);
   // The index of the newest checkpoint at or before `step`.
   std::size_t checkpoint_before(u64 step) const;
@@ -231,7 +251,12 @@ class Session {
   bool strict_replay_ = false;
 
   std::vector<Checkpoint> checkpoints_;
-  std::size_t base_ = 0;  // the newest checkpoint at or before the current position
+  u64 checkpoint_bytes_ = 0;  // the sum of their sizes
+  u64 thinned_ = 0;
+  // A checkpoint at or before the current position such that the memories'
+  // dirty maps hold exactly the pages written since it. (Usually the newest
+  // such checkpoint; one that was passed between two stops is not noticed.)
+  std::size_t base_ = 0;
   // For every memory and every 4 KiB page: the checkpoints holding a copy.
   std::vector<std::vector<std::vector<u32>>> page_copies_;
   // Element segments as they were at start (elem.drop empties them).

@@ -210,7 +210,8 @@ def property_test(args) -> int:
     realprog = data_dir() / "realprog"
     plant = ["--plant", args.plant] if args.plant else []
     totals = {"trials": 0, "mismatches": 0, "modules": 0, "modules_with_trials": 0, "steps_forward": 0,
-              "steps_gone_back": 0, "checkpoints": 0, "host_calls_logged": 0}
+              "steps_gone_back": 0, "checkpoints": 0, "checkpoints_thinned": 0, "snapshots": 0,
+              "host_calls_logged": 0}
     by_kind = {"generated": dict(trials=0, mismatches=0), "wasi": dict(trials=0, mismatches=0)}
     failures = []
     first_mismatch_at = None
@@ -225,7 +226,8 @@ def property_test(args) -> int:
             return
         totals["modules"] += 1
         totals["modules_with_trials"] += j["trials"] > 0
-        for k in ("trials", "mismatches", "steps_forward", "steps_gone_back", "checkpoints", "host_calls_logged"):
+        for k in ("trials", "mismatches", "steps_forward", "steps_gone_back", "checkpoints", "checkpoints_thinned",
+                  "snapshots", "host_calls_logged"):
             totals[k] += j[k]
         by_kind[kind]["trials"] += j["trials"]
         by_kind[kind]["mismatches"] += j["mismatches"]
