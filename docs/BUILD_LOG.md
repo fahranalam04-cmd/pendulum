@@ -365,3 +365,51 @@ CoreMark; the measurement shows 4.9. Both binaries were run side by side
 under the lock to see whether something had regressed. Nothing had: the two
 scored the same, and the trial had simply been a good moment on a machine
 that has few of them.
+
+## Milestone 4
+
+**The design moved one thing out of the checkpoint: the host.** The brief
+lists host-side WASI state among the things to snapshot. The design written
+before the code (DESIGN 3.3, 9.2) does not snapshot it, on the argument that
+going back always continues in replay, where host calls are answered from the
+log, so the log cursor is all the host state there is. That made checkpoints
+engine-neutral and small, and it made a recording self-contained: the
+determinism check replays every program with no files, no arguments and no
+environment. The price is stated in the README: a session cannot go back and
+then take a different path through the outside world.
+
+**Everything passed the first time again, so two bugs were planted before
+believing it.** The first build of the session passed its unit tests,
+including "go to N, go back k, compare with a fresh run to N - k" on four
+engine configurations. A write that marks only the first of two pages dirty,
+and a host call whose memory writes are not logged, each break that property
+in the unit test, and each is reported by the property-test tool.
+
+**But the property test's generated modules cannot see the first of those
+bugs.** With the dirty-page bug switched on, 20,220 trials on 2,048 generated
+modules found nothing; SQLite found it on the second program tried. Random
+modules rarely store across a 4 KiB boundary, and when they do the second
+page has usually been written anyway. This is milestone 2's `load16_s`
+lesson a third time: a generator has blind spots, the count of trials says
+nothing about them, and only a planted bug shows where they are. The README
+reports the 10,146 clean trials together with this.
+
+**Comparing the two engines' debugger transcripts found a real bug within
+minutes.** Breakpoints work by the fast engine stopping at the head of any
+segment that contains one. The first scripted session printed different
+steps on the two engines: the fast engine had missed the first hit of a
+breakpoint in a loop. Its driver finishes the last few steps before any step
+limit on the reference engine, and a session sets a step limit at every
+checkpoint, so near each checkpoint code ran on the reference engine with
+nobody looking. With breakpoints declared the driver now returns to the
+session instead of running anything on the reference engine by itself. A
+unit test then compared breakpoint hits, forwards and backwards, with a
+plain instruction-by-instruction walk on every engine and three checkpoint
+intervals; it would have caught this, and was written after.
+
+**The Linux type guard earned its keep the day it was written.** While
+replacing `PRIu64` in the debugger (the guard's libc disagrees with Linux
+about that macro, a false alarm), a search-and-replace produced
+`std::min(n, now())` with a `u64` and an `unsigned long long`: exactly the
+mistake that had broken CI twice, compiling silently on Windows. The guard
+reported it on the next run.
