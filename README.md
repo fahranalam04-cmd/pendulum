@@ -256,9 +256,11 @@ The three targets were written into the project brief before anything was measur
 
 Where that leaves it among interpreters, plainly: **Pendulum's fast engine is slower than wasm3** (0.87 of its speed, geometric mean of the five workloads wasm3 could run) **and slower than wasmi** (0.73; wasmi wins every workload). It is 1.12 times as fast as WAMR's fast interpreter (which wins c-ray), 2.24 times as fast as wasmtime's Pulley, and 5.7 times as fast as its own reference engine. Cranelift is a compiler and is shown only so that nobody mistakes any of these interpreters for one: it is about ten times as fast as Pendulum.
 
-**Tuning disclosure.** One choice was made by looking at a benchmark in the set: which dispatch form `fast` means on this compiler (computed goto), picked from a two-run CoreMark trial and confirmed by the ablation below. Nothing else in the engine was tuned on the set: which instructions are fused was decided from how compilers emit WebAssembly, before the first measurement, and the fast engine's translator and handlers have not changed since their first working build. The sizes of the SQLite, CPython and QuickJS workloads were chosen on the reference engine so that a run takes tens of seconds there.
+**Tuning disclosure.** One choice was made by looking at a benchmark in the set: which dispatch form `fast` means on this compiler (computed goto), picked from a two-run CoreMark trial and confirmed by the ablation below. Nothing else in the engine was tuned on the set: which instructions are fused was decided from how compilers emit WebAssembly, before the first measurement, and the fast engine's translator and handlers did not change between their first working build and the measured commit (`9bde5f3`). The sizes of the SQLite, CPython and QuickJS workloads were chosen on the reference engine so that a run takes tens of seconds there.
 
 **Conditions.** 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz, 16 GB, Windows-10-10.0.19045-SP0; CMake `Release` builds with GCC 16.2 of Pendulum, wasm3 and WAMR, the projects' release binaries of wasmi and wasmtime (versions and build flags in [conformance/PINS.md](conformance/PINS.md)). The laptop is shared and was not idle. The harness waited 37 minutes for the machine's CPU load, averaged over 30 seconds, to fall below 15% (it had been as high as 97.5%), started at 11.5%, measured 10.7% again once it held the lock, and between rounds, with no benchmark process running, saw 1% to 31% (median 9%): other people's programs were using about one and a half of the sixteen logical processors throughout. The run took an hour. These are relative comparisons made in one session on one machine, not capacity claims [17].
+
+**What changed after the measurement.** The tables are of commit `9bde5f3` and were not measured again. Milestone 4 then added to the fast engine (a stop at the head of a segment that holds a breakpoint, bookkeeping of the call depth on return) and corrected how the reference engine lands in a `catch_all` handler, which no benchmark program contains. The only later figures are the plain runs inside the time-travel cost measurement below, taken at commit `b487fe0` in another, busier session: CoreMark 3,345, SQLite 6.23 s, CPython 4.86 s, QuickJS 3.36 s, Brotli 1.78 s, c-ray 0.81 s [25]. They show no regression, and they are not a like-for-like repeat of the table.
 
 #### Ablation: what each design step is worth
 
@@ -367,9 +369,14 @@ figures carry more noise than the table's two decimals suggest; c-ray's
 "0.99" is that noise.
 
 What it does not do: there are no source lines (no DWARF) and no Debug
-Adapter Protocol server, both stretch goals; operand-stack slots are shown
-without types; and after going back, the future is the recorded one: a
-session cannot go back and then make the program read something else.
+Adapter Protocol server, both stretch goals, not attempted; operand-stack
+slots are shown without types; and after going back, the future is the
+recorded one: a session cannot go back and then make the program read
+something else. That last one follows from a decision that departs from
+the brief: a checkpoint holds the WebAssembly state only, not the host's
+side of WASI (open files and their positions); the log of host answers
+stands in for it. Step 0 is the call of the function that was invoked, so
+instantiation and a module's start function are not part of a recording.
 
 ### Spec conformance
 
@@ -572,15 +579,20 @@ The reasons for each choice, and the alternatives rejected, are in
   relaxed SIMD. No threads, no component model, no text format.
 - Exception objects captured by `catch_ref` are never reclaimed.
 - The fuzzer generates no exception-handling code, so exceptions on the fast
-  engine rest on the spec suite, unit tests and the Lua programs. It did not
+  engine rest on the spec suite, unit tests and the Lua programs. That gap
+  hid a real bug until milestone 4: landing in `catch_all` or
+  `catch_all_ref`, the reference engine left the exception's values on the
+  stack, and the fast engine then read the wrong slot (found by a unit test
+  written for checkpoints, fixed, in the build log). No real program run
+  here has such a handler; Lua's one handler names its tag. The fuzzer did not
   find the planted `min` bug in its last control, and found the planted
   signedness bug only after 12,285 modules.
 - **Compilers.** Built and tested locally with GCC 16 on Windows only,
   including the switch-only build that stands in for MSVC. MSVC itself has
   never compiled it. The tail-call dispatch was compiled for WebAssembly with
   wasi-sdk's Clang and `-mtail-call` (an object file, never run); there is no
-  Emscripten build yet. CI on Linux is green for the milestone 3 code (commit
-  `f73a61a`): GCC, including the switch-only build; Clang with ASan and UBSan,
+  Emscripten build yet. CI on Linux was green at commit `f73a61a` (milestone
+  3) and at `b487fe0` (milestone 4, before the exception fix above): GCC, including the switch-only build; Clang with ASan and UBSan,
   which is where tail-call dispatch runs; and the WASI suite on both engines.
   The first CI run of the fast engine failed to compile a test, a mistake
   only Linux's integer types show; `scripts/clang_syntax_check.sh` now shows
