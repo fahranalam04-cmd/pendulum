@@ -49,6 +49,12 @@ jobs:
           for engine in fast fast-switch fast-switch-plain; do
             python3 scripts/conformance.py --runner build/pendulum-spectest --engine $engine --report ci-conformance.json
           done
+      # Reverse execution: on generated modules, the state after "run to N, go
+      # back k" must equal a fresh run forward to N - k (docs/DESIGN.md 9.3).
+      - name: Reverse-execution property test
+        run: >
+          python3 scripts/timetravel.py property --ttcheck build/pendulum-ttcheck
+          --trials 3000 --no-wasi --label ci
       # What a compiler without computed goto or guaranteed tail calls (MSVC)
       # builds: switch dispatch only.
       - name: Portable-dispatch build, unit tests and conformance
@@ -117,6 +123,12 @@ jobs:
           done
       # A bug that changes no result, only the step count: the step
       # comparison must report it while every command still passes.
+      # The property test again, under the sanitizers, where a bad restore is
+      # also a memory error.
+      - name: Reverse-execution property test under ASan and UBSan
+        run: >
+          python3 scripts/timetravel.py property --ttcheck build/pendulum-ttcheck
+          --trials 1000 --no-wasi --label ci
       - name: Negative control for the step comparison
         run: >
           python3 scripts/conformance.py --runner build/pendulum-spectest --engine fast
