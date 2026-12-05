@@ -354,7 +354,7 @@ mean against WAMR classic is 2.82 on the three workloads that interpreter
 finished; the "at least 19" that the report also contains comes from three
 workloads on which it was stopped at ten minutes, and says more about its
 block lookup than about Pendulum. And two interpreters are simply faster:
-wasm3 by about 15% and wasmi by about 35%, on every workload they ran. The
+wasm3 by about 15% and wasmi by about 37%, on every workload they ran. The
 fast engine was frozen as soon as the correctness evidence existed, because
 changing it would have meant collecting that evidence again; the list of
 what was left undone is at the end of DESIGN.md.
