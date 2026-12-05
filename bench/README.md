@@ -59,7 +59,7 @@ it is not replaced by an estimate.
 
 ## Changes made to this file's contents after it was first committed
 
-All three were made after the fast engine existed and before any number was
+All four were made after the fast engine existed and before any number was
 measured for a report; none was made to move a result.
 
 1. **The timeout rule** above (see docs/BUILD_LOG.md).
@@ -76,8 +76,14 @@ measured for a report; none was made to move a result.
    25 runs in a block and was stopped part-way when it became clear that
    another program on the laptop was using a whole core throughout.
    The harness also now waits for the machine to be quiet (CPU load under
-   15% over 30 seconds) before it starts, and if it gives up waiting it
-   measures anyway and marks the report as taken under load.
+   15% over 30 seconds) before it starts, checks again once it holds the
+   lock, and if it gives up waiting either marks the report as taken under
+   load or, when asked to, measures nothing. `scripts/bench_when_quiet.sh`
+   runs the set and the ablation that way, unattended, with a status file.
+4. **The lock.** The harness always meant to hold `with-bench-lock.sh`, but
+   on Windows it could not find it and ran without (docs/BUILD_LOG.md). It
+   now refuses to run unlocked. Every number in a report was measured with
+   the lock held; `meta.ran_under_bench_lock` says so.
 
 ## Targets, fixed in the project brief before any of this was measured
 

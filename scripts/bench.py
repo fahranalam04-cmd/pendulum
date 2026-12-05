@@ -239,23 +239,48 @@ def average_load(seconds: int = 30) -> float | None:
         return None
 
 
-def wait_for_quiet(max_load: float, give_up_after_hours: float) -> dict:
+class Status:
+    """A small JSON file saying what a long measurement is doing (waiting for
+    a quiet machine, running, finished), so that whoever started it, or
+    anyone else, can tell without attaching to the process."""
+
+    def __init__(self, path: str | None, what: str):
+        self.path, self.what = path, what
+
+    def __call__(self, state: str, detail: str = "") -> None:
+        print(f"[{state}] {detail}", flush=True)
+        if not self.path:
+            return
+        doc = {"what": self.what, "state": state, "detail": detail, "pid": os.getpid(),
+               "updated": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
+        tmp = self.path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(doc, f)
+        os.replace(tmp, self.path)
+
+
+def wait_for_quiet(max_load: float, deadline: float, status: Status) -> dict:
     """Waits until the machine's CPU load, averaged over 30 seconds, is below
-    `max_load` percent. The benchmark lock keeps other benchmarks away but not
-    other work on a shared laptop. If the machine does not become quiet in
-    time, the measurement goes ahead and the report says so."""
-    deadline = time.time() + give_up_after_hours * 3600
+    `max_load` percent, sampling every three minutes. The benchmark lock
+    keeps other benchmarks away but not other work on a shared laptop.
+    Returns a summary; `gave_up` is set if `deadline` passed first."""
+    started = time.time()
     samples = []
     while True:
         load = average_load(30)
         samples.append(load)
+        known = [x for x in samples if x is not None]
+        summary = {"threshold_percent": max_load, "waited_seconds": round(time.time() - started),
+                   "samples": len(samples), "last_samples_percent": samples[-10:],
+                   "highest_sample_percent": max(known, default=None), "gave_up": False}
         if load is None or load < max_load:
-            return {"threshold_percent": max_load, "samples_percent": samples, "measured_under_load": False}
-        print(f"machine busy: {load}% CPU over 30 s (threshold {max_load}%); waiting", flush=True)
+            return summary
+        status("waiting", f"machine busy: {load}% CPU over 30 s, threshold {max_load}%; "
+                          f"waiting since {time.strftime('%H:%M', time.localtime(started))}")
         if time.time() > deadline:
-            print("still busy; measuring anyway, and the report will say so", flush=True)
-            return {"threshold_percent": max_load, "samples_percent": samples, "measured_under_load": True}
-        time.sleep(90)
+            summary["gave_up"] = True
+            return summary
+        time.sleep(150)
 
 
 def machine() -> dict:
@@ -291,23 +316,50 @@ def main() -> int:
     ap.add_argument("--max-load", type=float, default=SPEC["procedure"]["quiet_machine"]["max_cpu_load_percent"],
                     help="start only when the machine's CPU load over 30 s is below this percentage")
     ap.add_argument("--quiet-wait-hours", type=float, default=SPEC["procedure"]["quiet_machine"]["give_up_after_hours"],
-                    help="measure anyway (flagged in the report) if the machine is not quiet after this long")
+                    help="how long to wait for a quiet machine")
+    ap.add_argument("--if-never-quiet", choices=["measure", "abort"], default="measure",
+                    help="after waiting that long: measure anyway (flagged in the report), or stop without measuring")
+    ap.add_argument("--status-file", help="keep a small JSON file here saying what this run is doing")
     args = ap.parse_args()
 
-    # Serialise with every other benchmark on the machine.
+    status = Status(args.status_file, "ablation" if args.ablation else "benchmarks")
+    try_again = 75
     lock = find_on_path("with-bench-lock.sh")
     if not lock and not args.allow_unlocked:
         sys.exit("with-bench-lock.sh is not on PATH. Every timed run must hold the machine's benchmark lock; "
                  "pass --allow-unlocked only where no such lock exists (the report will say so).")
     if not os.environ.get("PENDULUM_BENCH_QUIET"):
-        # Before taking the lock, so that waiting does not hold up anyone else.
-        os.environ["PENDULUM_BENCH_QUIET"] = json.dumps(wait_for_quiet(args.max_load, args.quiet_wait_hours))
+        # The outer process: wait for a quiet machine, then run this script
+        # again under the lock, which serialises it with every other
+        # benchmark on the machine. Waiting happens outside the lock so that
+        # it holds nobody up. If the machine has become busy by the time the
+        # lock is ours, the inner run says so and the wait starts again.
+        deadline = time.time() + args.quiet_wait_hours * 3600
+        while True:
+            quiet = wait_for_quiet(args.max_load, deadline, status)
+            quiet["measured_under_load"] = quiet["gave_up"]
+            if quiet["gave_up"] and args.if_never_quiet == "abort":
+                status("aborted", f"the machine was never quiet in {args.quiet_wait_hours} hours; nothing was measured")
+                return 3
+            os.environ["PENDULUM_BENCH_QUIET"] = json.dumps(quiet)
+            if not lock:
+                break
+            env = dict(os.environ, PENDULUM_BENCH_LOCKED="1")
+            bash = shutil.which("bash") or "bash"
+            rc = subprocess.call([bash, lock, sys.executable, *sys.argv], env=env)
+            if rc != try_again:
+                return rc
+            del os.environ["PENDULUM_BENCH_QUIET"]
     quiet = json.loads(os.environ["PENDULUM_BENCH_QUIET"])
-    if lock and not os.environ.get("PENDULUM_BENCH_LOCKED"):
-        env = dict(os.environ, PENDULUM_BENCH_LOCKED="1")
-        bash = shutil.which("bash") or "bash"
-        return subprocess.call([bash, lock, sys.executable, *sys.argv], env=env)
     locked = bool(os.environ.get("PENDULUM_BENCH_LOCKED"))
+    if locked and not quiet["measured_under_load"]:
+        # The lock may have taken a while to get: look again before timing.
+        load = average_load(30)
+        if load is not None and load >= args.max_load:
+            status("waiting", f"machine busy again ({load}%) once the lock was held; releasing it")
+            return try_again
+        quiet["load_percent_once_the_lock_was_held"] = load
+    status("running", "the lock is held and the measurement has started")
 
     realprog = data_dir() / "realprog"
     if not (realprog / "bench" / "coremark.wasm").exists():
@@ -363,6 +415,7 @@ def main() -> int:
                 else:
                     values[ename].append(r["score"] if w["kind"] == "score" else r["seconds"])
             load_samples.append(cpu_load())
+        status("running", f"finished workload {wname} ({list(workloads).index(wname) + 1} of {len(workloads)})")
         for ename in names:
             cell = cells.get(ename) or {"status": "ok", "unit": "iterations/s" if w["kind"] == "score" else "seconds",
                                         **summarise(values[ename])}
@@ -476,6 +529,9 @@ def main() -> int:
             report["configurations"] = ABLATION
         path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {path}")
+        status("finished", f"wrote {path}")
+    else:
+        status("finished", "a partial run: no report written")
     return 0
 
 

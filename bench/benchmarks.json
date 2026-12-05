@@ -17,7 +17,7 @@
   "quiet_machine": {
    "max_cpu_load_percent": 15,
    "give_up_after_hours": 3,
-   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness waits and retries, and if the machine is still busy when it gives up it measures anyway and the report's meta block says the numbers were taken under load"
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness samples every three minutes while it waits, looks again once it holds the lock, and goes back to waiting if the machine has become busy. When it gives up it either measures anyway, in which case the report's meta block says the numbers were taken under load, or stops without measuring (--if-never-quiet abort, which scripts/bench_when_quiet.sh uses)"
   }
  },
  "workloads": {
