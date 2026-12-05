@@ -143,9 +143,8 @@ Pendulum's 5 failures are the same tests wasmtime fails here
 symbolic link, which Windows refuses without Developer Mode or administrator
 rights. They are reported as failures, not excused: on this machine they
 fail. On Linux, where the links can be made, CI runs the same suite on both
-engines and requires 72 of 72 (the `wasi-linux` job; the reference engine
-passed 72 of 72 there at commit `52699d8`, and the fast engine's first CI run
-had not happened when this was written).
+engines and requires 72 of 72 from each (the `wasi-linux` job, green at commit
+`f73a61a`).
 
 ### Differential fuzzing against wasmtime, and of one engine against the other
 
@@ -217,6 +216,61 @@ times. With revision 4's memory fill it is 20,009 times of 80,141, in 8
 modules. Differential fuzzing with random modules and a hand-written
 conformance suite cover different things, in both directions.
 
+### Performance
+
+The set (CoreMark and five real workloads), the engines and the procedure are in [bench/README.md](bench/README.md), fixed before the fast engine was written; the four changes made to them afterwards are listed there. Five runs of every pair, none dropped; each cell is the median with the minimum and maximum. CoreMark is the program's own score (higher is better); the others are wall-clock seconds for the whole process, start-up and loading included (lower is better). Every timed run's output is checked. Runs are interleaved across engines and the whole measurement holds the machine's benchmark lock [17].
+
+| Engine | CoreMark, iterations/s | SQLite, s | CPython, s | QuickJS, s | Brotli, s | c-ray, s |
+|---|---:|---:|---:|---:|---:|---:|
+| **Pendulum, fast engine** | 3,308 (3,281 to 3,344) | 6.26 (6.10 to 6.37) | 4.70 (4.64 to 4.77) | 3.32 (3.29 to 3.44) | 1.77 (1.69 to 1.95) | 0.80 (0.77 to 0.84) |
+| Pendulum, reference engine | 674 (663 to 691) | 30.45 (30.14 to 30.80) | 23.63 (23.38 to 23.75) | 24.61 (24.53 to 24.78) | 11.26 (11.24 to 11.33) | 4.62 (4.55 to 4.65) |
+| wasm3 0.9.2 | 3,837 (3,813 to 3,896) | 5.96 (5.80 to 6.11) | cannot run [19] | 3.12 (3.05 to 3.14) | 1.48 (1.41 to 1.50) | 0.63 (0.62 to 0.66) |
+| WAMR 2.4.3, classic interpreter | 1,369 (1,358 to 1,376) | over 600, stopped [18] | over 600, stopped [18] | over 600, stopped [18] | 6.05 (5.96 to 6.13) | 2.18 (2.09 to 2.23) |
+| WAMR 2.4.3, fast interpreter | 2,881 (2,786 to 2,965) | 6.55 (6.43 to 6.64) | 5.26 (5.21 to 5.34) | 3.71 (3.65 to 3.79) | 2.48 (2.42 to 2.56) | 0.74 (0.71 to 0.78) |
+| wasmi 2.0.4 | 4,433 (4,391 to 4,488) | 4.63 (4.53 to 4.72) | 3.75 (3.73 to 3.82) | 2.42 (2.34 to 2.61) | 1.31 (1.28 to 1.31) | 0.49 (0.46 to 0.50) |
+| wasmtime 51.0.0, Pulley interpreter | 2,068 (2,062 to 2,097) | 12.22 (11.98 to 12.27) | 8.64 (8.59 to 8.87) | 6.19 (6.05 to 7.21) | 4.75 (4.48 to 4.76) | 3.55 (3.46 to 3.61) |
+| *wasmtime 51.0.0, Cranelift JIT (context, not a peer)* | 28,592 (28,431 to 29,038) | 0.44 (0.39 to 0.46) | 0.38 (0.36 to 0.39) | 0.24 (0.23 to 0.28) | 0.28 (0.27 to 0.30) | 0.11 (0.11 to 0.12) |
+
+How many times faster Pendulum's fast engine is than each other engine (below 1 means slower), as ratios of medians, and the geometric mean over the workloads both could run:
+
+| Against | Geometric mean | CoreMark | SQLite | CPython | QuickJS | Brotli | c-ray |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pendulum, reference engine | 5.65 | 4.91 | 4.86 | 5.03 | 7.41 | 6.35 | 5.77 |
+| wasm3 0.9.2 | 0.87 | 0.86 | 0.95 |  | 0.94 | 0.84 | 0.79 |
+| WAMR 2.4.3, classic interpreter | **2.82** over the 3 it finished (at least 19.16 if its 3 timeouts count as 600 s [18]) | 2.42 | 95.78+ | 127.70+ | 180.55+ | 3.41 | 2.72 |
+| WAMR 2.4.3, fast interpreter | 1.12 | 1.15 | 1.05 | 1.12 | 1.12 | 1.40 | 0.92 |
+| wasmi 2.0.4 | 0.73 | 0.75 | 0.74 | 0.80 | 0.73 | 0.74 | 0.61 |
+| wasmtime 51.0.0, Pulley interpreter | 2.24 | 1.60 | 1.95 | 1.84 | 1.86 | 2.68 | 4.44 |
+| *wasmtime 51.0.0, Cranelift JIT (context, not a peer)* | 0.10 | 0.12 | 0.07 | 0.08 | 0.07 | 0.16 | 0.14 |
+
+The three targets were written into the project brief before anything was measured:
+
+1. Beat WAMR's classic interpreter on CoreMark: **met**, 3,308 against 1,369 (2.42 times).
+2. Beat WAMR's classic interpreter on the geometric mean of the set: **met, at 2.82 times**, judged on the three workloads both engines completed (CoreMark, Brotli, c-ray). WAMR classic did not complete the other three: it was stopped at the 600-second limit on SQLite, CPython and QuickJS [18]. Counting those as 600 seconds gives "at least 19.2 times", which is in the report but is not the figure to quote: it measures a weakness of that interpreter on very large functions, not Pendulum's speed.
+3. Reach at least 70% of wasm3's CoreMark score: **met**, 86% (3,308 against 3,837).
+
+Where that leaves it among interpreters, plainly: **Pendulum's fast engine is slower than wasm3** (0.87 of its speed, geometric mean of the five workloads wasm3 could run) **and slower than wasmi** (0.73; wasmi wins every workload). It is 1.12 times as fast as WAMR's fast interpreter (which wins c-ray), 2.24 times as fast as wasmtime's Pulley, and 5.7 times as fast as its own reference engine. Cranelift is a compiler and is shown only so that nobody mistakes any of these interpreters for one: it is about ten times as fast as Pendulum.
+
+**Tuning disclosure.** One choice was made by looking at a benchmark in the set: which dispatch form `fast` means on this compiler (computed goto), picked from a two-run CoreMark trial and confirmed by the ablation below. Nothing else in the engine was tuned on the set: which instructions are fused was decided from how compilers emit WebAssembly, before the first measurement, and the fast engine's translator and handlers have not changed since their first working build. The sizes of the SQLite, CPython and QuickJS workloads were chosen on the reference engine so that a run takes tens of seconds there.
+
+**Conditions.** 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz, 16 GB, Windows-10-10.0.19045-SP0; CMake `Release` builds with GCC 16.2 of Pendulum, wasm3 and WAMR, the projects' release binaries of wasmi and wasmtime (versions and build flags in [conformance/PINS.md](conformance/PINS.md)). The laptop is shared and was not idle. The harness waited 37 minutes for the machine's CPU load, averaged over 30 seconds, to fall below 15% (it had been as high as 97.5%), started at 11.5%, measured 10.7% again once it held the lock, and between rounds, with no benchmark process running, saw 1% to 31% (median 9%): other people's programs were using about one and a half of the sixteen logical processors throughout. The run took an hour. These are relative comparisons made in one session on one machine, not capacity claims [17].
+
+#### Ablation: what each design step is worth
+
+Five configurations of Pendulum, selectable at run time with `--engine`, each of which passes both spec tiers with the reference engine's step counts. CoreMark and the SQLite workload, five interleaved runs each [20].
+
+| Configuration | What it adds | CoreMark, iterations/s | times reference | SQLite, s | times reference |
+|---|---|---:|---:|---:|---:|
+| `reference` | one pre-decoded instruction per source instruction, stack form, `switch`, step limit checked before every instruction | 677 (668 to 687) | 1.00 | 30.95 (30.56 to 31.10) | 1.00 |
+| `fast-switch-plain` | register form (operands read in place, `local.get` free), steps charged per segment, limit checked only on taken branches, calls and returns; still a `switch` | 1,795 (1,775 to 1,837) | 2.65 | 10.96 (10.95 to 11.07) | 2.82 |
+| `fast-switch` | fused instructions: immediates, compare-and-branch, results written straight to locals | 2,769 (2,753 to 2,819) | 4.09 | 7.36 (7.28 to 7.37) | 4.21 |
+| `fast-goto` | computed-goto dispatch | 3,291 (3,259 to 3,358) | 4.86 | 6.22 (6.10 to 6.40) | 4.98 |
+| `fast-tail` | tail-call dispatch instead of computed goto | 3,103 (3,018 to 3,120) | 4.58 | 6.40 (6.36 to 6.44) | 4.83 |
+
+Read as steps: the register form with per-segment counting is worth 2.65 times on CoreMark and 2.82 on SQLite; fusion a further 1.54 and 1.49; computed goto over `switch` a further 1.19 and 1.18. Tail calls against computed goto: 0.94 and 0.97 (GCC, x86-64 Windows calling convention; no claim about other compilers).
+
+What this ablation does not separate: the first step changes three things at once (register form, per-segment step counting, and far fewer limit checks), because the fast engine was never built in a stack form. Of the candidate techniques in the brief, top-of-stack caching was not built (operands must be in their slots at every segment boundary, which is what lets the engines hand over to each other), bounds checks are one comparison against a cached size and were not compared with guard pages, and indirect calls compare interned type numbers with no further cache; none of those three is measured here. This run followed the first directly: load 11.5% at the start, 10.8% once it held the lock, 3% to 22% between rounds (median 7%).
+
 ### Spec conformance
 
 Over the whole of both pinned suites. A "command" is one module, assertion or action of a `.wast` script.
@@ -277,6 +331,10 @@ command are in `engines.reference.meta`.
 14. `reports/real_programs.fast.json`: `summary.against_the_reference_engine`; per invocation `invocations[*].compared_with_reference_engine` (`steps`, `reference_steps`, `state_hash`, `reference_state_hash`) and `invocations[*].pendulum.stats`
 15. `reports/fuzz.json`: `runs["campaign-4-fast"]`, including `.against_the_reference_engine`
 16. `reports/conformance.json`: `engines.<name>.tiers.<tier>.totals` and `.step_comparison` for `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, `fast-tail`, `fast-tail-plain`
+17. `reports/benchmarks.json`: `results.<engine>.<workload>` (`median`, `min`, `max`, `runs`), `summary.pendulum_fast_versus`, `summary.targets`; `meta` has the machine, versions, command, `ran_under_bench_lock`, `quiet_machine_check_before_starting` and `background_cpu_load_percent`
+18. A run still going after 600 seconds is stopped and its remaining runs are not attempted, so these cells rest on one attempt, not five. A ratio against such a cell uses 600 seconds as that engine's time and is therefore a lower bound (marked `+`). `summary.pendulum_fast_versus["wamr-classic"]` has both means. WAMR's classic interpreter finds the end of a block by scanning the function, with a 64-entry cache; SQLite's, CPython's and QuickJS's main loops are single very large functions
+19. wasm3's command line cannot set environment variables for the guest, which CPython needs to find its library
+20. `reports/ablation.json`: `results`, `summary.speedup_over_reference`, `meta`
 
 How to read these numbers honestly:
 
@@ -374,9 +432,10 @@ The reasons for each choice, and the alternatives rejected, are in
 
 ## Limitations
 
-- **It is an interpreter, and not the fastest one.** The Performance section
-  has the numbers, including the engines that beat it. What was left undone
-  in the fast engine is listed at the end of [docs/DESIGN.md](docs/DESIGN.md).
+- **It is an interpreter, and not the fastest one.** wasm3 and wasmi are both
+  faster (Pendulum runs at 0.87 and 0.73 of their speed); the Performance
+  section has every number. What was left undone in the fast engine is listed
+  at the end of [docs/DESIGN.md](docs/DESIGN.md).
 - **SIMD, bulk memory, table and exception instructions are no faster on the
   fast engine**: it hands each of them to the reference engine. No workload in
   the benchmark set is SIMD code, so that cost is not measured.
@@ -402,10 +461,12 @@ The reasons for each choice, and the alternatives rejected, are in
   including the switch-only build that stands in for MSVC. MSVC itself has
   never compiled it. The tail-call dispatch was compiled for WebAssembly with
   wasi-sdk's Clang and `-mtail-call` (an object file, never run); there is no
-  Emscripten build yet. CI on Linux (GCC; Clang with ASan and UBSan; the WASI
-  suite) was green for the milestone 2 code; the milestone 3 code, with the
-  new CI steps for the fast engine, had not been through CI when this was
-  written.
+  Emscripten build yet. CI on Linux is green for the milestone 3 code (commit
+  `f73a61a`): GCC, including the switch-only build; Clang with ASan and UBSan,
+  which is where tail-call dispatch runs; and the WASI suite on both engines.
+  The first CI run of the fast engine failed to compile a test, a mistake
+  only Linux's integer types show; `scripts/clang_syntax_check.sh` now shows
+  it on Windows.
 - Every number here was measured on one shared laptop.
 
 ## Repository map

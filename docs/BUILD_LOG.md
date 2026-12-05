@@ -340,3 +340,28 @@ sees. Run on the commit that failed, it reports the same line with the same
 message Clang gave in CI; it also reports the milestone 1 form. It is a
 `ctest` test (`portability`) wherever a wasi-sdk is configured, so it runs
 with the unit tests.
+
+**What the measurement finally said, and what it had cost to get.** The
+numbers in the README come from the fourth attempt: the first ran each engine
+in a block on a busy machine, the second was quiet but had silently not held
+the lock, the third never started because the laptop's owner was using it at
+95% CPU. The fourth was a detached script that waited for a quiet machine,
+checked again once it held the lock, and measured a frozen checkout so that
+work on the next milestone could not change the binary under test. Result:
+CoreMark 3,308 against WAMR classic's 1,369 and wasm3's 3,837 (86%), all
+three targets met. The honest reading is narrower than "met". The geometric
+mean against WAMR classic is 2.82 on the three workloads that interpreter
+finished; the "at least 19" that the report also contains comes from three
+workloads on which it was stopped at ten minutes, and says more about its
+block lookup than about Pendulum. And two interpreters are simply faster:
+wasm3 by about 15% and wasmi by about 35%, on every workload they ran. The
+fast engine was frozen as soon as the correctness evidence existed, because
+changing it would have meant collecting that evidence again; the list of
+what was left undone is at the end of DESIGN.md.
+
+A footnote on trusting one's own trial numbers: a two-run trial early in the
+milestone had shown the fast engine at 6.2 times the reference engine on
+CoreMark; the measurement shows 4.9. Both binaries were run side by side
+under the lock to see whether something had regressed. Nothing had: the two
+scored the same, and the trial had simply been a good moment on a machine
+that has few of them.

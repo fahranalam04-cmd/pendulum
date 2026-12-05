@@ -435,6 +435,15 @@ under Emscripten only with `-mtail-call`). All three are in one binary where
 the compiler allows and are selected at run time, which is how the ablation
 measures them. `-DPENDULUM_PORTABLE_DISPATCH_ONLY=ON` builds what MSVC would.
 
+**Measured** (`reports/ablation.json`, CoreMark and the SQLite workload,
+times the reference engine): the register form with per-segment step
+counting, still dispatched by a `switch`, 2.65 and 2.82; with fusion, 4.09
+and 4.21; with computed goto, 4.86 and 4.98; with tail calls instead, 4.58
+and 4.83. Against other interpreters on the whole set
+(`reports/benchmarks.json`) the fast engine is behind wasmi (0.73 of its
+speed) and wasm3 (0.87), ahead of WAMR's fast interpreter (1.12) and
+wasmtime's Pulley (2.24).
+
 **Hand-over.** Frames hold source positions, never internal code addresses,
 so any engine can continue any frame. A return finds the caller's internal
 position through `entry_of[source pc]`; if the caller is not at a segment
@@ -551,9 +560,9 @@ that changes a global, a table or a memory's size. WASI does none of these.
 The recorder refuses the first (the nested activation lives partly on the
 host stack); the others would show up as a replay divergence.
 
-A log can be saved to a file and replayed later (`pendulum record`,
-`pendulum replay`); the file names the module by SHA-256 and replay refuses
-another.
+A log can be saved to a file and replayed later (`pendulum run --record`,
+`pendulum run --replay`); the file carries a checksum of the module's bytes
+and replay refuses another module.
 
 ### 9.3 Going backwards (M4)
 

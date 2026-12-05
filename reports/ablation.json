@@ -1,0 +1,265 @@
+{
+ "meta": {
+  "date": "2026-12-05T05:20:21+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "logical_cpus": 16,
+  "python": "3.14.2",
+  "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "ram_gb": 16,
+  "git_commit": "9bde5f3388b819536d741fc2a162dc2ae892d11d",
+  "git_dirty": false,
+  "command": "python scripts/bench.py --pendulum build/pendulum --status-file D:/tools/pendulum-data/g3-run/status.json --quiet-wait-hours 14 --if-never-quiet abort --ablation",
+  "ran_under_bench_lock": true,
+  "runs_per_pair": 5,
+  "engine_versions": {
+   "pendulum:reference": "pendulum 0.2.0",
+   "pendulum:fast-switch-plain": "pendulum 0.2.0",
+   "pendulum:fast-switch": "pendulum 0.2.0",
+   "pendulum:fast-goto": "pendulum 0.2.0",
+   "pendulum:fast-tail": "pendulum 0.2.0"
+  },
+  "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
+  "timeout_seconds": 600,
+  "run_order": "interleaved: for each workload, one run of every engine in turn, repeated",
+  "quiet_machine_check_before_starting": {
+   "threshold_percent": 15,
+   "waited_seconds": 31,
+   "samples": 1,
+   "last_samples_percent": [
+    11.5
+   ],
+   "highest_sample_percent": 11.5,
+   "gave_up": false,
+   "measured_under_load": false,
+   "load_percent_once_the_lock_was_held": 10.8
+  },
+  "background_cpu_load_percent": {
+   "what": "CPU load of the whole machine sampled between rounds, while no benchmark process was running: work that is not this benchmark's",
+   "samples": 11,
+   "min": 3.0,
+   "median": 7.0,
+   "max": 22.0
+  },
+  "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better."
+ },
+ "procedure": {
+  "runs": 5,
+  "dropped_runs": 0,
+  "statistics": [
+   "median",
+   "min",
+   "max"
+  ],
+  "timeout_seconds": 600,
+  "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed",
+  "run_order": "interleaved: for each workload, one run of every engine in turn, five times over",
+  "quiet_machine": {
+   "max_cpu_load_percent": 15,
+   "give_up_after_hours": 3,
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness samples every three minutes while it waits, looks again once it holds the lock, and goes back to waiting if the machine has become busy. When it gives up it either measures anyway, in which case the report's meta block says the numbers were taken under load, or stops without measuring (--if-never-quiet abort, which scripts/bench_when_quiet.sh uses)"
+  }
+ },
+ "results": {
+  "pendulum:reference": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 677.04807,
+    "min": 667.799903,
+    "max": 687.457034,
+    "runs": [
+     687.457034,
+     667.799903,
+     680.819459,
+     677.04807,
+     669.996345
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 30.95117300003767,
+    "min": 30.563557399902493,
+    "max": 31.0992544000037,
+    "runs": [
+     30.99271330004558,
+     30.633992299903184,
+     30.95117300003767,
+     30.563557399902493,
+     31.0992544000037
+    ]
+   }
+  },
+  "pendulum:fast-switch-plain": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 1794.902477,
+    "min": 1774.622893,
+    "max": 1836.659728,
+    "runs": [
+     1836.659728,
+     1820.167455,
+     1791.793585,
+     1794.902477,
+     1774.622893
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 10.956880699843168,
+    "min": 10.945390099892393,
+    "max": 11.072729900013655,
+    "runs": [
+     10.998996499925852,
+     10.948687799973413,
+     10.956880699843168,
+     11.072729900013655,
+     10.945390099892393
+    ]
+   }
+  },
+  "pendulum:fast-switch": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 2768.932576,
+    "min": 2753.303965,
+    "max": 2819.283902,
+    "runs": [
+     2761.858731,
+     2798.964383,
+     2819.283902,
+     2753.303965,
+     2768.932576
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 7.358418799936771,
+    "min": 7.276177000021562,
+    "max": 7.373190000187606,
+    "runs": [
+     7.276177000021562,
+     7.358418799936771,
+     7.373190000187606,
+     7.290889699943364,
+     7.365993899991736
+    ]
+   }
+  },
+  "pendulum:fast-goto": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3290.82682,
+    "min": 3258.921297,
+    "max": 3357.676488,
+    "runs": [
+     3357.676488,
+     3268.329883,
+     3334.722801,
+     3258.921297,
+     3290.82682
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.216173100052401,
+    "min": 6.101689300034195,
+    "max": 6.3960283999331295,
+    "runs": [
+     6.1652861998882145,
+     6.216173100052401,
+     6.3960283999331295,
+     6.101689300034195,
+     6.241087399888784
+    ]
+   }
+  },
+  "pendulum:fast-tail": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3102.940036,
+    "min": 3017.729159,
+    "max": 3119.638122,
+    "runs": [
+     3099.333643,
+     3119.638122,
+     3102.940036,
+     3017.729159,
+     3117.206983
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.401525399880484,
+    "min": 6.359070200007409,
+    "max": 6.443878400139511,
+    "runs": [
+     6.421020700130612,
+     6.359070200007409,
+     6.443878400139511,
+     6.401525399880484,
+     6.38675140007399
+    ]
+   }
+  }
+ },
+ "summary": {
+  "speedup_over_reference": {
+   "pendulum:reference": {
+    "coremark": 1.0,
+    "sqlite": 1.0
+   },
+   "pendulum:fast-switch-plain": {
+    "coremark": 2.651070960146153,
+    "sqlite": 2.8248160993922924
+   },
+   "pendulum:fast-switch": {
+    "coremark": 4.089713417246725,
+    "sqlite": 4.20622607132712
+   },
+   "pendulum:fast-goto": {
+    "coremark": 4.860551216104936,
+    "sqlite": 4.979136279164549
+   },
+   "pendulum:fast-tail": {
+    "coremark": 4.583042435967656,
+    "sqlite": 4.83496839684734
+   }
+  }
+ },
+ "configurations": {
+  "reference": [
+   "--engine",
+   "reference"
+  ],
+  "fast-switch-plain": [
+   "--engine",
+   "fast-switch-plain"
+  ],
+  "fast-switch": [
+   "--engine",
+   "fast-switch"
+  ],
+  "fast-goto": [
+   "--engine",
+   "fast-goto"
+  ],
+  "fast-tail": [
+   "--engine",
+   "fast-tail"
+  ]
+ }
+}

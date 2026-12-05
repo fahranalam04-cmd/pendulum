@@ -1,0 +1,895 @@
+{
+ "meta": {
+  "date": "2026-12-05T05:06:11+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "logical_cpus": 16,
+  "python": "3.14.2",
+  "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "ram_gb": 16,
+  "git_commit": "9bde5f3388b819536d741fc2a162dc2ae892d11d",
+  "git_dirty": false,
+  "command": "python scripts/bench.py --pendulum build/pendulum --status-file D:/tools/pendulum-data/g3-run/status.json --quiet-wait-hours 14 --if-never-quiet abort",
+  "ran_under_bench_lock": true,
+  "runs_per_pair": 5,
+  "engine_versions": {
+   "pendulum-fast": "pendulum 0.2.0",
+   "pendulum-reference": "pendulum 0.2.0",
+   "wasm3": "Wasm3 v0.9.2 self-hosting on x86_64",
+   "wamr-classic": "iwasm 2.4.3",
+   "wamr-fast": "iwasm 2.4.3",
+   "wasmi": "wasmi 2.0.4",
+   "wasmtime-pulley": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
+   "wasmtime-cranelift": "wasmtime 51.0.0 (32656dc48 2026-11-20)"
+  },
+  "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
+  "timeout_seconds": 600,
+  "run_order": "interleaved: for each workload, one run of every engine in turn, repeated",
+  "quiet_machine_check_before_starting": {
+   "threshold_percent": 15,
+   "waited_seconds": 2206,
+   "samples": 13,
+   "last_samples_percent": [
+    44.7,
+    73.8,
+    26.3,
+    16.2,
+    17.7,
+    16.6,
+    22.6,
+    16.5,
+    20.6,
+    11.5
+   ],
+   "highest_sample_percent": 97.5,
+   "gave_up": false,
+   "measured_under_load": false,
+   "load_percent_once_the_lock_was_held": 10.7
+  },
+  "background_cpu_load_percent": {
+   "what": "CPU load of the whole machine sampled between rounds, while no benchmark process was running: work that is not this benchmark's",
+   "samples": 31,
+   "min": 1.0,
+   "median": 9.0,
+   "max": 31.0
+  },
+  "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better."
+ },
+ "procedure": {
+  "runs": 5,
+  "dropped_runs": 0,
+  "statistics": [
+   "median",
+   "min",
+   "max"
+  ],
+  "timeout_seconds": 600,
+  "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed",
+  "run_order": "interleaved: for each workload, one run of every engine in turn, five times over",
+  "quiet_machine": {
+   "max_cpu_load_percent": 15,
+   "give_up_after_hours": 3,
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness samples every three minutes while it waits, looks again once it holds the lock, and goes back to waiting if the machine has become busy. When it gives up it either measures anyway, in which case the report's meta block says the numbers were taken under load, or stops without measuring (--if-never-quiet abort, which scripts/bench_when_quiet.sh uses)"
+  }
+ },
+ "results": {
+  "pendulum-fast": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3307.698669,
+    "min": 3280.570819,
+    "max": 3343.922421,
+    "runs": [
+     3280.570819,
+     3282.275711,
+     3307.698669,
+     3320.236844,
+     3343.922421
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.2643975000828505,
+    "min": 6.098489800002426,
+    "max": 6.370013999985531,
+    "runs": [
+     6.098489800002426,
+     6.370013999985531,
+     6.151013300055638,
+     6.283049899851903,
+     6.2643975000828505
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 4.698395000072196,
+    "min": 4.636653299909085,
+    "max": 4.772531299851835,
+    "runs": [
+     4.657478499924764,
+     4.698395000072196,
+     4.772531299851835,
+     4.636653299909085,
+     4.729567000176758
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.3231234000995755,
+    "min": 3.2947265000548214,
+    "max": 3.4358863001689315,
+    "runs": [
+     3.3231234000995755,
+     3.4358863001689315,
+     3.321710100164637,
+     3.355903699994087,
+     3.2947265000548214
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 1.773116399999708,
+    "min": 1.6933577999006957,
+    "max": 1.9521979000419378,
+    "runs": [
+     1.773116399999708,
+     1.9521979000419378,
+     1.7761452000122517,
+     1.6933577999006957,
+     1.770046800142154
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.8002503998577595,
+    "min": 0.7724211998283863,
+    "max": 0.8381970999762416,
+    "runs": [
+     0.8002503998577595,
+     0.8381970999762416,
+     0.8178530998993665,
+     0.7896375998388976,
+     0.7724211998283863
+    ]
+   }
+  },
+  "pendulum-reference": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 674.060911,
+    "min": 662.930151,
+    "max": 690.737834,
+    "runs": [
+     662.930151,
+     671.386719,
+     680.524623,
+     690.737834,
+     674.060911
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 30.44603620003909,
+    "min": 30.13854270009324,
+    "max": 30.802914900006726,
+    "runs": [
+     30.802914900006726,
+     30.44603620003909,
+     30.570145500125363,
+     30.13854270009324,
+     30.29058329993859
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 23.634335099952295,
+    "min": 23.376088500022888,
+    "max": 23.74796269997023,
+    "runs": [
+     23.376088500022888,
+     23.647040999960154,
+     23.634335099952295,
+     23.541514500044286,
+     23.74796269997023
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 24.614076799945906,
+    "min": 24.532091399887577,
+    "max": 24.780504500027746,
+    "runs": [
+     24.568291200092062,
+     24.614076799945906,
+     24.532091399887577,
+     24.684346200199798,
+     24.780504500027746
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 11.264721299987286,
+    "min": 11.241511500207707,
+    "max": 11.327054499881342,
+    "runs": [
+     11.25756680010818,
+     11.327054499881342,
+     11.264721299987286,
+     11.241511500207707,
+     11.290016900049523
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 4.615504899993539,
+    "min": 4.548540499992669,
+    "max": 4.6452924001496285,
+    "runs": [
+     4.615504899993539,
+     4.608158400049433,
+     4.6452924001496285,
+     4.548540499992669,
+     4.629556600004435
+    ]
+   }
+  },
+  "wasm3": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 3837.298542,
+    "min": 3812.913066,
+    "max": 3895.850919,
+    "runs": [
+     3878.223774,
+     3823.360734,
+     3895.850919,
+     3837.298542,
+     3812.913066
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 5.9631914999336,
+    "min": 5.804364199982956,
+    "max": 6.114705299958587,
+    "runs": [
+     6.114705299958587,
+     5.952713700011373,
+     5.804364199982956,
+     5.9631914999336,
+     6.058714400045574
+    ]
+   },
+   "cpython": {
+    "status": "cannot-run",
+    "reason": "this engine's command line cannot set guest environment variables"
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.12081370013766,
+    "min": 3.049719200003892,
+    "max": 3.142109900014475,
+    "runs": [
+     3.049719200003892,
+     3.12081370013766,
+     3.0568254999816418,
+     3.1319506000727415,
+     3.142109900014475
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 1.4819722000975162,
+    "min": 1.4111053999513388,
+    "max": 1.4998842000495642,
+    "runs": [
+     1.4111053999513388,
+     1.4819722000975162,
+     1.4870676000136882,
+     1.4998842000495642,
+     1.4386487000156194
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.6339833999518305,
+    "min": 0.616239600116387,
+    "max": 0.6558174998499453,
+    "runs": [
+     0.616239600116387,
+     0.6339833999518305,
+     0.6400315999053419,
+     0.623640300007537,
+     0.6558174998499453
+    ]
+   }
+  },
+  "wamr-classic": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 1369.019098,
+    "min": 1357.865436,
+    "max": 1375.610427,
+    "runs": [
+     1357.865436,
+     1371.930306,
+     1369.019098,
+     1364.815068,
+     1375.610427
+    ]
+   },
+   "sqlite": {
+    "status": "timeout",
+    "at_least_seconds": 600,
+    "runs_completed_before_it": []
+   },
+   "cpython": {
+    "status": "timeout",
+    "at_least_seconds": 600,
+    "runs_completed_before_it": []
+   },
+   "quickjs": {
+    "status": "timeout",
+    "at_least_seconds": 600,
+    "runs_completed_before_it": []
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.047095299931243,
+    "min": 5.960192699916661,
+    "max": 6.1272371001541615,
+    "runs": [
+     6.036010100040585,
+     6.1272371001541615,
+     6.047095299931243,
+     6.062039500102401,
+     5.960192699916661
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.175989800132811,
+    "min": 2.0948097000364214,
+    "max": 2.2285667001269758,
+    "runs": [
+     2.2126740000676364,
+     2.2285667001269758,
+     2.1728370001073927,
+     2.175989800132811,
+     2.0948097000364214
+    ]
+   }
+  },
+  "wamr-fast": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 2880.599165,
+    "min": 2785.51532,
+    "max": 2965.379198,
+    "runs": [
+     2829.654782,
+     2880.599165,
+     2785.51532,
+     2965.379198,
+     2894.984439
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.549032300012186,
+    "min": 6.426077299984172,
+    "max": 6.640994200017303,
+    "runs": [
+     6.5243496999610215,
+     6.426077299984172,
+     6.640994200017303,
+     6.638629800174385,
+     6.549032300012186
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 5.2588941000867635,
+    "min": 5.206066099926829,
+    "max": 5.336498300079256,
+    "runs": [
+     5.336498300079256,
+     5.335549900075421,
+     5.206066099926829,
+     5.244819100014865,
+     5.2588941000867635
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.7118035000748932,
+    "min": 3.651011300040409,
+    "max": 3.7850931000430137,
+    "runs": [
+     3.7850931000430137,
+     3.730437200050801,
+     3.7010677999351174,
+     3.7118035000748932,
+     3.651011300040409
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.476370200049132,
+    "min": 2.4180880999192595,
+    "max": 2.5645299998577684,
+    "runs": [
+     2.487215000204742,
+     2.4654795001260936,
+     2.4180880999192595,
+     2.476370200049132,
+     2.5645299998577684
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.739925199886784,
+    "min": 0.7082759998738766,
+    "max": 0.7816484000068158,
+    "runs": [
+     0.7097546001896262,
+     0.7452045001555234,
+     0.7082759998738766,
+     0.7816484000068158,
+     0.739925199886784
+    ]
+   }
+  },
+  "wasmi": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 4432.624113,
+    "min": 4391.422089,
+    "max": 4487.658938,
+    "runs": [
+     4487.658938,
+     4463.621485,
+     4391.422089,
+     4432.624113,
+     4402.054292
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 4.632144199917093,
+    "min": 4.528671099804342,
+    "max": 4.723640399985015,
+    "runs": [
+     4.632144199917093,
+     4.723640399985015,
+     4.675219799857587,
+     4.528671099804342,
+     4.612034700112417
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.750554099911824,
+    "min": 3.7309069000184536,
+    "max": 3.815922199981287,
+    "runs": [
+     3.747692400123924,
+     3.750554099911824,
+     3.809413299895823,
+     3.815922199981287,
+     3.7309069000184536
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.4243617998436093,
+    "min": 2.341357999946922,
+    "max": 2.61216519982554,
+    "runs": [
+     2.61216519982554,
+     2.341357999946922,
+     2.423244799952954,
+     2.425047199940309,
+     2.4243617998436093
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 1.3091416999232024,
+    "min": 1.2815545001067221,
+    "max": 1.3126044000964612,
+    "runs": [
+     1.3094516000710428,
+     1.3126044000964612,
+     1.3091416999232024,
+     1.3046464000362903,
+     1.2815545001067221
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.49138509994372725,
+    "min": 0.45600529992952943,
+    "max": 0.49942160001955926,
+    "runs": [
+     0.49138509994372725,
+     0.46997139998711646,
+     0.49942160001955926,
+     0.4922853000462055,
+     0.45600529992952943
+    ]
+   }
+  },
+  "wasmtime-pulley": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 2068.109748,
+    "min": 2062.280883,
+    "max": 2097.315436,
+    "runs": [
+     2064.977974,
+     2097.315436,
+     2068.109748,
+     2062.280883,
+     2078.713969
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 12.218869699863717,
+    "min": 11.979779900051653,
+    "max": 12.272209000075236,
+    "runs": [
+     12.11706000007689,
+     12.272209000075236,
+     11.979779900051653,
+     12.218869699863717,
+     12.270053500076756
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 8.638141500065103,
+    "min": 8.589474400039762,
+    "max": 8.871289599919692,
+    "runs": [
+     8.68066900013946,
+     8.589474400039762,
+     8.638141500065103,
+     8.871289599919692,
+     8.613113400060683
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.189065200043842,
+    "min": 6.052264099940658,
+    "max": 7.212699900148436,
+    "runs": [
+     7.212699900148436,
+     6.189065200043842,
+     6.145630500046536,
+     6.259669699938968,
+     6.052264099940658
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 4.746380899799988,
+    "min": 4.478123999899253,
+    "max": 4.762441299855709,
+    "runs": [
+     4.762441299855709,
+     4.746380899799988,
+     4.549808399984613,
+     4.478123999899253,
+     4.750821099849418
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 3.5491712999064475,
+    "min": 3.4612253999803215,
+    "max": 3.605241100070998,
+    "runs": [
+     3.4612253999803215,
+     3.5377896998543292,
+     3.5491712999064475,
+     3.605241100070998,
+     3.566654199967161
+    ]
+   }
+  },
+  "wasmtime-cranelift": {
+   "coremark": {
+    "status": "ok",
+    "unit": "iterations/s",
+    "median": 28591.851322,
+    "min": 28431.302864,
+    "max": 29038.112523,
+    "runs": [
+     28443.433122,
+     29038.112523,
+     28431.302864,
+     28591.851322,
+     28647.138867
+    ]
+   },
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.4395313998684287,
+    "min": 0.3896457999944687,
+    "max": 0.4580261998344213,
+    "runs": [
+     0.3896457999944687,
+     0.4580261998344213,
+     0.4395313998684287,
+     0.4512215999420732,
+     0.4033196000382304
+    ]
+   },
+   "cpython": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.3803573998156935,
+    "min": 0.3634431001264602,
+    "max": 0.39148720004595816,
+    "runs": [
+     0.39148720004595816,
+     0.3803573998156935,
+     0.3737317998893559,
+     0.3634431001264602,
+     0.3871981000993401
+    ]
+   },
+   "quickjs": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.23557809996418655,
+    "min": 0.22987020015716553,
+    "max": 0.2781937001273036,
+    "runs": [
+     0.23058319999836385,
+     0.23557809996418655,
+     0.22987020015716553,
+     0.2781937001273036,
+     0.2538732001557946
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.2755046999081969,
+    "min": 0.2653981999028474,
+    "max": 0.30324459983967245,
+    "runs": [
+     0.30324459983967245,
+     0.2797762998379767,
+     0.2755046999081969,
+     0.26762739988043904,
+     0.2653981999028474
+    ]
+   },
+   "c-ray": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 0.11285450006835163,
+    "min": 0.10933690005913377,
+    "max": 0.11900860001333058,
+    "runs": [
+     0.11900860001333058,
+     0.10933690005913377,
+     0.11581410001963377,
+     0.11207959987223148,
+     0.11285450006835163
+    ]
+   }
+  }
+ },
+ "summary": {
+  "pendulum_fast_versus": {
+   "pendulum-reference": {
+    "geometric_mean_speedup": 5.650856590412709,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 4.9071,
+     "sqlite": 4.8602,
+     "cpython": 5.0303,
+     "quickjs": 7.4069,
+     "brotli": 6.3531,
+     "c-ray": 5.7676
+    }
+   },
+   "wasm3": {
+    "geometric_mean_speedup": 0.8740880727493239,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 0.862,
+     "sqlite": 0.9519,
+     "quickjs": 0.9391,
+     "brotli": 0.8358,
+     "c-ray": 0.7922
+    }
+   },
+   "wamr-classic": {
+    "geometric_mean_speedup": 19.160458640064757,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 2.4161,
+     "sqlite": 95.7794,
+     "cpython": 127.7032,
+     "quickjs": 180.553,
+     "brotli": 3.4104,
+     "c-ray": 2.7191
+    },
+    "is_lower_bound_because_of_timeouts_on": [
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "geometric_mean_speedup_without_those": 2.8191551950647207
+   },
+   "wamr-fast": {
+    "geometric_mean_speedup": 1.1165909331707937,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 1.1483,
+     "sqlite": 1.0454,
+     "cpython": 1.1193,
+     "quickjs": 1.117,
+     "brotli": 1.3966,
+     "c-ray": 0.9246
+    }
+   },
+   "wasmi": {
+    "geometric_mean_speedup": 0.7253846488510199,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 0.7462,
+     "sqlite": 0.7394,
+     "cpython": 0.7983,
+     "quickjs": 0.7295,
+     "brotli": 0.7383,
+     "c-ray": 0.614
+    }
+   },
+   "wasmtime-pulley": {
+    "geometric_mean_speedup": 2.2414547563494276,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 1.5994,
+     "sqlite": 1.9505,
+     "cpython": 1.8385,
+     "quickjs": 1.8624,
+     "brotli": 2.6769,
+     "c-ray": 4.4351
+    }
+   },
+   "wasmtime-cranelift": {
+    "geometric_mean_speedup": 0.10034251134277815,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "per_workload": {
+     "coremark": 0.1157,
+     "sqlite": 0.0702,
+     "cpython": 0.081,
+     "quickjs": 0.0709,
+     "brotli": 0.1554,
+     "c-ray": 0.141
+    }
+   }
+  },
+  "targets": {
+   "beat WAMR classic on CoreMark": {
+    "ratio": 2.4161084924470497,
+    "met": true
+   },
+   "beat WAMR classic on the geometric mean": {
+    "ratio": 19.160458640064757,
+    "workloads_used": [
+     "brotli",
+     "c-ray",
+     "coremark",
+     "cpython",
+     "quickjs",
+     "sqlite"
+    ],
+    "met": true
+   },
+   "at least 70% of wasm3 on CoreMark": {
+    "ratio": 0.8619862731024381,
+    "met": true
+   }
+  }
+ }
+}
