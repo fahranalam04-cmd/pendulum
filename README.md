@@ -156,8 +156,8 @@ engines and requires 72 of 72 from each (the `wasi-linux` job, green at commit
 Modules from `wasm-tools smith`, run on Pendulum and on wasmtime (through its C
 API), comparing the outcome of loading and instantiation, the result or trap
 class of every call, and a hash of all exported memories, globals and tables
-after every call. Campaigns 1 to 3 ran the reference engine. Campaign 4 ran
-the fast engine three ways: against wasmtime as before, and against the
+after every call. Campaigns 1 to 3 ran the reference engine. Campaigns 4 and 5
+ran the fast engine three ways: against wasmtime as before, and against the
 reference engine, where the whole transcript must be identical, including
 the number of steps every call took.
 
@@ -167,11 +167,12 @@ the number of steps every call took.
 | Campaign 2 (revision 2) [11] | reference | 20,480 | 302,574 | not recorded | 0 | 0 | 0.50 |
 | Campaign 3 (revision 3) [11] | reference | 11,472 | 168,477 | 1,213,254,676 | 0 | 0 | 0.30 |
 | Campaign 4 (revision 4) [15] | fast | 55,824 | 815,236 | 5,986,169,171 | 0 | 0 | 2.00 |
+| Campaign 5 (revision 4, new seeds, after milestone 4's engine changes) [15] | fast | 21,808 | 318,822 | 2,340,361,119 | 0 | 0 | 0.75 |
 
-Campaign 4 against the reference engine: **55,824 of 55,824 modules with
-identical transcripts and step counts** [15]. Against wasmtime, over all four
-campaigns: 102,757 modules, 1,508,554 calls, 4.89 CPU-hours, **no divergence
-found**. In campaign 4, 200,907 of 825,195 calls returned normally and the
+Campaigns 4 and 5 against the reference engine: **77,632 of 77,632 modules
+with identical transcripts and step counts** [15]. Against wasmtime, over all
+five campaigns: 124,565 modules, 1,827,376 calls, 5.64 CPU-hours, **no
+divergence found**. In campaign 4, 200,907 of 825,195 calls returned normally and the
 rest trapped; 744 modules ended in stack exhaustion on one engine, where the
 limit is implementation-defined, and are compared up to that point. Zero is a
 statement about this generator and this budget, not a proof, and the
@@ -436,7 +437,7 @@ command are in `engines.reference.meta`.
 12. `reports/fuzz.json`: `runs["planted:<bug>"]` (revision 2), `runs["planted-rev3:<bug>"]` and `runs["planted-rev4-fast:<bug>"]`: `.detected`, `.modules_until_detected`, `.seeds_tried`, and for revision 4 `.detected_by_the_wasmtime_comparison`, `.detected_by_the_engine_comparison`
 13. `reports/fuzz_observability.json` (revision 3) and `reports/fuzz_observability_rev4.json`: `per_instruction` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 14. `reports/real_programs.fast.json`: `summary.against_the_reference_engine`; per invocation `invocations[*].compared_with_reference_engine` (`steps`, `reference_steps`, `state_hash`, `reference_state_hash`) and `invocations[*].pendulum.stats`
-15. `reports/fuzz.json`: `runs["campaign-4-fast"]`, including `.against_the_reference_engine`
+15. `reports/fuzz.json`: `runs["campaign-4-fast"]` and `runs["campaign-5-fast-after-m4"]`, including `.against_the_reference_engine`. Campaign 5 ran after milestone 4 had added breakpoints to the fast engine and corrected the reference engine's `catch_all` landing; it says nothing about that correction itself, since the generator produces no exception handling
 16. `reports/conformance.json`: `engines.<name>.tiers.<tier>.totals` and `.step_comparison` for `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, `fast-tail`, `fast-tail-plain`
 17. `reports/benchmarks.json`: `results.<engine>.<workload>` (`median`, `min`, `max`, `runs`), `summary.pendulum_fast_versus`, `summary.targets`; `meta` has the machine, versions, command, `ran_under_bench_lock`, `quiet_machine_check_before_starting` and `background_cpu_load_percent`
 18. A run still going after 600 seconds is stopped and its remaining runs are not attempted, so these cells rest on one attempt, not five. A ratio against such a cell uses 600 seconds as that engine's time and is therefore a lower bound (marked `+`). `summary.pendulum_fast_versus["wamr-classic"]` has both means. WAMR's classic interpreter finds the end of a block by scanning the function, with a 64-entry cache; SQLite's, CPython's and QuickJS's main loops are single very large functions
