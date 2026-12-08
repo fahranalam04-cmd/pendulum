@@ -174,9 +174,10 @@ jobs:
           if-no-files-found: ignore
 
   # The browser build (web/API.md): Emscripten, then under Node the checks of
-  # web/test/node_check.mjs against the native tool built here, the unit
-  # tests, and the spec suites on the WebAssembly build's reference and fast
-  # engines with the native reference engine's step counts.
+  # web/test/node_check.mjs against the native tool built here. Started by
+  # hand (workflow_dispatch) it also runs the unit tests and the spec suites
+  # on the WebAssembly build's reference and fast engines with the native
+  # reference engine's step counts.
   wasm-node:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -191,7 +192,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # On every push: the browser build and its check against the native
+      # tool (minutes). The tools, unit tests and both spec suites compiled
+      # to WebAssembly take much longer and run when started by hand.
       - name: Cache spec suites and converter
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/cache@v4
         with:
           path: |
@@ -199,6 +204,7 @@ jobs:
             .tools
           key: oracles-${{ hashFiles('conformance/pins.json') }}
       - name: Fetch pinned oracles
+        if: github.event_name == 'workflow_dispatch'
         run: |
           tools_dir="$(bash scripts/ci_install_wasm_tools.sh)"
           echo "$tools_dir" >> "$GITHUB_PATH"
@@ -208,12 +214,17 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++
           cmake --build build -j4 --target pendulum-cli pendulum-spectest
       - name: WebAssembly build
-        run: bash scripts/build_web.sh --tools --jobs 4
+        run: bash scripts/build_web.sh --jobs 4
       - name: Node check of the browser build
         run: node web/test/node_check.mjs --native build/pendulum
+      - name: WebAssembly build of the tools and unit tests
+        if: github.event_name == 'workflow_dispatch'
+        run: bash scripts/build_web.sh --tools --jobs 4
       - name: Unit tests, WebAssembly build
+        if: github.event_name == 'workflow_dispatch'
         run: node build-web/tests/pendulum-tests.js
       - name: Conformance and step counts, WebAssembly build
+        if: github.event_name == 'workflow_dispatch'
         run: |
           python3 scripts/conformance.py --runner build/pendulum-spectest --report ci-wasm.json
           for engine in reference fast; do

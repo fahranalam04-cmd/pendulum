@@ -103,3 +103,13 @@ Baselines, all on the same machine in the same session as Pendulum:
 Run-time settings are the engines' defaults, with the exceptions listed in
 `bench/README.md`. WAMR's own build passes `-mindirect-branch-register` to
 every file; that was left as its build system sets it.
+
+## Browser build
+
+| Tool | Version | Used for |
+|---|---|---|
+| Emscripten SDK | 7.0.1 (`emsdk install 7.0.1`) | `scripts/build_web.sh`: the browser build and, with `--tools`, the command-line tools and unit tests as WebAssembly; the CI job pins the same version |
+| Node.js | 24.19.0, the one the SDK ships (the system's 24.12.0 also used for the Node check) | running those under `web/test/node_check.mjs`, `scripts/conformance.py --runner build-web/...` and the unit tests; CI uses Node 22 |
+
+Built and checked with these only. Not pinned by a script: the SDK is
+installed by hand locally and by `mymindstorm/setup-emsdk` in CI.
