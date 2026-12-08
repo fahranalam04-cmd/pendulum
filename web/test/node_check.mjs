@@ -225,7 +225,10 @@ if (program) {
 fs.rmSync(tmp, { recursive: true, force: true });
 if (reportPath) writeReport();
 console.log(`${checks} checks, ${failures} failed${native ? ' (against the native tool)' : ' (against web/test/expected.json)'}`);
-process.exit(failures ? 1 : 0);
+// Not process.exit(): on Windows, Node 24 sometimes aborts in libuv (src\win\async.c,
+// "!(handle->flags & UV_HANDLE_CLOSING)") when exiting that way, after the checks
+// have passed, which turned a pass into exit code 127.
+process.exitCode = failures ? 1 : 0;
 
 // ---- the report ----
 function publicPath(p) {
