@@ -12,7 +12,8 @@ heat map, a call-stack view, a small game rewound) is written against.
 | `web/pendulum-worker.mjs` | the Worker: one `PendulumEngine`, a message protocol, sliced runs |
 | `web/pendulum-client.mjs` | `PendulumClient`: the page's side; every engine method as an async call |
 | `web/src/pendulum_web.cpp` | the C interface over `Session` (`src/debug/session.h`) and WASI |
-| `web/demo/` | the test page |
+| `web/lab/` | the plain test page: load any WASI program, run it, drag a slider through it |
+| `web/index.html`, `web/app/` | the showpiece page (the game, timeline, heat map, call stack); `web/guests/` holds the programs it runs |
 | `web/test/node_check.mjs` | the automated check of the build under Node (CI job `wasm-node`) |
 
 ## Model
@@ -117,7 +118,8 @@ README, "In a browser"), so scale these by an unknown factor.
 | `unload()` | | frees everything |
 | `state()` | `State` | constant |
 | `run(steps)` | `State` | executes up to `steps` instructions; at full speed when no breakpoint or watchpoint is set, otherwise instruction by instruction around them. Takes checkpoints as it goes |
-| `runSliced({slice, maxSteps}, onProgress)` (client) | `State` | `run(slice)` repeatedly, a progress message after each, until the end, a breakpoint, a watchpoint, `maxSteps` or `pause()` |
+| `runSliced({slice, maxSteps, through}, onProgress)` (client) | `State` | `run(slice)` repeatedly, a progress message after each, until the end, a breakpoint, a watchpoint, `maxSteps` or `pause()`. With `through: 'breakpoints'` it runs on past breakpoints and returns their steps in `state.stops` (every frame of a recorded game, in one call) |
+| `batch([[method, ...args], ...])` (client) | array of results | the calls one after another in the Worker, answered in one message; byte results are transferred `ArrayBuffer`s, a failed call is `{error}` in its place. For a page that needs several things per frame or per drag event |
 | `pause()` (client) | | takes effect at the next slice boundary |
 | `runTo(step)` | `State` | forwards: executes (or replays) the distance. Backwards: one checkpoint restore (copies the pages that differ) plus a replay of up to one checkpoint interval |
 | `step()`, `reverseStep()` | `State` | one instruction; backwards is a restore plus replay as for `runTo` |
@@ -125,6 +127,8 @@ README, "In a browser"), so scale these by an unknown factor.
 | `reverseNext()`, `reverseFinish()` | `State` | searches backwards interval by interval: a restore and a replay per checkpoint interval searched |
 | `reverseContinue()` | `State` | backwards to the previous breakpoint or watchpoint hit: replays each interval that could contain one, newest first |
 | `snapshot()` | step | copies the pages written since the last checkpoint; that checkpoint is never thinned out |
+| `fork()` | `State` | from inside history: forgets the recorded future and goes on live from here (below). Loads the module again and replays from step 0 to here at full speed: linear in the distance from the start |
+| `checkpoints()` | `[step, pinned][]`, oldest first | linear in the number of checkpoints |
 | `setBreakpoints(list)` | `{set: Location[], unknown: string[]}` | constant per breakpoint; while any is set, the fast engine stops at the segments that hold one |
 | `watch(addr, len)` | | constant; while set, runs go instruction by instruction (len 0 clears) |
 | `lastWrite(addr, len)` | `{step, where: Location, by_host, state}` or `null` | checks each checkpoint interval's dirty pages backwards, then replays only the intervals that wrote the range; moves to just after the write |
@@ -132,6 +136,7 @@ README, "In a browser"), so scale these by an unknown factor.
 | `locals(frame = 0)` | `{index, param, v: Value}[]` | linear in the locals (64 per declared group at most) |
 | `stack()` | hex strings, top first | linear in the operand stack (slots carry no types) |
 | `functions()` | `{index, name, imported, instructions}[]` | linear in the functions |
+| `disassemble(func, from, count)` | `{name, instructions, code: {pc, offset, op, arg?}[]}` | linear in `count`. `func` is a store address as in a `Location`; `pc` is the engine's instruction index (what `Location.pc` and breakpoints use), `arg` the immediate as `pendulum inspect --code` prints it |
 | `readMemory(addr, len)` | `Uint8Array` (transferred) | a copy of `len` bytes |
 | `output(fd, step?)`, `outputText(fd, step?)` | bytes / string | linear in the output kept: what the program wrote to fd 1 or 2 *before* `step` (default: the current position) |
 | `outputMarks(fd)` | `[step, bytes][]` | linear in the number of writes |
@@ -160,6 +165,24 @@ When a recording is replayed (`loadRecording`, or a run rewound past an
 earlier `load`), writes to standard output are answered from the log and do
 not reach the capture: the log holds what the host returned, not the bytes
 sent. Output of an imported recording is therefore empty.
+
+## Forking: a different path from the past
+
+Going back and running forward again replays what was recorded: the
+session is *replaying* (`state.replaying`) until it reaches the end of its
+log, and input pushed meanwhile waits in the queue. `fork()` makes the
+current position the present instead. The session cannot cut its own log,
+so the Worker loads the module again with the same options, gives the new
+session the log entries made before this step (non-strict, so that past
+the last of them it is live), replays to this step and swaps it in. Kept:
+the output captured before this step, breakpoints, the watchpoint. Not
+kept: checkpoints and pinned snapshots (they are taken again during the
+replay), the standard input queue (emptied), and host state that is not in
+the log, which only matters to a program that uses a deterministic host's
+clock or random bytes after the fork: those start again from their first
+value. A recording exported afterwards is the kept entries plus the new
+ones, and replays natively like any other (`web/test/e2e.mjs` checks this
+for the game).
 
 ## The heat map
 
@@ -197,6 +220,8 @@ both spec tiers under Node with the native reference engine's step counts
 ## Limits
 
 - One program per Worker; start more Workers for more programs.
+- Calls posted while a `runSliced` is between slices run in between its
+  slices; send only `pause()` while one is in progress.
 - The host side (virtual file system, captured output) is not rewound.
 - Standard input does not block (above).
 - No threads, no sockets: WASI preview 1 as the native build has it.

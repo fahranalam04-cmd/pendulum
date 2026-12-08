@@ -201,7 +201,9 @@ class Program {
   std::vector<Chunk> out_chunks, err_chunks;
   std::deque<u8> in;
   u64 interval = 0;
+  u64 watch_addr = 0;
   u64 watch_len = 0;
+  std::string options;  // the LoadOptions text it was loaded with (pw_fork loads it again)
 
   u32 memory0() const { return instance && !instance->memories.empty() ? instance->memories[0] : ~u32{0}; }
   const Memory* memory() const {
@@ -369,20 +371,11 @@ bool flag(const json::Value& config, std::string_view key, bool fallback) {
   return v && v->kind == json::Value::Kind::Bool ? v->boolean : fallback;
 }
 
-}  // namespace
-
-extern "C" {
-
-// The message of the last failure (a call that returned 0 or null).
-EMSCRIPTEN_KEEPALIVE const char* pw_error() { return g_error.c_str(); }
-// The length in bytes of the last result.
-EMSCRIPTEN_KEEPALIVE double pw_result_len() { return static_cast<double>(g_result.size()); }
-
 // Loads a module, links WASI, instantiates it and starts a session on its
-// _start at step 0. `config` is JSON (web/API.md, LoadOptions). Returns the
-// state as JSON, or null with pw_error() set.
-EMSCRIPTEN_KEEPALIVE const char* pw_load(const u8* bytes, double length, const char* config_text) {
-  g_program.reset();
+// entry point at step 0. With `fork_log`, the session replays that log and
+// then goes live (pw_fork); otherwise the "replay" option, if given, names
+// a recording to replay. Returns null with g_error set.
+std::unique_ptr<Program> build_program(std::span<const u8> bytes, const char* config_text, InputLog* fork_log) {
   json::Value config;
   try {
     config = json::parse(config_text ? config_text : "{}");
@@ -391,7 +384,8 @@ EMSCRIPTEN_KEEPALIVE const char* pw_load(const u8* bytes, double length, const c
     return nullptr;
   }
   auto p = std::make_unique<Program>();
-  auto loaded_module = load_module(std::span<const u8>(bytes, static_cast<std::size_t>(length)), Features::wasm3());
+  p->options = config_text ? config_text : "{}";
+  auto loaded_module = load_module(bytes, Features::wasm3());
   if (!loaded_module) {
     g_error = std::string(error_kind_name(loaded_module.error().kind)) + " module: " + loaded_module.error().message;
     return nullptr;
@@ -455,7 +449,9 @@ EMSCRIPTEN_KEEPALIVE const char* pw_load(const u8* bytes, double length, const c
   p->interval = so.checkpoint_interval;
   p->session = std::make_unique<Session>(*p->store, so);
   p->session_ptr = p->session.get();
-  if (const std::string replay = config.str("replay"); !replay.empty()) {
+  if (fork_log) {
+    p->session->use_log(std::move(*fork_log), false);
+  } else if (const std::string replay = config.str("replay"); !replay.empty()) {
     std::string digest;
     std::optional<InputLog> log = load_log(replay, digest);
     if (!log) {
@@ -472,6 +468,26 @@ EMSCRIPTEN_KEEPALIVE const char* pw_load(const u8* bytes, double length, const c
     g_error = std::string("trap: ") + trap_message(trap);
     return nullptr;
   }
+  return p;
+}
+
+}  // namespace
+
+extern "C" {
+
+// The message of the last failure (a call that returned 0 or null).
+EMSCRIPTEN_KEEPALIVE const char* pw_error() { return g_error.c_str(); }
+// The length in bytes of the last result.
+EMSCRIPTEN_KEEPALIVE double pw_result_len() { return static_cast<double>(g_result.size()); }
+
+// Loads a module, links WASI, instantiates it and starts a session on its
+// _start at step 0. `config` is JSON (web/API.md, LoadOptions). Returns the
+// state as JSON, or null with pw_error() set.
+EMSCRIPTEN_KEEPALIVE const char* pw_load(const u8* bytes, double length, const char* config_text) {
+  g_program.reset();
+  std::unique_ptr<Program> p =
+      build_program(std::span<const u8>(bytes, static_cast<std::size_t>(length)), config_text, nullptr);
+  if (!p) return nullptr;
   g_program = std::move(p);
   return result(state_json(nullptr));
 }
@@ -567,6 +583,7 @@ EMSCRIPTEN_KEEPALIVE int pw_watch(double addr, double len) {
     g_error = "the program has no memory";
     return 0;
   }
+  p.watch_addr = static_cast<u64>(addr);
   p.watch_len = static_cast<u64>(len);
   p.session->set_watch(p.memory0(), static_cast<u64>(addr), p.watch_len);
   return 1;
@@ -809,6 +826,131 @@ EMSCRIPTEN_KEEPALIVE int pw_save_recording(const char* path) {
     return 0;
   }
   return 1;
+}
+
+// Forgets the recorded future after the current position, so that the run
+// continues live from here: "go back and take a different path". The
+// session cannot drop part of its log, so this loads the module again with
+// the same options and replays the log entries made before this step,
+// non-strictly; past the last of them the new session is live. The replay
+// starts at step 0 (its cost is the whole distance, at full speed), the
+// output captured before this step is kept, the standard input queue is
+// emptied, breakpoints and the watchpoint are set again; checkpoints and
+// pinned snapshots start over. Does nothing if the position is already live.
+// Host state outside the log is not carried over: a deterministic host's
+// clock and random sequence start again from their beginning (the page's
+// guests do not use them). Returns the state, or null with pw_error() set.
+EMSCRIPTEN_KEEPALIVE const char* pw_fork() {
+  if (!loaded()) return nullptr;
+  Program& old = *g_program;
+  Session& s = *old.session;
+  if (!s.replaying()) return result(state_json(nullptr));
+  const u64 at = s.now();
+  InputLog kept;
+  for (const LogEntry& e : s.log().entries) {
+    if (e.step >= at) break;
+    kept.entries.push_back(e);
+  }
+  const std::vector<u8> bytes = old.module->bytes;
+  std::unique_ptr<Program> p = build_program(bytes, old.options.c_str(), &kept);
+  if (!p) return nullptr;
+  const StopInfo why = p->session->run_to(at);
+  if (p->session->now() != at || p->session->replaying()) {
+    g_error = "fork: the replay stopped at step " + std::to_string(p->session->now()) + " instead of " + std::to_string(at);
+    return nullptr;
+  }
+  for (const Chunk& c : old.out_chunks)
+    if (c.step < at) p->out_chunks.push_back(c);
+  for (const Chunk& c : old.err_chunks)
+    if (c.step < at) p->err_chunks.push_back(c);
+  p->session->set_breakpoints(s.breakpoints());
+  if (old.watch_len) {
+    p->watch_addr = old.watch_addr;
+    p->watch_len = old.watch_len;
+    p->session->set_watch(p->memory0(), p->watch_addr, p->watch_len);
+  }
+  g_program = std::move(p);
+  return result(state_json(&why));
+}
+
+// The checkpoints as JSON [[step, pinned (0 or 1)], ...], oldest first: what
+// a timeline draws its ticks from.
+EMSCRIPTEN_KEEPALIVE const char* pw_checkpoints() {
+  if (!loaded()) return nullptr;
+  Json j;
+  j.raw("[");
+  for (const Checkpoint& c : g_program->session->checkpoints())
+    j.comma().raw("[").num(c.steps).raw(",").raw(c.pinned ? "1" : "0").raw("]");
+  j.raw("]");
+  return result(std::move(j.text()));
+}
+
+// Up to `count` instructions of function `func` (a store address, as in a
+// Location) from instruction `from`, as the engine holds them: JSON
+// {"name", "instructions", "code": [{"pc", "offset", "op", "arg"?}, ...]}.
+// "arg" is the immediate in the form `pendulum inspect --code` prints it.
+EMSCRIPTEN_KEEPALIVE const char* pw_disassemble(double func_addr, double from, double count) {
+  if (!loaded()) return nullptr;
+  Program& p = *g_program;
+  const auto f = static_cast<std::size_t>(func_addr);
+  if (f >= p.store->funcs.size() || p.store->funcs[f].is_host()) {
+    g_error = "not a function with code";
+    return nullptr;
+  }
+  const FuncInst& fi = p.store->funcs[f];
+  const Code& code = *fi.code;
+  const std::size_t n = code.instrs.size();
+  const std::size_t lo = std::min(static_cast<std::size_t>(from), n);
+  const std::size_t hi = std::min(lo + static_cast<std::size_t>(count), n);
+  const Instance& owner = *fi.instance;
+  Json j;
+  j.raw("{").key("name").str(p.function_name(static_cast<u32>(f))).key("instructions").num(n).key("code").raw("[");
+  char buf[64];
+  for (std::size_t pc = lo; pc < hi; ++pc) {
+    const Instr& ins = code.instrs[pc];
+    j.comma().raw("{").key("pc").num(pc).key("offset").num(code.offsets[pc]).key("op").str(op_info(ins.opcode()).name);
+    std::string arg;
+    switch (ins.opcode()) {
+      case Op::Br:
+      case Op::BrIf:
+      case Op::If:
+      case Op::Else: arg = "-> " + std::to_string(ins.a); break;
+      case Op::Call:
+      case Op::ReturnCall:
+        if (ins.a < owner.funcs.size()) arg = p.function_name(owner.funcs[ins.a]);
+        break;
+      case Op::I32Const: arg = std::to_string(static_cast<i32>(ins.b)); break;
+      case Op::I64Const: arg = std::to_string(static_cast<long long>(ins.b)); break;
+      case Op::F32Const: {
+        f32 v;
+        const u32 bits = static_cast<u32>(ins.b);
+        std::memcpy(&v, &bits, 4);
+        std::snprintf(buf, sizeof buf, "%g", static_cast<double>(v));
+        arg = buf;
+        break;
+      }
+      case Op::F64Const: {
+        f64 v;
+        std::memcpy(&v, &ins.b, 8);
+        std::snprintf(buf, sizeof buf, "%g", v);
+        arg = buf;
+        break;
+      }
+      case Op::LocalGet:
+      case Op::LocalSet:
+      case Op::LocalTee: arg = "slot " + std::to_string(ins.a); break;
+      default:
+        if (op_info(ins.opcode()).imm == ImmKind::Mem) {
+          if (ins.b) arg = "offset=" + std::to_string(ins.b);
+        } else if (ins.a || ins.b) {
+          arg = std::to_string(ins.a) + (ins.b ? " " + std::to_string(ins.b) : "");
+        }
+    }
+    if (!arg.empty()) j.key("arg").str(arg);
+    j.raw("}");
+  }
+  j.raw("]}");
+  return result(std::move(j.text()));
 }
 
 }  // extern "C"

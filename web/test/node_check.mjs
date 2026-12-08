@@ -12,6 +12,7 @@
 //     reverse-continue and last-write give the answers the native
 //     debugger's transcript (tests/debugger/watch.expected) gives;
 //   - output as of a step, the heat map, snapshots;
+//   - fork (go back, then go on live), the checkpoint list, disassembly;
 //   - a recording exported here replays in a fresh load to the same hash,
 //     and (with --native) in the native tool.
 //
@@ -281,6 +282,28 @@ if (program) {
     const s = JSON.parse(fs.readFileSync(stats, 'utf8'));
     equal('native replay of the browser recording', [s.steps, s.state_hash], [936, hashAtEnd]);
   }
+
+  // ---- fork, checkpoint list, disassembly ----
+  st = engine.load(demo, { deterministic: true, checkpoint_interval: 100 });
+  do st = engine.run(1e9); while (st.reason.stop === 'step');
+  const cps = engine.checkpoints();
+  check('checkpoint list starts at 0 and ascends', cps[0][0] === 0 && cps.every((c, i) => i === 0 || c[0] > cps[i - 1][0]),
+    JSON.stringify(cps));
+  equal('checkpoint list has one entry per checkpoint', cps.length, st.checkpoints);
+  st = engine.runTo(300);
+  const code = engine.disassemble(st.location.func, st.location.pc, 3);
+  equal('disassembly at the current instruction', [code.name, code.code[0].pc, code.code[0].op, code.code[0].offset],
+    [st.location.name, st.location.pc, st.location.op, st.location.offset]);
+  check('fork from inside history', st.replaying === true);
+  const hash300 = engine.stateHash();
+  st = engine.fork();
+  equal('fork: same step, now live', [st.step, st.replaying], [300, false]);
+  equal('fork: same state', engine.stateHash(), hash300);
+  equal('fork: output before the fork kept', engine.outputText(1), '');
+  do st = engine.run(1e9); while (st.reason.stop === 'step');
+  equal('fork: run on to the same end (the program has no input)', [st.step, engine.stateHash()], [936, hashAtEnd]);
+  equal('fork: output made live after the fork', engine.outputText(1), '1345\n');
+  equal('fork at a live position does nothing', engine.fork().step, 936);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

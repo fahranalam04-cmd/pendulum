@@ -107,6 +107,20 @@ export class PendulumEngine {
     return this.m._pw_snapshot();
   }
 
+  /**
+   * Forgets the recorded future after the current position so that the run
+   * goes on live from here (a different path). Replays from step 0 to get
+   * here; see web/API.md.
+   */
+  fork() {
+    return this.#json(this.m._pw_fork());
+  }
+
+  /** [[step, pinned], ...] for every checkpoint, oldest first. */
+  checkpoints() {
+    return this.#json(this.m._pw_checkpoints());
+  }
+
   // ---- breakpoints, watchpoints, history ----
 
   /** @param {string[]} locations  "name", "name+pc", "#index+pc" or "@offset" */
@@ -135,6 +149,8 @@ export class PendulumEngine {
   locals(frame = 0) { return this.#json(this.m._pw_locals(frame)); }
   stack() { return this.#json(this.m._pw_stack()); }
   functions() { return this.#json(this.m._pw_functions()); }
+  /** Instructions [from, from + count) of function `func` (a store address, as in a Location). */
+  disassemble(func, from = 0, count = 32) { return this.#json(this.m._pw_disassemble(func, from, count)); }
   stateHash() { return this.m.UTF8ToString(this.m._pw_state_hash()); }
 
   /** A copy of [addr, addr+len) of memory 0. */
