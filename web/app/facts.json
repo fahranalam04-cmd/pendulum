@@ -10,7 +10,7 @@
    "web-e2e.json",
    "web.json"
   ],
-  "reports_sha256": "6c586d4189faec945d39b54f16f7c1d2aab41e3d9e7e7875a00337fcc0563939"
+  "reports_sha256": "ee80a237927c048eb85e0919414a4c2fdb2e7d4f4c8356f9759587b829b81b6f"
  },
  "facts": [
   {
@@ -63,8 +63,8 @@
    "tone": "zero"
   },
   {
-   "value": "50",
-   "unit": "/ 50",
+   "value": "53",
+   "unit": "/ 53",
    "what": "checks of this page in headless Chromium against the native tool, over 3 programs: 55 state-hash comparisons (forward, after moves in shuffled order, natively), recordings exported by the page and replayed natively, who-wrote-this confirmed by a watchpoint, share links reopened.",
    "source": "reports/web-e2e.json summary",
    "tone": "zero"

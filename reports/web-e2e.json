@@ -1,19 +1,19 @@
 {
   "meta": {
-    "date": "2026-12-08T11:35:46.584Z",
+    "date": "2026-12-08T13:08:51.569Z",
     "machine": "x64",
     "os": "Windows_NT 10.0.19045",
     "node": "v24.12.0",
     "browser": "chromium 143.0.7499.4 (Playwright, headless)",
-    "git_commit": "61e904c542b44987748aa3e6c496b99f786fe591",
+    "git_commit": "8f088189df2837d94fcfc8eec5a50cb83089bacf",
     "git_dirty": false,
-    "command": "node web/test/e2e.mjs --native build/pendulum.exe --report reports/web-e2e.json --seed 20261208",
-    "seed": 20261208,
+    "command": "node web/test/e2e.mjs --native build/pendulum.exe --report reports/web-e2e.json",
+    "seed": 313826,
     "note": "Reduced-motion browser context, fonts answered locally with an empty stylesheet. The site is served under /pendulum/. Native runs use build/pendulum with --deterministic --engine fast. No timings are recorded."
   },
   "summary": {
     "passed": true,
-    "checks": 50,
+    "checks": 53,
     "failed": 0,
     "guests": 3,
     "hashes_compared": 55
@@ -23,13 +23,13 @@
     {
       "id": "clapper",
       "wasm": "guests/clapper/clapper.wasm",
-      "wasm_sha256": "e61283aa44a5411d41203aedfefc9bbe081de5180dc476bc52c3a939d7a3a4f7",
+      "wasm_sha256": "e35920c5cfa1ed0459672cb6953970a362b5ac64b24b53953e8780bcaba7faa1",
       "mid_game": {
-        "step": 12260753,
-        "state_hash": "870463d088af67e2",
-        "native_state_hash": "870463d088af67e2",
-        "native_ran_out_at": 12260786,
-        "command": "pendulum run --replay clapper-12260753.pnlog --hashes hashes.txt --hash-every 12260753 --stats stats.json clapper.wasm"
+        "step": 12134068,
+        "state_hash": "0b98a4a644726fd7",
+        "native_state_hash": "0b98a4a644726fd7",
+        "native_steps": 12134068,
+        "command": "pendulum run --replay clapper-12134068.pnlog --fuel 12134068 --stats stats.json clapper.wasm"
       },
       "frames": {
         "played": 120,
@@ -39,48 +39,48 @@
       },
       "who_wrote": {
         "what": "clapper_x",
-        "at": 8582578,
-        "step": 8468847,
+        "at": 8493898,
+        "step": 8442053,
         "by": "update f32.store",
-        "watchpoint_fired_at": 8468848
+        "watchpoint_fired_at": 8442054
       },
-      "steps": 12260826,
-      "state_hash": "9f4a22a2393d6903",
+      "steps": 12134141,
+      "state_hash": "fb22a7a9338e6356",
       "native": {
-        "steps": 12260826,
-        "state_hash": "9f4a22a2393d6903",
+        "steps": 12134141,
+        "state_hash": "fb22a7a9338e6356",
         "stdout_bytes": 0,
         "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
       },
       "input_bytes": 101,
       "hash_steps": [
-        1362315,
-        2724630,
-        4086945,
-        5449260,
-        6811575,
-        8173890,
-        9536205,
-        10898520
+        1348238,
+        2696476,
+        4044714,
+        5392952,
+        6741190,
+        8089428,
+        9437666,
+        10785904
       ],
       "shuffled_order": [
-        2724630,
-        6811575,
-        5449260,
-        10898520,
-        9536205,
-        1362315,
-        8173890,
-        4086945
+        4044714,
+        8089428,
+        6741190,
+        9437666,
+        5392952,
+        10785904,
+        2696476,
+        1348238
       ],
-      "replay_command": "pendulum run --replay clapper-12260826.pnlog --stats stats.json clapper.wasm",
+      "replay_command": "pendulum run --replay clapper-12134141.pnlog --stats stats.json clapper.wasm",
       "recording_bytes": 8059,
-      "link_step": 4904330
+      "link_step": 4853656
     },
     {
       "id": "quicksort",
       "wasm": "guests/quicksort/quicksort.wasm",
-      "wasm_sha256": "77dabfc697cb8d2961e4903d9df7d7c339057238c1e4dbb9a2a688f5bec60e95",
+      "wasm_sha256": "ea6860c29b276341ee6fe674e6f06d3fcc7c86068a159bf4002c3bbe1f95fb66",
       "who_wrote": {
         "what": "values[11]",
         "at": 240057,
@@ -108,14 +108,14 @@
         304840
       ],
       "shuffled_order": [
-        228630,
         114315,
-        38105,
-        190525,
-        266735,
-        152420,
         304840,
-        76210
+        152420,
+        266735,
+        76210,
+        190525,
+        38105,
+        228630
       ],
       "replay_command": "pendulum run --replay quicksort-342940.pnlog --stats stats.json quicksort.wasm",
       "recording_bytes": 1298,
@@ -124,7 +124,7 @@
     {
       "id": "sqlite",
       "wasm": "guests/sqlite/sqlite3.wasm",
-      "wasm_sha256": "849aff24d3dd79d0553c5ebaf2dfdf17cfde3af32094d71472ca6b915fad26f1",
+      "wasm_sha256": "128964840ebb1dc7bc3b6577a0129f5bda73d6abffbdfdc533cac144e7adaa13",
       "who_wrote": {
         "what": "byte 56208",
         "at": 686784,
@@ -152,14 +152,14 @@
         872112
       ],
       "shuffled_order": [
-        109014,
         872112,
         218028,
+        109014,
         327042,
-        654084,
-        763098,
+        436056,
         545070,
-        436056
+        654084,
+        763098
       ],
       "replay_command": "pendulum run --replay sqlite-981121.pnlog --stats stats.json sqlite3.wasm",
       "recording_bytes": 1980,
