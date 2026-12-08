@@ -70,13 +70,13 @@ python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck  # going 
 
 The browser build needs the [Emscripten SDK](https://emscripten.org) 7.0.1,
 activated (`source emsdk_env.sh`), and Node (tested with the one the SDK
-ships, v24.19.0). The demo page needs a static server that sends `.mjs`
+ships, v24.19.0). The pages need a static server that sends `.mjs`
 files as JavaScript; Python 3.14's `http.server`, used here, does.
 
 ```sh
 bash scripts/build_web.sh              # web/dist/pendulum-web.mjs and .wasm (the API is in web/API.md)
 node web/test/node_check.mjs           # check it under Node against web/test/expected.json
-python -m http.server -d web 8000      # then open http://localhost:8000/demo/ and load a WASI program
+python -m http.server -d web 8000      # then open http://localhost:8000/ (the page) or /lab/ (load any WASI program)
 bash scripts/build_web.sh --tools      # also the command-line tools as WebAssembly, for node:
 python scripts/conformance.py --runner build-web/pendulum-spectest.js --engine fast --label wasm-node:fast
 ```
@@ -501,7 +501,7 @@ memory, locals, the value stack and the call stack with function names;
 pins snapshots; gives the standard output as it was at any step and a
 per-page map of where memory was written; and exports and imports
 recordings in the command-line tool's format, so a recording made in the
-browser replays natively and the other way round. `web/demo/` is a test
+browser replays natively and the other way round. `web/lab/` is a test
 page: load a program, run it, drag a timeline back and forth through it.
 
 What shows that it is the same engine:

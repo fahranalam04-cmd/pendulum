@@ -1,4 +1,4 @@
-// The test page: load a WASI command, run it to the end in fuel slices in
+// The lab page (the plain test page): load a WASI command, run it to the end in fuel slices in
 // the Worker, then drag the timeline to move the program to any step and see
 // its output, call stack, locals and written memory as of that step.
 //
