@@ -813,7 +813,9 @@ The engine is plain C++20 with no threads and no OS dependency below the
   then grow the stack until it overflowed at run time. Without the feature
   `fast-tail` is not compiled in and selecting it is an error. Every form
   passes both spec tiers under Node with the native reference engine's step
-  counts (`reports/conformance.json`, `wasm-node:*`).
+  counts (`reports/conformance.json`, `wasm-node:*`). Which is fastest there
+  is not known: the CoreMark measurement under Node (`scripts/bench.py
+  --web`) never found the machine quiet enough to start.
 - **The C interface** (`web/src/pendulum_web.cpp`) holds one program: a
   store, a WASI instance over Emscripten's in-memory file system, a session.
   Results are JSON strings or pointers into the heap. Standard output and

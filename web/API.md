@@ -107,9 +107,9 @@ Costs are for the Worker's thread; the page only waits for the message.
 checkpoints out (docs/DESIGN.md section 3.3). For scale: natively the
 recorded SQLite workload re-executes about 4 million steps per reverse step
 in roughly 1.4 ms median (reports/timetravel_bound.json); the
-WebAssembly build is slower than native by the factor in
-reports/web_bench.json, where it was measured (see the README, "In a
-browser").
+WebAssembly build has not been timed against native yet
+(`scripts/bench.py --web` writes reports/web_bench.json when it is; see the
+README, "In a browser"), so scale these by an unknown factor.
 
 | Call | Returns | Cost |
 |---|---|---|
@@ -192,7 +192,7 @@ table switch there, from differently shaped code. Tail-call dispatch needs the W
 tail-call proposal (`scripts/build_web.sh --tail-call`). All of them pass
 both spec tiers under Node with the native reference engine's step counts
 (reports/conformance.json, entries `wasm-node:*` and
-`wasm-node-tailcall:*`); how fast they run is in reports/web_bench.json.
+`wasm-node-tailcall:*`). How fast each runs has not been measured.
 
 ## Limits
 

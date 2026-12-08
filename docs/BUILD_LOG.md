@@ -587,3 +587,14 @@ Node 24.12, 7 of 8 with the SDK's 24.19. The check now sets
 `process.exitCode` and lets Node finish (0 of 10 on each), and a planted
 wrong expectation still exits 1. Earlier runs in this milestone were not
 affected in what they reported, only, at random, in their exit code.
+
+**The browser build's speed was not measured.** `scripts/bench.py --web`
+times CoreMark under Node in every dispatch form against the native build,
+under the same rules as every other timed result: the benchmark lock, and a
+start only once the machine's CPU load over 30 seconds is below 15%. On the
+night of 7 to 8 December it waited 23 minutes (stopped by hand to run the
+clean-clone check) and then 2 hours, and gave up: 41 samples between 15.9%
+and 65.0%, median 30.0%, most of it from programs that are not this
+project's and were left alone. The harness is committed and the README says
+"not measured"; an untimed CoreMark run under Node from development is not
+quoted anywhere.

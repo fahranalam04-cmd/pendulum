@@ -111,7 +111,7 @@ the bracketed numbers are footnotes naming the report and key it comes from.
 | Cost of recording, without a memory bound | 10.5% slower, geometric mean of six workloads; a step back about 1 ms [25] |
 | Cost of recording with the default 256 MiB bound | SQLite 1.3245 times (1.1481 unbounded), Brotli 1.2313 (1.23); SQLite's 8.1 billion steps held in 237,021,171 bytes of checkpoints instead of 1,192,200,844 [26] |
 | Browser build under Node, against the native tool | debugger checks 44 of 44; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal [31] |
-| Browser build's speed | see "In a browser" [32] |
+| Browser build's speed | **not measured**: the machine was never quiet enough in a 2-hour wait (In a browser) |
 
 ### Real programs, byte for byte against wasmtime
 
@@ -528,9 +528,17 @@ What shows that it is the same engine:
   dragged back and forth through it. Nothing from that session is a
   measured result.
 
-How fast it runs [32]: not measured yet at this commit. The measurement
-(`scripts/bench.py --web`, CoreMark under Node against the native build)
-waits for the machine to be quiet, as every timed result here does.
+How fast it runs: **not measured.** The harness for it exists
+(`scripts/bench.py --web DIR --web-tail DIR`: CoreMark under Node in each
+dispatch form, interleaved with the native build, five runs each, under the
+benchmark lock, writing `reports/web_bench.json`), but like every timed
+result here it only starts once the machine's CPU load, averaged over 30
+seconds, is below 15%. It waited 2 hours on 8 December and gave up: 41
+samples from 15.9% to 65.0%, median 30.0%, with other people's programs
+running (a 23-minute wait before that was stopped by hand, at 31% to 53%).
+An untimed run under Node during development is not a measurement and is
+not quoted. Which dispatch form is fastest under Emscripten is therefore
+also not known; all of them are correct.
 
 Not checked: the unit tests compiled to WebAssembly run under Node with 5
 of 99 failing on Windows, all of them tests of WASI directories (Node's
@@ -615,7 +623,6 @@ command are in `engines.reference.meta`.
 29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all` and `.catch_all_ref` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
 31. `reports/web.json`: `checks["demo.wasm"]` and `checks["sqlite3.wasm ..."]` (`checks`, `failed`, `steps`, `state_hashes_compared`, `meta`)
-32. `reports/web_bench.json`: see the note in "In a browser"
 
 How to read these numbers honestly:
 
@@ -774,7 +781,7 @@ The reasons for each choice, and the alternatives rejected, are in
   the program; a read from standard input with nothing queued is end of
   file rather than a wait; the Worker's heap, which holds the program's
   memory and the checkpoints, is limited to 4 GiB. Built with Emscripten
-  7.0.1 only. The unit tests compiled to WebAssembly fail 5 of 99 under Node
+  7.0.1 only. Its speed has not been measured. The unit tests compiled to WebAssembly fail 5 of 99 under Node
   on Windows, all WASI-directory tests; the CI job that would run them, the
   browser build's check and its conformance on Linux has been written but
   has not run yet.
