@@ -304,7 +304,7 @@ function publicPath(p) {
       return name === '.' ? rest : `${name}/${rest}`;
     }
   }
-  return path.isAbsolute(p) || /^[A-Za-z]:/.test(p) ? `<local>/${path.basename(n)}` : n;
+  return `<local>/${path.basename(n)}`;
 }
 function git(...a) {
   try {
@@ -326,7 +326,8 @@ function writeReport() {
   const doc = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : {};
   doc.what = 'The browser build (web/dist/pendulum-web.mjs) checked under Node by web/test/node_check.mjs: '
     + 'step counts and state hashes reached by going backwards, compared with the native tool; for the demo '
-    + 'program also the debugger answers of tests/debugger/watch.expected and a recording replayed natively.';
+    + 'program also the debugger answers of tests/debugger/watch.expected and a recording replayed natively; '
+    + 'for a program given --dir/--stdin also its standard output and error, exit code and the files it left.';
   doc.checks = doc.checks ?? {};
   doc.checks[key] = {
     checks, failed: failures, failed_checks: failed,
@@ -342,7 +343,11 @@ function writeReport() {
       cpu_name: os.cpus()[0]?.model ?? null,
       git_commit: git('rev-parse', 'HEAD'),
       git_dirty: git('status', '--porcelain', '--', '.', ':(exclude)reports') ? true : false,  // as scripts/bench.py
-      command: 'node ' + process.argv.slice(1).map((a) => (path.isAbsolute(a) || /^[A-Za-z]:[\\/]/.test(a) ? publicPath(a) : a)).join(' '),
+      // Host paths only (a drive letter, /c/..., /home/..., /Users/..., as
+      // scripts/public_paths.py recognises them); a guest path such as
+      // /work/db.sqlite is left as it is.
+      command: 'node ' + process.argv.slice(1)
+        .map((a) => (/^[A-Za-z]:[\\/]|^\/(?:[a-z]|home|Users)\//.test(a) ? publicPath(a) : a)).join(' '),
       timing: 'none: this is a correctness check, nothing in it is timed',
     },
   };
