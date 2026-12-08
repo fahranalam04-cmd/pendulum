@@ -2,7 +2,7 @@
  "what": "The browser build (web/dist/pendulum-web.mjs) checked under Node by web/test/node_check.mjs: step counts and state hashes reached by going backwards, compared with the native tool; for the demo program also the debugger answers of tests/debugger/watch.expected and a recording replayed natively; for a program given --dir/--stdin also its standard output and error, exit code and the files it left.",
  "checks": {
   "demo.wasm": {
-   "checks": 44,
+   "checks": 54,
    "failed": 0,
    "failed_checks": [],
    "compared_against": "the native tool, run live",
@@ -10,14 +10,14 @@
    "hash_every": 50,
    "state_hashes_compared": 19,
    "meta": {
-    "date": "2026-12-08T08:21:14.461Z",
-    "node": "v24.19.0",
-    "emscripten_sdk": "7.0.1",
+    "date": "2026-12-08T11:35:06.203Z",
+    "node": "v24.12.0",
+    "emscripten_sdk": null,
     "platform": "win32 10.0.19045",
     "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
-    "git_commit": "b7925898199305d0b5c77392732b63877807ba5f",
+    "git_commit": "5b60f9f7bf24e66c5ec03102f546c13a390381dd",
     "git_dirty": false,
-    "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json",
+    "command": "node web/test/node_check.mjs --native build/pendulum.exe --report reports/web.json",
     "timing": "none: this is a correctness check, nothing in it is timed"
    }
   },
