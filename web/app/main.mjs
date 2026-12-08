@@ -468,8 +468,9 @@ function renderTabs() {
   }));
 }
 
+/** Loads a guest (optionally from a recording); resolves true once it is shown, false if it could not start. */
 async function loadGuest(guest, { recording = null, step = null, autoplay = !reducedMotion() } = {}) {
-  if (page.loading) return;
+  if (page.loading) return false;
   page.loading = true;
   pause();
   page.guest = guest;
@@ -509,7 +510,7 @@ async function loadGuest(guest, { recording = null, step = null, autoplay = !red
       recording,
       onProgress: (s) => setLoading(`${recording ? 'Replaying' : 'Running'} · step ${fmt(s.step)}`, approx ? s.step / approx : 0.5),
     });
-    if (!st) return;
+    if (!st) return false;
     // views
     if (guest.kind === 'game') page.view = new GameView(screen, guest, (x, y) => whoWrote(driver.addr[guest.screen.symbol] + y * guest.screen.width + x, 1, `pixel (${x}, ${y})`));
     if (guest.kind === 'bars') page.view = new BarsView(bars, guest, (i) => whoWrote(driver.addr[guest.bars.symbol] + i * 4, 4, `values[${i}]`));
@@ -547,9 +548,11 @@ async function loadGuest(guest, { recording = null, step = null, autoplay = !red
       await driver.goto(driver.end);
     }
     if (guest.jump) addJumpChip(guest);
+    return true;
   } catch (e) {
     setLoading(`Could not start ${guest.title}: ${e.message}`, 0);
     page.loading = false;
+    return false;
   }
 }
 
@@ -612,16 +615,15 @@ $('import-rec').addEventListener('change', async (e) => {
   out.classList.remove('err');
   const rec = new Uint8Array(await file.arrayBuffer());
   // The recording names its module by digest: try the current guest first.
-  const order = [page.guest, ...page.guests.filter((g) => g !== page.guest)];
+  const before = page.guest;
+  const order = [before, ...page.guests.filter((g) => g !== before)];
   for (const g of order) {
-    try {
-      await loadGuest(g, { recording: rec, autoplay: false });
-      if (driver.guest === g && driver.state) {
-        out.textContent = `Replaying ${file.name} on ${g.title}: ${fmt(driver.end)} steps. Its output came from the log, so the console stays empty.`;
-        return;
-      }
-    } catch { /* not this module */ }
+    if (await loadGuest(g, { recording: rec, autoplay: false })) {
+      out.textContent = `Replaying ${file.name} on ${g.title}: ${fmt(driver.end)} steps. Its output came from the log, so the console stays empty.`;
+      return;
+    }
   }
+  await loadGuest(before);
   out.classList.add('err');
   out.textContent = `${file.name} does not belong to any program on this page.`;
 });

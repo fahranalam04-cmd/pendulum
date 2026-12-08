@@ -22,7 +22,8 @@ for f in web/dist/pendulum-web.mjs web/dist/pendulum-web.wasm web/guests/sqlite/
          web/guests/clapper/clapper.wasm web/guests/quicksort/quicksort.wasm; do
   [ -f "$here/$f" ] || { echo "missing $f (see the header of this script)" >&2; exit 1; }
 done
-python "$here/scripts/site_facts.py" --check
+py="$(command -v python3 || command -v python)"
+"$py" "$here/scripts/site_facts.py" --check
 
 rm -rf "$out"
 mkdir -p "$out/dist" "$out/app" "$out/lab" "$out/guests/clapper" "$out/guests/quicksort" "$out/guests/sqlite"

@@ -138,7 +138,8 @@ the bracketed numbers are footnotes naming the report and key it comes from.
 | Going backwards equals running forward | 10,146 trials, 0 mismatches [22] |
 | Cost of recording, without a memory bound | 10.5% slower, geometric mean of six workloads; a step back about 1 ms [25] |
 | Cost of recording with the default 256 MiB bound | SQLite 1.3245 times (1.1481 unbounded), Brotli 1.2313 (1.23); SQLite's 8.1 billion steps held in 237,021,171 bytes of checkpoints instead of 1,192,200,844 [26] |
-| Browser build under Node, against the native tool | debugger checks 44 of 44; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal; SQLite with a directory and standard input: steps, output, exit code and files equal, state hashes **not** (directory metadata differs between file systems), 5 of 7 checks [31] |
+| Browser build under Node, against the native tool | debugger checks 54 of 54; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal; SQLite with a directory and standard input: steps, output, exit code and files equal, state hashes **not** (directory metadata differs between file systems), 5 of 7 checks [31] |
+| The page in headless Chromium, against the native tool | 50 of 50 checks over 3 programs: hashes forward, after shuffled moves and natively agree; exported recordings replay natively; who-wrote-this confirmed by a watchpoint; share links reopen [32] |
 | Browser build's speed | **not measured**: the machine was never quiet enough in a 2-hour wait (In a browser) |
 
 ### Real programs, byte for byte against wasmtime

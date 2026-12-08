@@ -24,7 +24,7 @@ distributes, besides the engine build above:
 | What | In the site as | Licence |
 |---|---|---|
 | SQLite 3.54.1, the shell and library, compiled with wasi-sdk 34 | `guests/sqlite/sqlite3.wasm` | public domain |
-| wasi-libc and compiler-rt, as shipped with wasi-sdk 34, linked into each guest | `guests/*/*.wasm` | MIT and Apache-2.0 WITH LLVM-exception (wasi-libc, which includes musl code); Apache-2.0 WITH LLVM-exception (compiler-rt) |
+| wasi-libc and compiler-rt, as shipped with wasi-sdk 34, linked into each guest | `guests/*/*.wasm` | permissive; the terms are in the LICENSE files of WebAssembly/wasi-libc (which includes musl, MIT) and of LLVM's compiler-rt (Apache-2.0 WITH LLVM-exception). The installed SDK ships no licence files, so this row was not checked against them |
 
 The two small guests (`web/guests/clapper`, `web/guests/quicksort`) are this
 project's own code. The page also asks Google Fonts for three typefaces at

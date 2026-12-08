@@ -35,7 +35,13 @@ how to start and show each one.
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py           # clapper.wasm, quicksort.wasm
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --check   # a fresh build must equal the committed files
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --sqlite  # also sqlite/sqlite3.wasm (2 MB, not committed)
+WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --sqlite-only   # only SQLite (what the Pages workflow runs)
 ```
+
+SQLite's SHA-256 is pinned in `guests.json`: it is the binary the browser
+end-to-end check (`reports/web-e2e.json`) ran against, so the step counts,
+hashes and links the page shows describe it. A build that differs is
+reported (`--strict` makes it an error); the Pages workflow only warns.
 
 The two small guests are committed so that the page works from a checkout;
 `--check` rebuilds them and compares byte for byte (identical on the
