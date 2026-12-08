@@ -2,16 +2,16 @@
  "engines": {
   "reference": {
    "meta": {
-    "date": "2026-12-05T20:17:29+00:00",
+    "date": "2026-12-08T05:23:31+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine reference --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -110,7 +110,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 12.1,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -1309,7 +1309,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 2.0,
+     "elapsed_seconds": 13.5,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -3126,16 +3126,16 @@
   },
   "fast-goto": {
    "meta": {
-    "date": "2026-12-05T20:17:53+00:00",
+    "date": "2026-12-08T05:24:12+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-goto"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-goto --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -3234,7 +3234,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.1,
+     "elapsed_seconds": 2.1,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -4278,7 +4278,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -4440,7 +4440,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.5,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -6254,7 +6254,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -6264,16 +6264,16 @@
   },
   "fast-switch-plain": {
    "meta": {
-    "date": "2026-12-05T20:17:41+00:00",
+    "date": "2026-12-08T05:24:00+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-switch-plain"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-switch-plain --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -6372,7 +6372,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 2.0,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -7416,7 +7416,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -7578,7 +7578,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.1,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -9392,7 +9392,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -9402,16 +9402,16 @@
   },
   "fast-switch": {
    "meta": {
-    "date": "2026-12-05T20:17:47+00:00",
+    "date": "2026-12-08T05:23:50+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-switch"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-switch --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -9510,7 +9510,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 1.6,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -10554,7 +10554,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -10716,7 +10716,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.0,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -12530,7 +12530,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -12540,16 +12540,16 @@
   },
   "fast-tail": {
    "meta": {
-    "date": "2026-12-05T20:18:04+00:00",
+    "date": "2026-12-08T05:24:37+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-tail"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-tail --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -12648,7 +12648,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 1.9,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -13692,7 +13692,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -13854,7 +13854,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.0,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -15668,7 +15668,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -15678,16 +15678,16 @@
   },
   "fast-goto-plain": {
    "meta": {
-    "date": "2026-12-05T20:17:58+00:00",
+    "date": "2026-12-08T05:24:23+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-goto-plain"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-goto-plain --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -15786,7 +15786,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 2.0,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -16830,7 +16830,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -16992,7 +16992,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.2,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -18806,7 +18806,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -18816,16 +18816,16 @@
   },
   "fast-tail-plain": {
    "meta": {
-    "date": "2026-12-05T20:18:10+00:00",
+    "date": "2026-12-08T05:24:49+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-tail-plain"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast-tail-plain --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -18924,7 +18924,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.1,
+     "elapsed_seconds": 1.8,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -19968,7 +19968,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -20130,7 +20130,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.8,
+     "elapsed_seconds": 3.6,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -21944,7 +21944,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -21954,16 +21954,16 @@
   },
   "fast": {
    "meta": {
-    "date": "2026-12-05T20:17:35+00:00",
+    "date": "2026-12-08T05:23:40+00:00",
     "machine": "AMD64",
     "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
     "os": "Windows-10-10.0.19045-SP0",
     "python": "3.14.2",
     "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
     "runner": "pendulum-spectest 0.3.0 (engines: reference, fast; fast means fast-goto in this build)",
-    "git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+    "git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
     "git_dirty": false,
-    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast"
+    "command": "python scripts/conformance.py --runner build/pendulum-spectest --engine fast --jobs 4"
    },
    "tiers": {
     "wg-2.0": {
@@ -22062,7 +22062,7 @@
       }
      },
      "total_steps": 18305382,
-     "elapsed_seconds": 1.2,
+     "elapsed_seconds": 1.8,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -23106,7 +23106,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 148,
       "files_with_a_different_step_count": 0,
       "mismatches": []
@@ -23268,7 +23268,7 @@
       }
      },
      "total_steps": 74777823,
-     "elapsed_seconds": 1.9,
+     "elapsed_seconds": 3.4,
      "failures": [],
      "runner_problems": [],
      "stale_known_failures": [],
@@ -25082,7 +25082,7 @@
      },
      "step_comparison": {
       "against": "the reference engine's entry in this report",
-      "reference_git_commit": "dfb1ea1fc6598b9c0452fab9df7f337d505a5e51",
+      "reference_git_commit": "b65d2440ad1aad0dd1d249944a66c10c6fb94481",
       "files_compared": 258,
       "files_with_a_different_step_count": 0,
       "mismatches": []
