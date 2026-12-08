@@ -5,8 +5,7 @@ running program can be stopped at any instruction, checkpointed, and stepped
 **backwards**. Named for what it does with time.
 
 > **How this was built.** This project was built by its owner directing AI
-> coding agents; the code was not typed by hand. The owner wrote the briefs,
-> made the decisions and reviewed the results; what stands behind the code is
+> coding agents; the code was not typed by hand. What stands behind it is
 > outside verification: the official WebAssembly spec test suites and the
 > WASI test suite at pinned commits, real unmodified programs compared byte
 > for byte with wasmtime, and differential fuzzing against wasmtime. Every
@@ -535,14 +534,15 @@ benchmark lock, writing `reports/web_bench.json`), but like every timed
 result here it only starts once the machine's CPU load, averaged over 30
 seconds, is below 15%. It waited 2 hours on 8 December and gave up: 41
 samples from 15.9% to 65.0%, median 30.0%, with other people's programs
-running (a 23-minute wait before that was stopped by hand, at 31% to 53%).
+running (a wait of about 17 minutes before that, at 31% to 53%, was stopped
+by hand).
 An untimed run under Node during development is not a measurement and is
 not quoted. Which dispatch form is fastest under Emscripten is therefore
 also not known; all of them are correct.
 
 Not checked: the unit tests compiled to WebAssembly run under Node with 5
-of 99 failing on Windows, all of them tests of WASI directories (Node's
-direct file-system mode and Windows paths, it appears); they were not
+of 99 failing on Windows, all of them tests of WASI directories, where the
+pre-opened directory reports a bad descriptor (not diagnosed); they were not
 weakened and not fixed, and the CI job that runs them on Linux has not run
 yet. See Limitations.
 

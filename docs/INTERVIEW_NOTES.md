@@ -6,10 +6,11 @@ would you change). Every answer points at the code. Read the answer, then
 open the file and find the function: the point is to be able to explain it
 from the code, not to recite it.
 
-A note on how it was built, because it will come up: the owner directed AI
-coding agents, which wrote the code; the owner's part was the brief, the
-decisions, the reviews and the verification. Say so plainly and then talk
-about the verification, which is where the interesting engineering is.
+A note on how it was built, because it will come up: it was built by its
+owner directing AI coding agents, which wrote the code. Say so plainly, and
+then talk about what stands behind it, the outside verification (spec
+suites, wasmtime as an oracle, planted bugs), which is where the
+interesting engineering is.
 
 ---
 
@@ -162,6 +163,8 @@ Linux and in the browser, where there is no page protection, and the same
 hook answers watchpoints and `last-write`. Its cost was measured rather
 than assumed: recording slows the fast engine by 10.5% (geometric mean,
 `reports/timetravel_overhead.json`), 25% on Brotli, which stores the most.
+That was measured without a memory bound; question 10 has what the bound
+adds.
 
 ### 10. Checkpoints accumulate. What stops a long run from eating all memory?
 

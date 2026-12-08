@@ -16,14 +16,20 @@
 //     and (with --native) in the native tool.
 //
 //   node web/test/node_check.mjs [--native build/pendulum.exe] [--write-expected]
-//                                [--program file.wasm [--every N] -- program arguments...]
+//                                [--program file.wasm [--every N] [--dir HOST::GUEST]... [--stdin FILE]
+//                                 -- program arguments...]
 //
 // --program runs the hash comparison only, on another program (SQLite, say),
-// and needs --native. --report FILE adds this run's result to FILE (JSON,
+// and needs --native. With --dir and --stdin it also checks the WASI side of
+// the browser build: each HOST directory is copied twice, into a scratch
+// directory for the native tool and into the browser build's virtual file
+// system, the program gets FILE on standard input (pushed through the API),
+// and standard output, standard error, the exit code and every file in the
+// directories afterwards must be the same as natively. --report FILE adds this run's result to FILE (JSON,
 // one entry per program, keyed by program and arguments), with the commit,
 // Node version and machine; paths in it are made public as
 // scripts/public_paths.py does.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,6 +47,9 @@ const writeExpected = args.includes('--write-expected');
 const program = opt('--program');
 const dashdash = args.indexOf('--');
 const programArgs = dashdash >= 0 ? args.slice(dashdash + 1) : [];
+const ownArgs = dashdash >= 0 ? args.slice(0, dashdash) : args;
+const dirs = ownArgs.flatMap((a, i) => (a === '--dir' ? [ownArgs[i + 1].split('::')] : []));
+const stdinPath = opt('--stdin');
 const dist = opt('--dist') ?? path.join(root, 'web', 'dist');
 const reportPath = opt('--report');
 
@@ -68,26 +77,60 @@ function equal(what, got, want) {
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pendulum-web-check-'));
 
-// The native tool's step count, final hash and hashes every `every` steps.
+// Every file under a directory, as {relative path: hex of its bytes}.
+function filesOf(read, list, dir) {
+  const out = {};
+  const walk = (d, rel) => {
+    for (const [name, isDir] of list(d).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      const r = rel ? `${rel}/${name}` : name;
+      if (isDir) walk(`${d}/${name}`, r);
+      else out[r] = Buffer.from(read(`${d}/${name}`)).toString('hex');
+    }
+  };
+  walk(dir, '');
+  return out;
+}
+const hostList = (d) => fs.readdirSync(d, { withFileTypes: true }).map((e) => [e.name, e.isDirectory()]);
+const memfsList = (d) => engine.fs.readdir(d).filter((n) => n !== '.' && n !== '..')
+  .map((n) => [n, engine.fs.isDir(engine.fs.stat(`${d}/${n}`).mode)]);
+
+// The native tool's step count, final hash, hashes every `every` steps, and
+// (for --dir/--stdin) its output and the files it left.
 function nativeRun(wasmPath, every, programArguments) {
   const hashes = path.join(tmp, 'hashes.txt');
   const stats = path.join(tmp, 'stats.json');
-  try {
-    execFileSync(native, ['run', '--deterministic', '--engine', 'fast', '--hashes', hashes, '--hash-every', String(every),
-      '--stats', stats, wasmPath, ...programArguments], { stdio: ['ignore', 'pipe', 'inherit'] });
-  } catch (e) {
-    if (e.status === undefined || e.status === null) throw e;  // a nonzero exit code is the program's business
-  }
+  const dirArgs = [];
+  dirs.forEach(([host, guest], i) => {
+    const copy = path.join(tmp, `native-dir-${i}`);
+    fs.cpSync(host, copy, { recursive: true });
+    dirArgs.push('--dir', `${copy}::${guest}`);
+  });
+  const r = spawnSync(native, ['run', '--deterministic', '--engine', 'fast', '--hashes', hashes, '--hash-every', String(every),
+    '--stats', stats, ...dirArgs, wasmPath, ...programArguments],
+  { input: stdinPath ? fs.readFileSync(stdinPath) : Buffer.alloc(0), maxBuffer: 1 << 30 });
+  if (r.error) throw r.error;  // a nonzero exit code is the program's business
   const s = JSON.parse(fs.readFileSync(stats, 'utf8'));
   const lines = fs.readFileSync(hashes, 'utf8').trim().split(/\r?\n/).map((l) => l.split(' '));
-  return { steps: s.steps, hash: s.state_hash, hashes: lines.map(([st, h]) => [Number(st), h]) };
+  return {
+    steps: s.steps, hash: s.state_hash, hashes: lines.map(([st, h]) => [Number(st), h]),
+    stdout: r.stdout.toString('latin1'), stderr: r.stderr.toString('latin1'), exit: r.status,
+    files: dirs.map((_, i) => filesOf((f) => fs.readFileSync(f), hostList, path.join(tmp, `native-dir-${i}`))),
+  };
 }
 
 // Hashes at the same steps, reached by running to the end and then going
 // backwards through them, newest first.
 // argv[0] as the native tool gives it: the file name without its directory.
 function wasmHashes(wasm, argv0, programArguments, every) {
-  engine.load(wasm, { deterministic: true, args: [argv0, ...programArguments], checkpoint_interval: every * 4 });
+  const preopens = dirs.map(([host, guest], i) => {
+    const into = `/check/dir-${i}`;
+    for (const [rel] of Object.entries(filesOf((f) => fs.readFileSync(f), hostList, host)))
+      engine.writeFile(`${into}/${rel}`, fs.readFileSync(path.join(host, rel)));
+    engine.fs.mkdirTree(into);
+    return { host: into, guest };
+  });
+  engine.load(wasm, { deterministic: true, args: [argv0, ...programArguments], checkpoint_interval: every * 4, preopens });
+  if (stdinPath) engine.pushStdin(new Uint8Array(fs.readFileSync(stdinPath)));
   let st;
   do st = engine.run(50_000_000); while (st.reason.stop === 'step');
   const end = st.step;
@@ -101,7 +144,12 @@ function wasmHashes(wasm, argv0, programArguments, every) {
   engine.runTo(end);
   out.reverse();
   out.push([end, engine.stateHash()]);
-  return { steps: end, hash: engine.stateHash(), hashes: out };
+  return {
+    steps: end, hash: engine.stateHash(), hashes: out,
+    stdout: Buffer.from(engine.output(1)).toString('latin1'), stderr: Buffer.from(engine.output(2)).toString('latin1'),
+    exit: st.end?.exit_code ?? 0,
+    files: preopens.map(({ host }) => filesOf((f) => engine.readFile(f), memfsList, host)),
+  };
 }
 
 if (program) {
@@ -113,6 +161,19 @@ if (program) {
   equal(`${path.basename(program)}: step count`, w.steps, n.steps);
   equal(`${path.basename(program)}: final state hash`, w.hash, n.hash);
   equal(`${path.basename(program)}: ${n.hashes.length} hashes, reached backwards`, w.hashes, n.hashes);
+  if (dirs.length || stdinPath) {
+    equal(`${path.basename(program)}: standard output`, w.stdout, n.stdout);
+    equal(`${path.basename(program)}: standard error`, w.stderr, n.stderr);
+    equal(`${path.basename(program)}: exit code`, w.exit, n.exit);
+    equal(`${path.basename(program)}: files in the directories afterwards`, w.files, n.files);
+    Object.assign(facts, {
+      wasi: {
+        directories: dirs.length, stdin_bytes: stdinPath ? fs.statSync(stdinPath).size : 0,
+        stdout_bytes: n.stdout.length, stderr_bytes: n.stderr.length, exit_code: n.exit,
+        files_compared: n.files.reduce((k, f) => k + Object.keys(f).length, 0),
+      },
+    });
+  }
   Object.assign(facts, { steps: w.steps, native_steps: n.steps, hash_every: every, state_hashes_compared: n.hashes.length });
   console.log(`${path.basename(program)}: ${w.steps} steps, ${w.hashes.length} state hashes compared`);
 } else {
@@ -252,6 +313,14 @@ function git(...a) {
     return null;
   }
 }
+function emscriptenVersion() {
+  try {
+    return fs.readFileSync(path.join(process.env.EMSDK, 'upstream', 'emscripten', 'emscripten-version.txt'), 'utf8')
+      .trim().replace(/"/g, '');
+  } catch {
+    return null;
+  }
+}
 function writeReport() {
   const key = program ? [path.basename(program), ...programArgs].join(' ') : 'demo.wasm';
   const doc = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : {};
@@ -266,6 +335,9 @@ function writeReport() {
     meta: {
       date: new Date().toISOString(),
       node: process.version,
+      // The SDK the environment points at, which scripts/build_web.sh used if
+      // web/dist was built in this environment (not read from the build).
+      emscripten_sdk: emscriptenVersion(),
       platform: `${os.platform()} ${os.release()}`,
       cpu_name: os.cpus()[0]?.model ?? null,
       git_commit: git('rev-parse', 'HEAD'),

@@ -555,11 +555,13 @@ chain that overflows the stack at run time. Every form passes both spec
 tiers under Node with the native reference engine's step counts.
 
 Not solved: the unit tests compiled to WebAssembly (`--tools`) fail 5 of 99
-under Node on Windows, all of them tests of WASI pre-opened directories.
-The tools are linked with Node's direct file-system mode, and on Windows the
-paths it is given and the ones it resolves do not line up. The tests were
-not changed; the CI job that runs them on Linux, where this should not
-arise, has been written and has not run.
+under Node on Windows, all of them tests of WASI pre-opened directories,
+and every failing call returns error 8 (bad descriptor), `fd_prestat_get`
+on the pre-opened directory itself included, which looks as if the
+pre-open never opened. The tools are linked with Node's direct file-system
+mode (`NODERAWFS`); a mismatch between it and Windows paths is the
+suspicion, not a diagnosis. The tests were not changed; the CI job that
+runs them on Linux has been written and has not run.
 
 **Machine paths in committed files.** Reports recorded the command that
 produced them with every path as typed, which put directories of the
@@ -592,8 +594,8 @@ affected in what they reported, only, at random, in their exit code.
 times CoreMark under Node in every dispatch form against the native build,
 under the same rules as every other timed result: the benchmark lock, and a
 start only once the machine's CPU load over 30 seconds is below 15%. On the
-night of 7 to 8 December it waited 23 minutes (stopped by hand to run the
-clean-clone check) and then 2 hours, and gave up: 41 samples between 15.9%
+night of 7 to 8 December it waited about 17 minutes (stopped by hand so
+that other work could go on) and then 2 hours, and gave up: 41 samples between 15.9%
 and 65.0%, median 30.0%, most of it from programs that are not this
 project's and were left alone. The harness is committed and the README says
 "not measured"; an untimed CoreMark run under Node from development is not

@@ -54,7 +54,7 @@ Two engines implement `run` over the *same* state:
 - the **reference engine** (M1, `src/runtime/interp.cpp`): a `switch` over the
   pre-decoded instruction array. Kept forever as the oracle and as the engine
   that can stop at any step;
-- the **fast engine** (M3, planned): translates a function once, on first call,
+- the **fast engine** (M3, `src/runtime/fast_*.cpp`): translates a function once, on first call,
   into register-style internal code and runs it with threaded dispatch.
 
 ## 3. Execution state: the decision everything else depends on
@@ -925,8 +925,9 @@ With more time, or done again:
   spec suite; for 30 MB modules it should become lazy per function (the
   validator API already validates one function at a time).
 - **The browser build's standard input cannot wait,** and its unit tests
-  fail 5 of 99 under Node on Windows (WASI directory tests; Node's direct
-  file-system mode and Windows paths). Both are known, neither is fixed.
+  fail 5 of 99 under Node on Windows (WASI directory tests, all with a bad
+  descriptor error from the pre-open; not diagnosed). Both are known,
+  neither is fixed.
 - **The instruction table drives the decoder and validator but the
   interpreter's `switch` is written by hand.** `-Wswitch` catches a missing
   case, not a wrong one; the spec suite is what checks the semantics.
