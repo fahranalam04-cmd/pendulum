@@ -1,0 +1,65 @@
+{
+ "meta": {
+  "generated_by": "scripts/site_facts.py",
+  "reports": [
+   "benchmarks.json",
+   "conformance.json",
+   "fuzz.json",
+   "real_programs.fast.json",
+   "timetravel.json",
+   "web.json"
+  ],
+  "reports_sha256": "5df08b6903e8baf6db1502df861ee804bbbe24a3b928baeb269f97bbf9311073"
+ },
+ "facts": [
+  {
+   "value": "115,233",
+   "unit": "/ 119,205",
+   "what": "official spec-suite commands pass on the fast engine (WebAssembly 2.0 and 3.0 rules): 0 fail, 3,972 skipped by a committed list.",
+   "source": "reports/conformance.json engines.fast.tiers.*.totals",
+   "tone": "zero"
+  },
+  {
+   "value": "43",
+   "unit": "/ 44",
+   "what": "runs of real programs (CPython, SQLite, QuickJS, Lua, wabt) byte for byte identical to wasmtime 51.0.0 on the fast engine.",
+   "source": "reports/real_programs.fast.json summary.identical_to_wasmtime",
+   "tone": ""
+  },
+  {
+   "value": "31",
+   "unit": "/ 31",
+   "what": "recordings of real programs replay to identical states at every sampled step.",
+   "source": "reports/timetravel.json determinism.summary",
+   "tone": "zero"
+  },
+  {
+   "value": "0",
+   "unit": "in 10,146",
+   "what": "trials where going back k steps did not equal running forward to the same step (generated programs).",
+   "source": "reports/timetravel.json property.trials, .mismatches",
+   "tone": "zero"
+  },
+  {
+   "value": "0",
+   "unit": "in 131,261",
+   "what": "divergences from wasmtime across 7 differential fuzzing campaigns of generated modules.",
+   "source": "reports/fuzz.json runs[\"campaign-*\"]",
+   "tone": "zero"
+  },
+  {
+   "value": "0.87×",
+   "unit": "wasm3 · 0.73× wasmi",
+   "what": "native speed of the fast engine against two other interpreters (geometric means; below 1 is slower). Pendulum is slower than both. The browser build's speed has not been measured.",
+   "source": "reports/benchmarks.json summary.pendulum_fast_versus",
+   "tone": "caveat"
+  },
+  {
+   "value": "44",
+   "unit": "/ 44",
+   "what": "checks of this browser build under Node against the native tool: state hashes reached backwards, the debugger's answers, a recording replayed natively.",
+   "source": "reports/web.json checks[\"demo.wasm\"]",
+   "tone": "zero"
+  }
+ ]
+}
