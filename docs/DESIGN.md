@@ -840,6 +840,16 @@ The engine is plain C++20 with no threads and no OS dependency below the
   identified by the same checksum, so a recording made in a browser replays
   natively and the other way round (`web/test/node_check.mjs` checks the
   first direction).
+- **Determinism is per file system.** The deterministic host fixes clocks,
+  entropy, timestamps and file numbers, but passes a directory's size and
+  link count through. Emscripten's in-memory file system and NTFS answer
+  differently, so a program that stats a directory (SQLite does) takes the
+  same steps and writes the same output and files in both builds, but its
+  memory, and so the state hash, differs from there on
+  (`reports/web.json`, the SQLite entry with a directory). Fixing those two
+  fields in deterministic mode would close it; it was found at the very end
+  and not done, because it changes what every deterministic run so far has
+  seen.
 - **The host is not rewound.** As natively, going back changes the program's
   state, not the virtual file system or what was captured; output as of a
   step is answered from the capture.

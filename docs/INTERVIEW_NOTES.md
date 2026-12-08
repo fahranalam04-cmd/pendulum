@@ -375,6 +375,14 @@ both engines).
 - **Thinning that knows the debugger.** The budget drops checkpoints by age;
   a debugger session has places it keeps returning to (breakpoint hits),
   which should be kept denser.
+- **Determinism across file systems.** The deterministic host fixes the
+  clock, entropy, timestamps and file numbers, but not a directory's size
+  and link count. Found at the very end: the browser build ran SQLite with
+  a directory to the same step count, output and files as the native tool,
+  yet its state hashes differed from the moment SQLite `lstat()`ed the
+  directory (Emscripten's in-memory file system says 4,096 bytes). Found by
+  bisecting state hashes to a 100-step window and reading the call stack
+  there; `reports/web.json` keeps the 2 failed checks.
 - **Stdin that can wait.** In the browser build a read with no input queued
   is end of file. A host call that can suspend the run (return to the
   Worker, wait for input, resume) needs a new stop reason in the driver and

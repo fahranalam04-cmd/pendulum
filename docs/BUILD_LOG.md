@@ -600,3 +600,26 @@ and 65.0%, median 30.0%, most of it from programs that are not this
 project's and were left alone. The harness is committed and the README says
 "not measured"; an untimed CoreMark run under Node from development is not
 quoted anywhere.
+
+**The WASI side of the browser build, checked last, and one honest
+failure.** A review at the end pointed out that standard input, standard
+error and the virtual file system had no automated check, only the demo
+page by hand. The Node check gained `--dir` and `--stdin`: SQLite, a
+directory with a SQL file, a script on standard input that reads it, writes
+a database and makes one error. Steps, standard output, standard error,
+exit code and the files left behind all agree with the native tool. The
+state hashes do not, from about step 75,000: bisecting at 100-step
+resolution put the first difference inside `__wasilibc_nocwd_fstatat`,
+called from SQLite's `unixFullPathname` as it opens the database, that is,
+an `lstat()` of the pre-opened directory. The deterministic host normalises
+timestamps and file numbers but passes a directory's size and link count
+through, and Emscripten's in-memory file system reports 4,096 bytes for a
+directory. So `--deterministic` is repeatable on one file system, not
+across two. The check reports 2 failed of 7 and was left failing; the fix
+(fixing those fields in deterministic mode) would change what every earlier
+deterministic run saw, and was not made at the end of the milestone.
+
+The same review moved the browser build's long CI steps (WebAssembly unit
+tests and spec suites) behind a manual start, leaving the build and its
+Node check on every push, as the project's rule for cheap default jobs
+asks.

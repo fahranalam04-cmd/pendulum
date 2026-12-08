@@ -109,7 +109,7 @@ the bracketed numbers are footnotes naming the report and key it comes from.
 | Going backwards equals running forward | 10,146 trials, 0 mismatches [22] |
 | Cost of recording, without a memory bound | 10.5% slower, geometric mean of six workloads; a step back about 1 ms [25] |
 | Cost of recording with the default 256 MiB bound | SQLite 1.3245 times (1.1481 unbounded), Brotli 1.2313 (1.23); SQLite's 8.1 billion steps held in 237,021,171 bytes of checkpoints instead of 1,192,200,844 [26] |
-| Browser build under Node, against the native tool | debugger checks 44 of 44; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal [31] |
+| Browser build under Node, against the native tool | debugger checks 44 of 44; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal; SQLite with a directory and standard input: steps, output, exit code and files equal, state hashes **not** (directory metadata differs between file systems), 5 of 7 checks [31] |
 | Browser build's speed | **not measured**: the machine was never quiet enough in a 2-hour wait (In a browser) |
 
 ### Real programs, byte for byte against wasmtime
@@ -523,6 +523,18 @@ What shows that it is the same engine:
   hash. On SQLite (200,000 rows inserted and indexed), 2,230,661,879 steps,
   the same as natively, and 224 state hashes, one every 10 million steps,
   each reached backwards, equal to the native tool's.
+- **The WASI side: a directory and standard input** [31]
+  (`web/test/wasi`). SQLite gets a pre-opened directory, copied into the
+  browser build's virtual file system, and a script on standard input,
+  pushed through the API; it reads a SQL file from the directory, writes a
+  database there and prints an error. Against the native tool: the same
+  39,532,067 steps, the same standard output, standard error and exit code,
+  and the same two files left in the directory. The state hashes do **not**
+  agree, from about step 75,000 on: SQLite `lstat()`s the directory, and the
+  directory's metadata (Emscripten's in-memory file system says 4,096 bytes)
+  differs from what NTFS reports, which the deterministic host passes
+  through rather than fixing. The memory differs by that answer and nothing
+  else visible; the two failed checks are reported as such, 2 of 7.
 - **By hand, in a browser**: the demo page ran SQLite to its end and was
   dragged back and forth through it. Nothing from that session is a
   measured result.
@@ -543,8 +555,8 @@ also not known; all of them are correct.
 Not checked: the unit tests compiled to WebAssembly run under Node with 5
 of 99 failing on Windows, all of them tests of WASI directories, where the
 pre-opened directory reports a bad descriptor (not diagnosed); they were not
-weakened and not fixed, and the CI job that runs them on Linux has not run
-yet. See Limitations.
+weakened and not fixed, and the CI job that runs them on Linux (started by
+hand) has not run yet. See Limitations.
 
 ### Spec conformance
 
@@ -622,7 +634,7 @@ command are in `engines.reference.meta`.
 28. `reports/fuzz.json`: `runs["planted-rev5-fast:catch-all-receives-values"]` and `runs["planted-rev6-fast:catch-all-receives-values"]` (`detected`, `modules_until_detected`, `seeds_tried`, `detected_by_the_wasmtime_comparison`, `detected_by_the_engine_comparison`, `divergences`)
 29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all` and `.catch_all_ref` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
-31. `reports/web.json`: `checks["demo.wasm"]` and `checks["sqlite3.wasm ..."]` (`checks`, `failed`, `steps`, `state_hashes_compared`, `meta`)
+31. `reports/web.json`: `checks["demo.wasm"]`, `checks["sqlite3.wasm :memory: ..."]` and `checks["sqlite3.wasm /work/db.sqlite"]` (`checks`, `failed`, `failed_checks`, `steps`, `state_hashes_compared`, `wasi`, `meta`)
 
 How to read these numbers honestly:
 
@@ -781,10 +793,13 @@ The reasons for each choice, and the alternatives rejected, are in
   the program; a read from standard input with nothing queued is end of
   file rather than a wait; the Worker's heap, which holds the program's
   memory and the checkpoints, is limited to 4 GiB. Built with Emscripten
-  7.0.1 only. Its speed has not been measured. The unit tests compiled to WebAssembly fail 5 of 99 under Node
-  on Windows, all WASI-directory tests; the CI job that would run them, the
-  browser build's check and its conformance on Linux has been written but
-  has not run yet.
+  7.0.1 only. Its speed has not been measured. `--deterministic` makes a run
+  repeatable on one file system, not across file systems: directory
+  metadata is passed through, so the browser build's state hashes on a
+  program that stats a directory differ from the native tool's. The unit tests compiled to WebAssembly fail 5 of 99 under Node
+  on Windows, all WASI-directory tests. The CI job for the browser build
+  (its Node check on every push; the WebAssembly unit tests and spec suites
+  when started by hand) has been written but has not run yet.
 - **Compilers.** Built and tested locally with GCC 16 on Windows only,
   including the switch-only build that stands in for MSVC. MSVC itself has
   never compiled it. Emscripten 7.0.1 (Clang) builds the engine and the tools
