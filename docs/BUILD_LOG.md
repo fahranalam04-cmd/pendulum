@@ -460,3 +460,119 @@ reference engine's run matched and the fast engine's was unusable. Not
 repeated: the earlier fuzz campaigns and their planted-bug controls (the
 generator has no exception handling), and the two timed measurements (no
 benchmark program has an exception handler).
+
+## Milestone 5
+
+**The memory bound, and what it changed in the controls.** Checkpoints now
+have a budget (256 MiB by default); over it, old checkpoints are thinned and
+their pages folded into the next one. The reverse property test now picks a
+budget at random per module, from none to one that thins everything it may,
+and pins one position in six. A third planted bug came with it: thinning
+that drops a checkpoint's pages instead of folding them. Unlike the
+dirty-page bug, generated modules alone find it (after 1,137 modules; the
+commit that added the report, `eed1ae2`, says "after 950", which is the
+number of those modules that had trials). One thing moved that nobody
+asked to move: the dirty-page control, which SQLite caught in milestone 4,
+is now caught only by CPython, the last of the seven WASI programs. The
+random budgets presumably change where checkpoints fall, and with them
+whether a cross-page write is followed by a restore that needs the second
+page; that was not investigated further. It is still caught; it is also one more sign that this control rests on a few
+programs, not on the generated modules.
+
+What the bound costs was measured on the two workloads that store the
+most, bounded and unbounded in the same session: SQLite's recording
+slowdown went from 1.15 to 1.32, and a jump into thinned history took up to
+583 ms. Brotli barely notices (39 checkpoints thinned). The cost is in the
+README next to the result; it was not broken down further.
+
+**A test that passed in the full run and failed alone.** Revision 5 of the
+fuzz generator came with the milestone 4 bug put back as a planted control
+(`catch-all-receives-values`) and a unit test that switches it on. That test
+passed with the rest of the suite and failed when run by itself. The planted
+bug makes the fast engine take a payload value for an exception reference;
+`throw_ref` then indexed the store's vector of exception objects with it,
+without a bounds check, and the outcome depended on what lay in the heap
+past the end. Validation makes such a reference impossible without the
+planted bug, but undefined behaviour in the engine that defines behaviour is
+not acceptable either way: `throw_ref` now traps on an index the store does
+not hold, and that engine change was followed by the full conformance run on
+all eight configurations (run at `b65d244`, report in `a062f4b`: no
+failures, step counts equal on 406 of 406 files each).
+
+**Measuring the blind spot before building around it.** With exceptions
+switched on, `smith` generates `try_table`, `throw` and `throw_ref`, and
+campaign 7 ran it. But the counters compiled in with the planted bugs showed
+that in 1,232 modules an exception carrying values landed in a `catch_all`
+handler 0 times out of 3,353 catches, and that landing is the only case in
+which milestone 4's bug changes anything. The planted version of the bug
+duly went unfound in 2,000 modules. Rather than run `smith` longer,
+`scripts/exngen.py` (revision 6) writes that shape on purpose: 1,438 such
+landings in 1,500 modules, and the planted bug found after 21 modules, by
+the comparison with wasmtime and by the engine comparison alike. Its
+modules are small and loop-free; it is next to `smith`, not instead of it.
+
+**Eight divergences that were the oracle's.** The first exception runs
+reported eight divergences in campaign 7 and one in revision 5's control,
+every one the same shape: Pendulum said `instantiate trap
+uncaught-exception`, the oracle said `instantiate link-error`. wasmtime
+reports an exception that escapes a start function as an error from
+`wasmtime_instance_new`, not as a trap, and the oracle program printed every
+instantiation error as a link error. Pendulum was right. The oracle now
+recognises wasmtime's message for that case, and every exception run was
+repeated from scratch on the fixed oracle (commit `15467c4`); the first runs
+are kept in the history (`57ed406`). That commit's message has a wrong
+number: it says revision 6 lands the shape "in 415 of 1,232 modules", but
+1,232 is revision 5's count of modules; revision 6's is 415 of 1,500, as the
+report says. Also met on the way: the oracle program crashes at start-up
+when run without the tool environment (`env.sh`) loaded, which looks like a
+finding and is not.
+
+**The browser build: nothing in `src/` changed.** Emscripten compiled the
+engine as it was. What needed work was around it: `-fwasm-exceptions` and a
+4 MiB stack for the decoder and validator, a C interface over one session,
+standard streams that remember the step of every write. The check of the
+result compares state hashes at fixed steps with the native tool's, and
+reaches every one of them by going *backwards* from the end, since moving
+backwards is what the browser build is for: on the debugger tests' program
+and on SQLite (224 hashes over 2.2 billion steps), all equal.
+
+SQLite under the browser build first took a different number of steps from
+the native tool. Two differences in what the program could see, not in the
+engine: `argv[0]` (the native tool passes the file name without its
+directory) and the file type of the standard streams, which the program
+asks about and which the browser build first reported as a character
+device, where under the native tool, run by a harness, they are pipes. With
+both made the same, the step counts and every hash agree. The lesson is the
+determinism one again: "same program, same steps" holds only when every
+answer the host gives is the same, including the ones nobody thinks of as
+input.
+
+Under Emscripten, computed goto becomes a `br_table` switch, so `fast-goto`
+and `fast-switch` are the same idea there; tail-call dispatch needs the
+WebAssembly tail-call feature, and without `-Werror=unknown-attributes`
+Clang would accept `[[clang::musttail]]` with a warning and build a handler
+chain that overflows the stack at run time. Every form passes both spec
+tiers under Node with the native reference engine's step counts.
+
+Not solved: the unit tests compiled to WebAssembly (`--tools`) fail 5 of 99
+under Node on Windows, all of them tests of WASI pre-opened directories.
+The tools are linked with Node's direct file-system mode, and on Windows the
+paths it is given and the ones it resolves do not line up. The tests were
+not changed; the CI job that runs them on Linux, where this should not
+arise, has been written and has not run.
+
+**Machine paths in committed files.** Reports recorded the command that
+produced them with every path as typed, which put directories of the
+development machine into six committed reports and one line of this log.
+The harnesses now record paths relative to the repository or to
+`$PENDULUM_DATA`, and anything else as `<local>/` and a file name;
+`scripts/public_paths.py --check` looks for home directories, absolute
+paths, the host name and e-mail addresses in every tracked file, is part of
+`ctest`, and first checks that it flags a set of planted strings. What it
+cannot fix is commit metadata: the author address of every commit is in the
+history, and changing it would mean rewriting the history, which is not done
+here.
+
+**A slip in the commit trailer.** Ten commits of this milestone (`57ed406`
+to `a52ff8f`) end in `Co-Authored-By: Claude Opus 5.5` rather than the
+`Co-Authored-By: Claude` the project uses. They were not rewritten.

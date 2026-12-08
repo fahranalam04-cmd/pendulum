@@ -3,6 +3,20 @@
 No third-party source code is vendored or fetched into the build. The engine,
 tools and tests depend only on the C++20 standard library.
 
+The browser build is the exception in what it *produces*: compiling with
+Emscripten links Emscripten's runtime into the output, so
+`web/dist/pendulum-web.mjs` and `.wasm` (and the tools built with
+`scripts/build_web.sh --tools`) contain third-party code under these
+licences. That output is not committed (`web/dist/` is ignored); whoever
+distributes a build carries these notices with it.
+
+| What | In the output as | Licence |
+|---|---|---|
+| Emscripten 7.0.1: the JavaScript runtime it emits around the module (loading, the virtual file system, the heap) | `pendulum-web.mjs` | MIT or University of Illinois/NCSA, at the user's choice |
+| musl libc, as adapted by Emscripten | `pendulum-web.wasm` | MIT |
+| LLVM libc++, libc++abi and compiler-rt, as shipped with Emscripten | `pendulum-web.wasm` | Apache-2.0 WITH LLVM-exception |
+| dlmalloc (Doug Lea), Emscripten's default allocator | `pendulum-web.wasm` | public domain (CC0) |
+
 Used at test time, fetched by script at pinned versions (see `conformance/PINS.md`):
 
 | What | Used for | Licence |
@@ -17,6 +31,7 @@ Used at test time, fetched by script at pinned versions (see `conformance/PINS.m
 | QuickJS-ng 0.18.0 | real program under test | MIT |
 | Lua 5.5.1 | real program under test | MIT |
 | wabt tools compiled to WASI (from the wasm3 repository) | real programs under test | Apache-2.0 (wabt), MIT (wasm3) |
+| Emscripten SDK 7.0.1 and the Node.js it ships | compiling and checking the browser build | MIT or University of Illinois/NCSA (Emscripten); MIT (Node.js) |
 
 None of these is distributed with this repository; scripts fetch them at the
 pins in `conformance/`. `tools/fuzz/wasmtime_side.cpp` is this project's own

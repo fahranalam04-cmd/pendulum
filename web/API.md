@@ -107,12 +107,13 @@ Costs are for the Worker's thread; the page only waits for the message.
 checkpoints out (docs/DESIGN.md section 3.3). For scale: natively the
 recorded SQLite workload re-executes about 4 million steps per reverse step
 in roughly 1.4 ms median (reports/timetravel_bound.json); the
-WebAssembly build is slower than native by the factor measured in
-reports/web.json.
+WebAssembly build is slower than native by the factor in
+reports/web_bench.json, where it was measured (see the README, "In a
+browser").
 
 | Call | Returns | Cost |
 |---|---|---|
-| `load(wasm, options)` | `State` at step 0 | decode, validate and translate the module: linear in its size (SQLite's 2.1 MB: see reports/web.json) |
+| `load(wasm, options)` | `State` at step 0 | decode and validate the module, linear in its size; functions are translated for the fast engine on their first call |
 | `unload()` | | frees everything |
 | `state()` | `State` | constant |
 | `run(steps)` | `State` | executes up to `steps` instructions; at full speed when no breakpoint or watchpoint is set, otherwise instruction by instruction around them. Takes checkpoints as it goes |
@@ -184,12 +185,14 @@ first direction against the native binary.
 
 ## Dispatch
 
-Under Emscripten the fast engine's dispatch is the `goto` variant compiled
-without computed goto, which Clang turns into a `br_table` switch: the
-three variants are the same code. Tail-call dispatch needs the WebAssembly
-tail-call proposal (`scripts/build_web.sh --tail-call`). Which of these
-passed the conformance suite under Node and how fast each runs is in
-reports/web.json and the README.
+Under Emscripten `fast` means `fast-goto`, as natively, but WebAssembly has
+no indirect jump: Clang compiles the computed goto (labels as values) into
+a `br_table`, so `fast-goto` and `fast-switch` both dispatch through a
+table switch there, from differently shaped code. Tail-call dispatch needs the WebAssembly
+tail-call proposal (`scripts/build_web.sh --tail-call`). All of them pass
+both spec tiers under Node with the native reference engine's step counts
+(reports/conformance.json, entries `wasm-node:*` and
+`wasm-node-tailcall:*`); how fast they run is in reports/web_bench.json.
 
 ## Limits
 

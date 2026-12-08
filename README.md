@@ -2,24 +2,25 @@
 
 A WebAssembly runtime written from scratch in C++20, designed so that a
 running program can be stopped at any instruction, checkpointed, and stepped
-**backwards**. Named for what it should eventually do with time.
+**backwards**. Named for what it does with time.
 
-> **How this was built.** This project is being built by its owner directing AI
-> coding agents; the code was not typed by hand. What stands behind it is
-> outside verification: the official WebAssembly spec test suites and the WASI
-> test suite at pinned commits, real unmodified programs compared byte for
-> byte with wasmtime, and differential fuzzing against wasmtime. Every number
-> below is reproducible by a script in this repository and traceable to a file
-> in `reports/`.
+> **How this was built.** This project was built by its owner directing AI
+> coding agents; the code was not typed by hand. The owner wrote the briefs,
+> made the decisions and reviewed the results; what stands behind the code is
+> outside verification: the official WebAssembly spec test suites and the
+> WASI test suite at pinned commits, real unmodified programs compared byte
+> for byte with wasmtime, and differential fuzzing against wasmtime. Every
+> number below is reproducible by a script in this repository and traceable
+> to a file in `reports/`.
 
-> **Status: milestone 4 of 5.** What exists today is the decoder, validator,
-> linker, two engines (a reference interpreter and a fast interpreter that is
-> checked against it step for step), WASI preview 1, record and replay,
-> checkpoints, reverse execution and a command-line debugger, and the
-> conformance, comparison, benchmark and time-travel harnesses and a
-> differential fuzzer. It runs real programs (CPython, SQLite, QuickJS, Lua)
-> correctly, forwards and backwards. There is no browser build yet; that is
-> milestone 5 and is designed in [docs/DESIGN.md](docs/DESIGN.md).
+> **Status: complete (milestone 5 of 5).** The decoder, validator, linker, two
+> engines (a reference interpreter and a fast interpreter that is checked
+> against it step for step), WASI preview 1, record and replay, checkpoints
+> with a memory bound, reverse execution, a command-line debugger, a browser
+> build with a JavaScript API in a Web Worker, and the conformance,
+> comparison, benchmark, time-travel and fuzzing harnesses. It runs real
+> programs (CPython, SQLite, QuickJS, Lua) correctly, forwards and backwards,
+> natively and in a browser. What it does not do is under Limitations.
 
 ## Quickstart
 
@@ -68,6 +69,19 @@ python scripts/timetravel.py determinism --pendulum build/pendulum      # record
 python scripts/timetravel.py property --ttcheck build/pendulum-ttcheck  # going back equals going forward
 ```
 
+The browser build needs the [Emscripten SDK](https://emscripten.org) 7.0.1,
+activated (`source emsdk_env.sh`), and Node (tested with the one the SDK
+ships, v24.19.0). The demo page needs a static server that sends `.mjs`
+files as JavaScript; Python 3.14's `http.server`, used here, does.
+
+```sh
+bash scripts/build_web.sh              # web/dist/pendulum-web.mjs and .wasm (the API is in web/API.md)
+node web/test/node_check.mjs           # check it under Node against web/test/expected.json
+python -m http.server -d web 8000      # then open http://localhost:8000/demo/ and load a WASI program
+bash scripts/build_web.sh --tools      # also the command-line tools as WebAssembly, for node:
+python scripts/conformance.py --runner build-web/pendulum-spectest.js --engine fast --label wasm-node:fast
+```
+
 ## Results
 
 There are two engines. The **reference engine** is a plain interpreter built
@@ -75,6 +89,29 @@ for clarity; it defines what Pendulum does. The **fast engine** is what
 programs are meant to run on, and every correctness result below is given for
 it as well, together with a comparison of the two engines against each other.
 Speed has its own section and its own rules.
+
+### Summary
+
+Every figure is explained, with its caveats, in the section after this one;
+the bracketed numbers are footnotes naming the report and key it comes from.
+
+| What | Result |
+|---|---|
+| Official spec suites, both tiers (WebAssembly 2.0 and 3.0 rules) | 115,233 of 119,205 commands pass, **0 fail**, 3,972 skipped by a committed list; the same on the reference engine, all seven fast configurations [1][2][16] and the WebAssembly build under Node in every dispatch form [30] |
+| Fast engine against the reference engine, step counts on the spec suites | 406 of 406 files equal, 93,083,205 steps, on every configuration [16]; the WebAssembly build's configurations against the native reference engine, 406 of 406 each [30] |
+| Real programs (CPython, SQLite, QuickJS, Lua, wabt), byte for byte against wasmtime 51.0.0 | **43 of 44** on the fast engine, 44 of 44 on the reference engine [7] |
+| The two engines on the same real programs | 44 of 44 with the same output, files, step count and state hash; 323 billion steps [14] |
+| WASI test suite, preview 1 | 67 of 72 on both engines, the same as wasmtime on this machine [9] |
+| Differential fuzzing against wasmtime, seven campaigns | 131,261 modules, 1,927,678 calls, 5.99 CPU-hours, 0 divergences [10][11][15][27] |
+| Fast engine against reference engine in fuzzing (campaigns 4 to 7) | 84,328 of 84,328 modules with identical transcripts and step counts [15][27] |
+| Planted engine bugs found by the fuzzer (negative controls) | 5 of 6 with the latest generator revision tried on each; the planted `f32.min` bug was not found in 20,000 modules [12][28] |
+| Speed of the fast engine, geometric means | **0.87 of wasm3**, **0.73 of wasmi**, 1.12 times WAMR's fast interpreter, 2.82 times WAMR's classic interpreter on the three workloads it completed [17] |
+| Record and replay of real programs | 31 of 31 recordings replay to identical states [21] |
+| Going backwards equals running forward | 10,146 trials, 0 mismatches [22] |
+| Cost of recording, without a memory bound | 10.5% slower, geometric mean of six workloads; a step back about 1 ms [25] |
+| Cost of recording with the default 256 MiB bound | SQLite 1.3245 times (1.1481 unbounded), Brotli 1.2313 (1.23); SQLite's 8.1 billion steps held in 237,021,171 bytes of checkpoints instead of 1,192,200,844 [26] |
+| Browser build under Node, against the native tool | debugger checks 44 of 44; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal [31] |
+| Browser build's speed | see "In a browser" [32] |
 
 ### Real programs, byte for byte against wasmtime
 
@@ -160,10 +197,14 @@ engines and requires 72 of 72 from each (the `wasi-linux` job, green at commit
 Modules from `wasm-tools smith`, run on Pendulum and on wasmtime (through its C
 API), comparing the outcome of loading and instantiation, the result or trap
 class of every call, and a hash of all exported memories, globals and tables
-after every call. Campaigns 1 to 3 ran the reference engine. Campaigns 4 and 5
-ran the fast engine three ways: against wasmtime as before, and against the
+after every call. Campaigns 1 to 3 ran the reference engine. Campaigns 4 to 7
+ran the fast engine two ways: against wasmtime as before, and against the
 reference engine, where the whole transcript must be identical, including
-the number of steps every call took.
+the number of steps every call took. Campaigns 6 and 7 are about exception
+handling: revision 5 is `wasm-tools smith` with exceptions switched on, and
+revision 6 is a small generator of this project's own
+(`scripts/exngen.py`) that writes modules shaped around `try_table`,
+`throw`, `throw_ref` and their handlers.
 
 | Run | Engine | Modules compared | Calls compared | Instructions executed | Divergences | Not compared | CPU-hours |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -172,15 +213,20 @@ the number of steps every call took.
 | Campaign 3 (revision 3) [11] | reference | 11,472 | 168,477 | 1,213,254,676 | 0 | 0 | 0.30 |
 | Campaign 4 (revision 4) [15] | fast | 55,824 | 815,236 | 5,986,169,171 | 0 | 0 | 2.00 |
 | Campaign 5 (revision 4, new seeds, after milestone 4's engine changes) [15] | fast | 21,808 | 318,822 | 2,340,361,119 | 0 | 0 | 0.75 |
+| Campaign 6 (revision 6, exception-shaped modules) [27] | fast | 4,968 | 75,126 | 1,719,230 | 0 | 0 | 0.25 |
+| Campaign 7 (revision 5, `smith` with exceptions) [27] | fast | 1,728 | 25,176 | 180,642,160 | 0 | 0 | 0.10 |
 
-Campaigns 4 and 5 against the reference engine: **77,632 of 77,632 modules
-with identical transcripts and step counts** [15]. Against wasmtime, over all
-five campaigns: 124,565 modules, 1,827,376 calls, 5.64 CPU-hours, **no
+Campaigns 4 to 7 against the reference engine: **84,328 of 84,328 modules
+with identical transcripts and step counts** [15][27]. Against wasmtime, over all
+seven campaigns: 131,261 modules, 1,927,678 calls, 5.99 CPU-hours, **no
 divergence found**. In campaign 4, 200,907 of 825,195 calls returned normally and the
 rest trapped; 744 modules ended in stack exhaustion on one engine, where the
-limit is implementation-defined, and are compared up to that point. Zero is a
+limit is implementation-defined, and are compared up to that point (56 in
+campaign 7). In campaign 6, 57,454 calls returned and 17,672 ended in an
+uncaught exception; its calls are short (about 23 instructions each), by
+design. Zero is a
 statement about this generator and this budget, not a proof, and the
-generator needed three corrections on the way:
+generator needed four corrections on the way:
 
 - Campaign 1 left 19 modules uncompared (timeouts). All trace to memories and
   tables without a declared maximum growing without bound; revision 2 requires
@@ -195,6 +241,21 @@ generator needed three corrections on the way:
 - The generator's memories are almost all zero, so loads read zero and a bug
   in how a loaded value is extended cannot show. Revision 4 appends 64 KiB of
   seed-derived bytes to memory 0 of every module (measured effect below).
+- Until milestone 5 the generator made no exception-handling code at all,
+  which hid a real bug in the reference engine (see Limitations). With
+  exceptions switched on in `smith` (revision 5), an exception carrying
+  values landed in a `catch_all` handler, the path of that bug, 0 times in
+  1,232 modules [29]. Revision 6 writes that shape on purpose: 1,438 times in
+  415 of 1,500 modules.
+
+The oracle needed a correction too. The first exception campaigns reported
+eight divergences, and all eight were the oracle's: wasmtime reports an
+exception thrown out of a start function as an error from instantiation,
+not as a trap, and the oracle program printed every instantiation error as a
+link error. It now tells the two apart by wasmtime's message, and campaigns
+6 and 7 and the exception controls were run again from scratch; the table
+has the second runs (the first are in the repository's history, commit
+`57ed406`).
 
 Negative controls [12]: can the fuzzer find a bug that is known to be there?
 Bugs were planted in the engine and switched on one at a time. Each later
@@ -210,6 +271,12 @@ both comparisons; each column used its own range of seeds.
 | `f32.min`/`f64.min` ignore the sign of zero | **not found** in 20,000 modules | found after 7,428 modules | **not found** in 20,000 modules |
 | fast engine only: a fused `i32.lt_u; br_if` compares as signed | | | found after 12,285 modules, by both comparisons |
 | fast engine only: a fused compare-and-branch counts one step instead of two | | | found after 6 modules, by the engine comparison only (the results are right) |
+
+And for exception handling, on the fast engine with both comparisons [28]:
+
+| Planted bug | Revision 5 (`smith` with exceptions) | Revision 6 (exception-shaped) |
+|---|---|---|
+| landing in `catch_all`/`catch_all_ref`, the handler also receives the exception's values (the real bug of milestone 4, put back) | **not found** in 2,000 modules | found after 21 modules, by both comparisons |
 
 The spec suite catches each of the first three (4 to 74 failing commands on
 the fast engine) and the step miscount (35 files differ in step count while
@@ -265,7 +332,7 @@ Where that leaves it among interpreters, plainly: **Pendulum's fast engine is sl
 
 **Conditions.** 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz, 16 GB, Windows-10-10.0.19045-SP0; CMake `Release` builds with GCC 16.2 of Pendulum, wasm3 and WAMR, the projects' release binaries of wasmi and wasmtime (versions and build flags in [conformance/PINS.md](conformance/PINS.md)). The laptop is shared and was not idle. The harness waited 37 minutes for the machine's CPU load, averaged over 30 seconds, to fall below 15% (it had been as high as 97.5%), started at 11.5%, measured 10.7% again once it held the lock, and between rounds, with no benchmark process running, saw 1% to 31% (median 9%): other people's programs were using about one and a half of the sixteen logical processors throughout. The run took an hour. These are relative comparisons made in one session on one machine, not capacity claims [17].
 
-**What changed after the measurement.** The tables are of commit `9bde5f3` and were not measured again. Milestone 4 then added to the fast engine (a stop at the head of a segment that holds a breakpoint, bookkeeping of the call depth on return) and corrected how the reference engine lands in a `catch_all` handler, which no benchmark program contains. The only later figures are the plain runs inside the time-travel cost measurement below, taken at commit `b487fe0` in another, busier session: CoreMark 3,345, SQLite 6.23 s, CPython 4.86 s, QuickJS 3.36 s, Brotli 1.78 s, c-ray 0.81 s [25]. Five of the six lie inside the ranges in the table. CPython does not: 4.86 s (4.84 to 4.92) against 4.70 s (4.64 to 4.77), 3.4% slower. That may be the busier machine or it may be the new bookkeeping on every return, which a call-heavy program would feel first; the two were not separated, and this is not a like-for-like repeat of the table.
+**What changed after the measurement.** The tables are of commit `9bde5f3` and were not measured again. Milestone 4 then added to the fast engine (a stop at the head of a segment that holds a breakpoint, bookkeeping of the call depth on return) and corrected how the reference engine lands in a `catch_all` handler, which no benchmark program contains. The only later figures are the plain runs inside the time-travel cost measurement below, taken at commit `b487fe0` in another, busier session: CoreMark 3,345, SQLite 6.23 s, CPython 4.86 s, QuickJS 3.36 s, Brotli 1.78 s, c-ray 0.81 s [25]. Five of the six lie inside the ranges in the table. CPython does not: 4.86 s (4.84 to 4.92) against 4.70 s (4.64 to 4.77), 3.4% slower. That may be the busier machine or it may be the new bookkeeping on every return, which a call-heavy program would feel first; the two were not separated, and this is not a like-for-like repeat of the table. Milestone 5 changed the engines once more, a bounds check in the reference engine's `throw_ref` (the exception path, which no benchmark program takes), and did not measure the native engines again.
 
 #### Ablation: what each design step is worth
 
@@ -312,14 +379,18 @@ states are compared field by field and by checksum. 10,104 trials were on 849
 modules from the fuzzer's generator (it produced 1,031; the rest do nothing
 when called) and 42 on seven WASI programs (SQLite, QuickJS, Lua, CPython).
 The checkpoint interval is chosen at random per module, from every step to
-never, and the two engines alternate.
+never, and so is the bound on checkpoint memory (below), from none to one
+that thins out everything it may; one position in six is pinned with a
+snapshot, and the two engines alternate. Over the 10,146 trials 283,281
+checkpoints were thinned out and 1,750 positions pinned.
 
 Negative controls [23], each a bug planted in the time-travel code:
 
 | Planted bug | Reverse property test | Unit test |
 |---|---|---|
-| a write that crosses a 4 KiB page boundary marks only its first page dirty | caught, by a WASI program (SQLite, the second program tried); **not caught by generated modules alone in 20,220 trials** | caught |
+| a write that crosses a 4 KiB page boundary marks only its first page dirty | caught, by a WASI program (CPython, the seventh and last tried; in milestone 4's run, before the memory bound, SQLite, the second); **not caught by generated modules alone in 20,220 trials** | caught |
 | the memory a host function writes is left out of the log | caught, by the first WASI program tried; generated modules cannot see it at all, they make no host calls | caught |
+| thinning drops a checkpoint's pages instead of folding them into its successor | caught, by SQLite, the second WASI program tried; and by generated modules alone, after 1,137 modules | caught |
 
 The first row is the same lesson as the fuzzer's `load16_s`: random modules
 almost never write across a page boundary with the second page otherwise
@@ -367,9 +438,10 @@ random positions, at three checkpoint intervals; the default is in bold.
 
 So at the default interval a step back takes about a millisecond (the
 slowest of the 1,200 timed was 5.6 ms), and the interval trades memory
-against that latency roughly in proportion. Two things to read with it. The
-memory is not bounded: the 8.1-billion-step SQLite run ends with 1.1 GB of
-checkpoints, and nothing thins them. And the machine was busier for this
+against that latency roughly in proportion. Two things to read with it. This
+table was measured without a memory bound, which milestone 5 added (next
+paragraph): unbounded, the 8.1-billion-step SQLite run ends with 1.1 GB of
+checkpoints. And the machine was busier for this
 measurement than for the main one: its CPU load was 14% when the run was
 allowed to start, after waiting almost six hours behind another project's
 benchmarks, and 9% to 41% between rounds (median 23%), so the slowdown
@@ -378,6 +450,31 @@ figures carry more noise than the table's two decimals suggest; c-ray's
 repeated after the two small corrections that followed it (to how a session
 restores exception objects, and to exception landing in the reference
 engine); no workload here throws an exception.
+
+**The memory bound** [26]. Checkpoints now have a budget, 256 MiB by
+default (`--checkpoint-budget`, 0 for none). When it is exceeded, old
+checkpoints are thinned out, each dropped one's pages folded into its
+successor, so that recent history stays dense and older history gets
+sparser; the first checkpoint, the newest and any snapshot the user pinned
+are kept. On the two workloads that store the most, measured in one session
+at commit `e906147`, five interleaved runs each under the benchmark lock:
+
+| Workload | Recording slowdown, bounded (unbounded) | Checkpoints kept, thinned | Checkpoint bytes, bounded (unbounded) | One step back, median (99th percentile), ms | Jump to a random step, median (99th percentile; slowest), ms |
+|---|---:|---:|---:|---:|---:|
+| SQLite, 8.1 billion steps | 1.3245 (1.1481) | 119, 2,087 | 237,021,171 (1,192,200,844) | 1.4005 (5.829) | 71.4612 (578.4893; 583.0694) |
+| Brotli, 4.0 billion steps | 1.2313 (1.23) | 972, 39 | 234,192,132 (268,562,663) | 1.1954 (4.3957) | 1.4934 (5.0554; 6.6174) |
+
+The bound is not free. On SQLite, which had 2,087 checkpoints thinned, it
+roughly doubles what recording costs (thinning copies pages into successors
+while the program runs; the time was not broken down further), and a jump
+into thinned-out history replays a long gap: up to 583 ms, where Brotli,
+with 39 thinned, stays under 7 ms. A reverse step right after such a jump
+is short either way, because the replay leaves a checkpoint near where it
+lands. The budget is a goal, not a hard ceiling: the first checkpoint holds
+every non-zero page and the newest can come to hold every page written
+since, so what cannot be thinned away can reach two copies of the program's
+memory. The load was 13.0% once the run held the lock and 6% to 23% between
+rounds (median 14%).
 
 What it does not do: there are no source lines (no DWARF) and no Debug
 Adapter Protocol server, both stretch goals, not attempted; operand-stack
@@ -389,15 +486,69 @@ side of WASI (open files and their positions); the log of host answers
 stands in for it. Step 0 is the call of the function that was invoked, so
 instantiation and a module's start function are not part of a recording.
 
+### In a browser
+
+`scripts/build_web.sh` compiles the same engine sources with Emscripten
+7.0.1, unchanged, into `web/dist/pendulum-web.mjs` and `.wasm`.
+`web/pendulum-worker.mjs` runs it in a Web Worker, in slices of a fixed
+number of steps so that the page stays responsive and a pause gets in;
+`web/pendulum-client.mjs` is the page's side. The API
+([web/API.md](web/API.md), with the cost of every call) loads a WASI
+program with a virtual file system, arguments, environment and standard
+input; records; runs, steps and goes backwards (to any step,
+`reverseStep`, `reverseNext`, `reverseFinish`, `reverseContinue`); sets
+breakpoints and watchpoints; answers "who last wrote this address"; reads
+memory, locals, the value stack and the call stack with function names;
+pins snapshots; gives the standard output as it was at any step and a
+per-page map of where memory was written; and exports and imports
+recordings in the command-line tool's format, so a recording made in the
+browser replays natively and the other way round. `web/demo/` is a test
+page: load a program, run it, drag a timeline back and forth through it.
+
+What shows that it is the same engine:
+
+- **The spec suites under Node** [30]. The spec runner, compiled to
+  WebAssembly, passes the same 115,233 commands with 0 failures in every
+  dispatch form: reference, `fast-switch`, `fast-goto` (Clang lowers
+  computed goto to a `br_table` switch for WebAssembly, so this is a switch
+  too), and `fast-tail` in a second build with the WebAssembly tail-call
+  feature (`--tail-call`), each with and without fused instructions. Each
+  reproduces the native reference engine's step count on 406 of 406 files.
+- **Against the native tool, through the browser API** [31]
+  (`web/test/node_check.mjs`, also part of the CI job). On the debugger tests' program,
+  44 checks: state hashes at every 50th step, each reached by going
+  *backwards* from the end, equal to the native tool's; watchpoints,
+  breakpoints, `reverse-continue`, `last-write`, call stacks and locals give
+  the native debugger transcript's answers; and a recording exported from
+  the browser build replays in the native tool to the same step and state
+  hash. On SQLite (200,000 rows inserted and indexed), 2,230,661,879 steps,
+  the same as natively, and 224 state hashes, one every 10 million steps,
+  each reached backwards, equal to the native tool's.
+- **By hand, in a browser**: the demo page ran SQLite to its end and was
+  dragged back and forth through it. Nothing from that session is a
+  measured result.
+
+How fast it runs [32]: not measured yet at this commit. The measurement
+(`scripts/bench.py --web`, CoreMark under Node against the native build)
+waits for the machine to be quiet, as every timed result here does.
+
+Not checked: the unit tests compiled to WebAssembly run under Node with 5
+of 99 failing on Windows, all of them tests of WASI directories (Node's
+direct file-system mode and Windows paths, it appears); they were not
+weakened and not fixed, and the CI job that runs them on Linux has not run
+yet. See Limitations.
+
 ### Spec conformance
 
 Over the whole of both pinned suites. A "command" is one module, assertion or action of a `.wast` script.
 Tier A is run under WebAssembly 2.0 rules, Tier B under 3.0 rules. The table
 is the same for the reference engine and for all seven configurations of the
 fast engine that the tools can select (three dispatch forms, each with and
-without fused instructions, and `fast` itself) [16]. Each fast configuration
-also reproduces the reference engine's step count on every file: 406 of 406
-files, 93,083,205 steps.
+without fused instructions, and `fast` itself) [16], and for the WebAssembly
+build of the runner under Node in every dispatch form it has [30]. Each fast
+configuration also reproduces the reference engine's step count on every
+file: 406 of 406 files, 93,083,205 steps. The native runs are of commit
+`b65d244`, after milestone 5's last engine change.
 
 | Suite | Passed | Failed | Skipped | Total |
 |---|---:|---:|---:|---:|
@@ -454,10 +605,17 @@ command are in `engines.reference.meta`.
 19. wasm3's command line cannot set environment variables for the guest, which CPython needs to find its library
 20. `reports/ablation.json`: `results`, `summary.speedup_over_reference`, `meta`
 21. `reports/timetravel.json`: `determinism.summary` and `determinism.runs[*]` (`steps`, `steps_sampled`, `host_calls_logged`, `log_bytes`, `replays.<engine>.identical`)
-22. `reports/timetravel.json`: `property` (`trials`, `mismatches`, `by_kind`, `modules`, `modules_with_trials`, `what_a_trial_is`)
-23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged` (`detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`. The control of the determinism check is `control:determinism:host-writes-not-logged` (`reported_as_different`, and the replay's own message under `runs[0].replays`)
+22. `reports/timetravel.json`: `property` (`trials`, `mismatches`, `by_kind`, `modules`, `modules_with_trials`, `checkpoints_thinned`, `snapshots`, `what_a_trial_is`)
+23. `reports/timetravel.json`: `control:dirty-page-not-tracked`, `control:host-writes-not-logged`, `control:thinning-drops-pages` (`detected`, `modules_until_detected`, `problems`) and `control-generated-modules-only:dirty-page-not-tracked`, `control-generated-modules-only:thinning-drops-pages`; the unit test is `time_travel_planted_bugs_break_the_reverse_property`. The control of the determinism check is `control:determinism:host-writes-not-logged` (`reported_as_different`, and the replay's own message under `runs[0].replays`)
 24. `reports/timetravel.json`: `debugger_on_sqlite.transcript`, the whole session
 25. `reports/timetravel_overhead.json`: `results` (plain and recording, per workload), `summary.recording_slowdown`, `summary.per_workload_by_checkpoint_interval` (`checkpoint_bytes_per_million_steps`, `reverse_step_ms`), and the load in `meta`
+26. `reports/timetravel_bound.json`: `summary.recording_slowdown.per_workload` (bounded), `summary.recording_slowdown_without_the_memory_bound.per_workload`, `summary.per_workload_with_the_default_memory_bound.<workload>` (`checkpoints`, `checkpoints_thinned`, `checkpoint_bytes`, `reverse_step_ms`, `jump_ms`), the unbounded bytes in `summary.per_workload_by_checkpoint_interval.<workload>["4000000"].checkpoint_bytes`, and the load in `meta`
+27. `reports/fuzz.json`: `runs["campaign-6-rev6-exceptions"]` and `runs["campaign-7-rev5-exceptions"]` (`modules_executed_on_both_engines`, `calls_compared`, `pendulum_instructions_executed`, `how_calls_ended_on_pendulum`, `incomparable_by_reason`, `cpu_hours`, `against_the_reference_engine`); the totals over seven campaigns add those of footnotes 10, 11 and 15
+28. `reports/fuzz.json`: `runs["planted-rev5-fast:catch-all-receives-values"]` and `runs["planted-rev6-fast:catch-all-receives-values"]` (`detected`, `modules_until_detected`, `seeds_tried`, `detected_by_the_wasmtime_comparison`, `detected_by_the_engine_comparison`, `divergences`)
+29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all` and `.catch_all_ref` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
+30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
+31. `reports/web.json`: `checks["demo.wasm"]` and `checks["sqlite3.wasm ..."]` (`checks`, `failed`, `steps`, `state_hashes_compared`, `meta`)
+32. `reports/web_bench.json`: see the note in "In a browser"
 
 How to read these numbers honestly:
 
@@ -519,6 +677,13 @@ How to read these numbers honestly:
   breakpoints, watchpoints, `reverse-continue`, `reverse-step`,
   `reverse-next`, `reverse-finish` and "which instruction wrote this address
   last?", in a scriptable command-line debugger (`pendulum debug`).
+  Checkpoint memory is bounded (256 MiB by default) by thinning out old
+  checkpoints.
+- **A browser build**: the engine compiled with Emscripten, behind a
+  JavaScript API that runs it in a Web Worker in fuel slices, with
+  everything the debugger has plus output as of any step, a per-page heat
+  map of memory writes and recordings interchangeable with the native tool
+  (`web/`, [web/API.md](web/API.md)).
 - **A deterministic host** (`--deterministic`): a fixed clock, fixed entropy
   and fixed file metadata, so that a program takes the same steps on every
   run. This is what lets two engines be compared step for step on programs
@@ -554,7 +719,7 @@ How to read these numbers honestly:
                                                    |
         session: input log, checkpoints, run to any step, breakpoints, watchpoints
                                                    |
-                                    pendulum debug
+                     pendulum debug     |     JavaScript API in a Web Worker (Emscripten)
 ```
 
 The state of a running program is two plain-data structures, and every point
@@ -589,22 +754,38 @@ The reasons for each choice, and the alternatives rejected, are in
 - Not implemented from WebAssembly 3.0: typed function references, GC,
   relaxed SIMD. No threads, no component model, no text format.
 - Exception objects captured by `catch_ref` are never reclaimed.
-- The fuzzer generates no exception-handling code, so exceptions on the fast
-  engine rest on the spec suite, unit tests and the Lua programs. That gap
-  hid a real bug until milestone 4: landing in `catch_all` or
-  `catch_all_ref`, the reference engine left the exception's values on the
-  stack, and the fast engine then read the wrong slot (found by a unit test
-  written for checkpoints, fixed, in the build log). No real program run
-  here has such a handler; Lua's one handler names its tag. The fuzzer did not
-  find the planted `min` bug in its last control, and found the planted
-  signedness bug only after 12,285 modules.
+- **Exceptions were the least tested part until milestone 5.** The fuzzer
+  generated no exception-handling code before then, and that gap hid a real
+  bug: landing in `catch_all` or `catch_all_ref`, the reference engine left
+  the exception's values on the stack, and the fast engine then read the
+  wrong slot (found by a unit test written for checkpoints, fixed in
+  milestone 4, in the build log). The fuzzer now covers exceptions (campaigns
+  6 and 7), but only the purpose-built generator reaches that path;
+  `smith`'s modules almost never do. No real program run here has such a
+  handler; Lua's one handler names its tag. The fuzzer did not find the
+  planted `min` bug in its last control, and found the planted signedness
+  bug only after 12,285 modules.
+- **The time-travel memory bound has a floor and a cost.** It keeps the
+  first and newest checkpoints, which can hold up to two copies of the
+  program's memory, and on SQLite it doubled the cost of recording and made
+  jumps into thinned history take up to 583 ms (Time travel).
+- **The browser build** (web/API.md, Limits): one program per Worker; the
+  host side (the virtual file system, captured output) is not rewound with
+  the program; a read from standard input with nothing queued is end of
+  file rather than a wait; the Worker's heap, which holds the program's
+  memory and the checkpoints, is limited to 4 GiB. Built with Emscripten
+  7.0.1 only. The unit tests compiled to WebAssembly fail 5 of 99 under Node
+  on Windows, all WASI-directory tests; the CI job that would run them, the
+  browser build's check and its conformance on Linux has been written but
+  has not run yet.
 - **Compilers.** Built and tested locally with GCC 16 on Windows only,
   including the switch-only build that stands in for MSVC. MSVC itself has
-  never compiled it. The tail-call dispatch was compiled for WebAssembly with
-  wasi-sdk's Clang and `-mtail-call` (an object file, never run); there is no
-  Emscripten build yet. CI on Linux was green at commit `f73a61a` (milestone
+  never compiled it. Emscripten 7.0.1 (Clang) builds the engine and the tools
+  for WebAssembly, where every dispatch form passes the spec suites under
+  Node. CI on Linux was green at commit `f73a61a` (milestone
   3) and at `b487fe0` (milestone 4, before the exception fix above): GCC, including the switch-only build; Clang with ASan and UBSan,
-  which is where tail-call dispatch runs; and the WASI suite on both engines.
+  which is where tail-call dispatch runs natively; and the WASI suite on both engines.
+  Milestone 5's commits have not been through CI.
   The first CI run of the fast engine failed to compile a test, a mistake
   only Linux's integer types show; `scripts/clang_syntax_check.sh` now shows
   it on Windows.
@@ -622,12 +803,13 @@ The reasons for each choice, and the alternatives rejected, are in
 | `tools/ttcheck` | the reverse-execution property test |
 | `tools/spectest` | the spec-script runner used by the harness |
 | `tools/fuzz` | the two transcript programs of the differential fuzzer, and the libFuzzer entry point |
-| `scripts` | fetch scripts and the harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`, `bench.py`) |
+| `web` | the browser build: the C interface (`src/pendulum_web.cpp`), the JavaScript API (`engine.mjs`), the Worker and its client, the demo page, the Node check; [web/API.md](web/API.md) |
+| `scripts` | fetch scripts, the harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`, `bench.py`, `timetravel.py`), the exception generator (`exngen.py`), `build_web.sh`, and the check that keeps machine-specific paths out of the repository (`public_paths.py`) |
 | `bench` | the benchmark set, procedure and targets, fixed before the fast engine was written |
 | `conformance` | pins, the skip list, the WASI adapter, the real-program manifest and fixtures |
 | `tests` | unit tests (`ctest`) |
 | `reports` | machine-written results |
-| `docs` | design, build log |
+| `docs` | design, build log, interview notes |
 
 ## Licence
 

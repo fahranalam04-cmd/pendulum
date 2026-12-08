@@ -171,10 +171,28 @@ cost only what changed:
 - **Interval.** The interval is a number of steps, configurable
   (`--checkpoint-interval`); `reports/timetravel_overhead.json` has the
   measured trade-off between checkpoint memory and reverse-step latency at
-  three settings. There is no memory budget: checkpoints accumulate for as
-  long as the session runs, so a very long run needs a larger interval. The
-  obvious remedy, thinning old checkpoints by folding each dropped one's
-  pages into its successor, fits the data structure and is not built.
+  three settings.
+- **Memory bound (M5).** Checkpoints have a budget
+  (`SessionOptions::checkpoint_budget_bytes`, 256 MiB by default,
+  `--checkpoint-budget MB`, 0 for none). When a new checkpoint takes the
+  total over it, `Session::thin_checkpoints` drops checkpoints until the
+  total is under seven eighths of the budget, so that thinning is not
+  repeated at every checkpoint that follows. It drops the checkpoint with
+  the smallest *gap over age*: the distance between its neighbours, divided
+  by how far its predecessor lies behind the newest checkpoint. That keeps
+  recent history dense and lets spacing grow with age, so reverse steps near
+  the present stay short and jumps far back pay for a longer replay.
+  `Session::drop_checkpoint` folds the dropped checkpoint's pages into its
+  successor (where both have a page, the successor's copy is newer and
+  wins), so the invariant above still holds: the newest copy at or before k
+  is the page as it was at k. The first checkpoint, the newest, the one the
+  current replay is based on and every pinned one (`snapshot`) are never
+  dropped. That makes the budget a goal rather than a ceiling: when only
+  those are left, thinning stops, and the first and the newest can each
+  hold a full copy of memory. The cost was measured on the two workloads
+  that store the most (`reports/timetravel_bound.json`): recording SQLite
+  costs 1.32 times a plain run with the bound against 1.15 without, and a
+  jump into thinned history replays up to 583 ms.
 
 ## 4. The step counter
 
@@ -738,6 +756,30 @@ seeds and runs each on Pendulum and on wasmtime.
   invisible (the planted `i32.load16_s` bug; the counters in `planted.h`
   measured it). `scripts/fuzz.py` now appends a data segment of 64 KiB of
   seed-derived bytes at address 0 of memory 0 to every generated module.
+- **Exceptions (generator revisions 5 and 6, M5).** Revision 5 is `smith`
+  with exception handling switched on. Counters (`planted::Observability`)
+  showed it never lands an exception that carries values in a `catch_all`
+  handler, the shape of milestone 4's real bug (0 of 3,353 catches in 1,232
+  modules), and the planted version of that bug went unfound in 2,000
+  modules. Revision 6 (`scripts/exngen.py`) is a small generator written
+  for the purpose: one to four tags with zero to three values each, nested
+  `try_table` blocks with every kind of clause, throws at any depth in the
+  same function or a callee, and handlers that fold what they caught into
+  the result, an exported global and exported memory, and sometimes rethrow
+  it with `throw_ref`. No loops, tables or SIMD: it covers what `smith`
+  leaves out, next to it. It lands an exception carrying values in a
+  `catch_all` handler 1,438 times in 1,500 modules and found the planted bug
+  after 21. Revision 6 also needs no
+  memory fill and no `smith` seed bytes; the harness records which revision
+  produced each run.
+- **The oracle's own mistake (M5).** wasmtime returns an exception that
+  escapes a start function as an error from `wasmtime_instance_new` (with
+  "thrown Wasm exception" in its message), not as a trap. The oracle
+  printed every instantiation error as a link error, so Pendulum's correct
+  `instantiate trap uncaught-exception` showed up as eight divergences.
+  `tools/fuzz/wasmtime_side.cpp` now prints that case as the trap it is,
+  with wasmtime's message as a comment line, and every exception run was
+  repeated.
 - **Engine against engine (M3).** With `--engine fast` every module also
   runs on the reference engine, and the two Pendulum transcripts must be
   identical line for line, including the step count of every call. This
@@ -746,15 +788,59 @@ seeds and runs each on Pendulum and on wasmtime.
   only comparison that can see a bug that leaves results right and step
   counts wrong, and one of the planted bugs is exactly that.
 
-## 11. Browser build (M5, planned)
+## 11. Browser build (M5)
 
 The engine is plain C++20 with no threads and no OS dependency below the
-`Host*` interfaces, so Emscripten compiles it unchanged. Dispatch is selected
-at build time: `musttail` where the compiler guarantees it (GCC, Clang, and
-Emscripten with `-mtail-call`, built with `-Werror=unknown-attributes` because
-Clang otherwise ignores the attribute silently), computed goto, or a portable
-`switch`. Checkpoints are in-memory. The JavaScript API runs the engine in a
-Web Worker in fuel slices (section 4.2) so the page stays responsive.
+`Host*` interfaces, so Emscripten compiles it unchanged; nothing under
+`src/` was changed for the browser.
+
+- **Build** (`CMakeLists.txt`, the `EMSCRIPTEN` block; `scripts/build_web.sh`).
+  `-fwasm-exceptions` (the decoder and validator report errors with C++
+  exceptions; this flag compiles them to WebAssembly's own exception
+  handling rather than Emscripten's emulation through JavaScript, which
+  puts a trampoline on every call), `ALLOW_MEMORY_GROWTH` up to 4 GiB, and a
+  4 MiB stack (the engine never recurses on the host stack for WebAssembly
+  calls, but the validator's frames outgrow Emscripten's default 64 KiB). The command-line tools and unit tests can be built too
+  (`--tools`), linked with `NODERAWFS` so that under Node they read the real
+  file system; that is what lets the spec harness run the WebAssembly build
+  of its runner (`scripts/conformance.py --runner build-web/pendulum-spectest.js`).
+- **Dispatch.** Computed goto has no WebAssembly equivalent; Clang lowers
+  the labels-as-values form to a `br_table`, so under Emscripten `fast-goto`
+  is a switch as well. Guaranteed tail calls need the WebAssembly tail-call
+  feature: `build_web.sh --tail-call` adds `-mtail-call`, and the build uses
+  `-Werror=unknown-attributes` because without the feature Clang ignores
+  `[[clang::musttail]]` with only a warning, and the handler chain would
+  then grow the stack until it overflowed at run time. Without the feature
+  `fast-tail` is not compiled in and selecting it is an error. Every form
+  passes both spec tiers under Node with the native reference engine's step
+  counts (`reports/conformance.json`, `wasm-node:*`).
+- **The C interface** (`web/src/pendulum_web.cpp`) holds one program: a
+  store, a WASI instance over Emscripten's in-memory file system, a session.
+  Results are JSON strings or pointers into the heap. Standard output and
+  error are captured with the step of every write (`CaptureStream`), so the
+  output as of step N is a filter over what was captured, never a re-run;
+  the streams report themselves as pipes, as they are when the native tool
+  runs under a harness, because a program that asks (SQLite does) otherwise
+  takes a different path and a different number of steps than natively.
+  Standard input is a queue that the page fills; a read from an empty queue
+  is end of file (a read that waits would need the run to suspend in the
+  middle of a host call, a new stop reason for the driver and the session).
+- **Worker and slices** (`web/pendulum-worker.mjs`). The engine runs in a
+  Web Worker. `runSliced` calls `run(slice)` repeatedly and yields to the
+  Worker's event loop between slices, so a pause message from the page gets
+  in; a slice is a step budget (section 4.2), so a pause always lands on a
+  canonical point.
+- **Heat map.** Which pages were written between two steps comes from the
+  page lists that checkpoints already hold (plus the pages marked since the
+  last one), so it costs no execution; its resolution is the checkpoint
+  interval, and it is an upper bound at that resolution.
+- **Recordings** are the command-line tool's format, with the module
+  identified by the same checksum, so a recording made in a browser replays
+  natively and the other way round (`web/test/node_check.mjs` checks the
+  first direction).
+- **The host is not rewound.** As natively, going back changes the program's
+  state, not the virtual file system or what was captured; output as of a
+  step is answered from the capture.
 
 ## 12. Known risks, written down now
 
@@ -785,8 +871,7 @@ Web Worker in fuel slices (section 4.2) so the page stays responsive.
 
 ## 13. Status and what would be done differently
 
-Implemented at the end of milestone 4: sections 3, 4, 5, 6, 6a, 7, 8, 9, 10
-and 10a. Section 11 is design only.
+Implemented at the end of milestone 5: every section above.
 The properties milestone 4 depends on are tested on both engines: an
 execution can be paused at every step and resumed without ever overshooting
 the limit, the thread state at a step is plain data that can be copied out
@@ -800,9 +885,11 @@ scripted debugger sessions on both engines (`tests/debugger`).
 
 With more time, or done again:
 
-- **Time travel has no memory bound and no types on the operand stack.**
-  Checkpoints accumulate for the life of a session (section 3.3). The
-  debugger shows operand slots raw; the validator knows their types at every
+- **Time travel has no types on the operand stack, and its memory bound is
+  blunt.** The bound (section 3.3) thins by age alone; a debugger session
+  has places it keeps returning to, which should stay dense, and the
+  thinning's cost on SQLite (recording 1.32 times a plain run instead of
+  1.15) was not broken down. The debugger shows operand slots raw; the validator knows their types at every
   instruction and could record them. Recording begins at the invoked
   function, so a module whose start function makes host calls is not
   recordable from its first instruction. A recording is tied to the module
@@ -835,6 +922,9 @@ With more time, or done again:
 - **The pre-decoded form is eager and 16 bytes per instruction.** Fine for the
   spec suite; for 30 MB modules it should become lazy per function (the
   validator API already validates one function at a time).
+- **The browser build's standard input cannot wait,** and its unit tests
+  fail 5 of 99 under Node on Windows (WASI directory tests; Node's direct
+  file-system mode and Windows paths). Both are known, neither is fixed.
 - **The instruction table drives the decoder and validator but the
   interpreter's `switch` is written by hand.** `-Wswitch` catches a missing
   case, not a wrong one; the spec suite is what checks the semantics.
