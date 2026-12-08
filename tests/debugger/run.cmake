@@ -1,10 +1,10 @@
 # Runs one scripted debugger session and compares the transcript with the
 # expected one, byte for byte (line endings aside).
 #
-#   cmake -DPENDULUM=<exe> -DENGINE=<name> -DPROGRAM=<wasm> -DSCRIPT=<file>
+#   cmake [-DRUNNER=<node>] -DPENDULUM=<exe> -DENGINE=<name> -DPROGRAM=<wasm> -DSCRIPT=<file>
 #         -DEXPECTED=<file> -DACTUAL=<file to write on a mismatch> -P run.cmake
 execute_process(
-  COMMAND ${PENDULUM} debug --engine ${ENGINE} --deterministic --checkpoint-interval 64 --script ${SCRIPT} ${PROGRAM}
+  COMMAND ${RUNNER} ${PENDULUM} debug --engine ${ENGINE} --deterministic --checkpoint-interval 64 --script ${SCRIPT} ${PROGRAM}
   OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE rc)
 string(REPLACE "\r\n" "\n" out "${out}")
 file(READ ${EXPECTED} expected)

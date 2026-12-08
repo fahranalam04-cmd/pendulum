@@ -21,6 +21,9 @@ target_link_libraries(pendulum-tests PRIVATE pendulum)
 if(MINGW)
   target_link_options(pendulum-tests PRIVATE -static)
 endif()
+if(EMSCRIPTEN)
+  target_link_options(pendulum-tests PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=node)
+endif()
 if(PENDULUM_PLANTED_BUGS)
   target_sources(pendulum-tests PRIVATE test_planted.cpp)
 endif()
@@ -34,7 +37,7 @@ foreach(script ${PENDULUM_DEBUGGER_SCRIPTS})
   get_filename_component(name ${script} NAME_WE)
   foreach(engine reference fast)
     add_test(NAME debugger-${name}-${engine}
-             COMMAND ${CMAKE_COMMAND} -DPENDULUM=$<TARGET_FILE:pendulum-cli> -DENGINE=${engine}
+             COMMAND ${CMAKE_COMMAND} "-DRUNNER=${CMAKE_CROSSCOMPILING_EMULATOR}" -DPENDULUM=$<TARGET_FILE:pendulum-cli> -DENGINE=${engine}
                      -DPROGRAM=${CMAKE_CURRENT_SOURCE_DIR}/debugger/demo.wasm -DSCRIPT=${script}
                      -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/debugger/${name}.expected
                      -DACTUAL=${CMAKE_CURRENT_BINARY_DIR}/debugger-${name}-${engine}.actual

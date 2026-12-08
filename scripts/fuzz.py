@@ -162,6 +162,12 @@ REVISION_3_FLAGS = ["--fuel", "10000"]
 # real bug in landing at catch_all survived until milestone 4 (docs/BUILD_LOG.md).
 # Everything else is revision 4's.
 REVISION_5_FLAGS = {"--exceptions-enabled": "true"}
+# Generator revision 6 is not smith: scripts/exngen.py writes modules shaped
+# around exception handling (nested try_table with every kind of clause,
+# tags with values, throws across calls, rethrows), because revision 5's
+# modules almost never land an exception with values in a catch_all clause
+# (reports/fuzz_observability_rev5.json). Revision 4's memory fill does not
+# apply; the modules write their own memory.
 GENERATOR_REVISION = 5
 FILL_BYTES = 65536
 
@@ -238,6 +244,12 @@ def fill_memory(module: bytes, seed: int) -> bytes:
 def generate(seed: int, revision: int, path: pathlib.Path) -> tuple[int | None, float]:
     """Writes the module of `seed` to `path`. Returns (wasm-tools smith's exit
     code, seconds spent)."""
+    if revision == 6:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import exngen  # scripts/exngen.py
+        rc, _, seconds = child(["wasm-tools", "parse", "-", "-o", str(path)],
+                               stdin=exngen.module_text(seed).encode("utf-8"))
+        return rc, seconds
     rc, _, seconds = child(["wasm-tools", "smith", *smith_flags_for_seed(seed, revision), "-o", str(path)],
                            stdin=module_bytes_for_seed(seed))
     if rc == 0 and path.exists() and revision >= 4:
@@ -510,10 +522,11 @@ def main() -> int:
                          "module is also run on the reference engine and the two transcripts must be "
                          "identical, step counts included.")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
-    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3, 4, 5],
+    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3, 4, 5, 6],
                     help="1: the first campaign; 2: memory and table growth bounded; "
                          "3: also a larger termination counter; 4: memory filled with seed-derived bytes; "
-                         "5 (default): also exception handling")
+                         "5 (default): also exception handling; 6: scripts/exngen.py, modules shaped "
+                         "around exception handling")
     ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
     ap.add_argument("--no-report", action="store_true")
     args = ap.parse_args()
@@ -544,7 +557,8 @@ def main() -> int:
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
             "generator_revision": args.generator_revision,
-            "smith_flags": [f if not (args.generator_revision >= 5 and i > 0 and SMITH_FLAGS[i - 1] in REVISION_5_FLAGS)
+            "generator": "scripts/exngen.py" if args.generator_revision == 6 else "wasm-tools smith",
+            "smith_flags": None if args.generator_revision == 6 else [f if not (args.generator_revision >= 5 and i > 0 and SMITH_FLAGS[i - 1] in REVISION_5_FLAGS)
                             else REVISION_5_FLAGS[SMITH_FLAGS[i - 1]] for i, f in enumerate(SMITH_FLAGS)]
                            + ["--disallow-traps", "<true for odd seeds, false for even>"]
                            + (REVISION_2_FLAGS if args.generator_revision >= 2 else [])

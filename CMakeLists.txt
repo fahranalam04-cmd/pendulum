@@ -52,6 +52,28 @@ endif()
 if(PENDULUM_PORTABLE_DISPATCH_ONLY)
   target_compile_definitions(pendulum_options INTERFACE PENDULUM_PORTABLE_DISPATCH_ONLY=1)
 endif()
+
+# The same engine compiled to WebAssembly with Emscripten (docs/DESIGN.md
+# section 11; web/API.md). scripts/build_web.sh configures it.
+if(EMSCRIPTEN)
+  # The decoder and validator report errors with C++ exceptions; WebAssembly
+  # exception handling makes them work without a JavaScript trampoline on
+  # every call. The engine never recurses on the host stack for WebAssembly
+  # calls, but the validator's frames are more than Emscripten's default
+  # 64 KiB stack holds.
+  target_compile_options(pendulum_options INTERFACE -fwasm-exceptions)
+  target_link_options(pendulum_options INTERFACE -fwasm-exceptions -sALLOW_MEMORY_GROWTH=1
+                      -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=4MB)
+  # Tail-call dispatch exists in WebAssembly only with the tail-call feature.
+  # Without it Clang ignores [[clang::musttail]] with a warning and the
+  # chain of handlers overflows the stack at run time, so that warning is an
+  # error.
+  option(PENDULUM_WASM_TAIL_CALL "Emscripten: enable the tail-call feature (tail-call dispatch)" OFF)
+  if(PENDULUM_WASM_TAIL_CALL)
+    target_compile_options(pendulum_options INTERFACE -mtail-call -Werror=unknown-attributes)
+    target_link_options(pendulum_options INTERFACE -mtail-call)
+  endif()
+endif()
 if(PENDULUM_PLANTED_BUGS)
   target_compile_definitions(pendulum_options INTERFACE PENDULUM_PLANTED_BUGS=1)
 endif()
@@ -125,6 +147,15 @@ if(MINGW)
   foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run pendulum-ttcheck)
     target_link_options(${t} PRIVATE -static)
   endforeach()
+endif()
+if(EMSCRIPTEN)
+  # The command-line tools run under Node with the real file system, so the
+  # harnesses drive the WebAssembly build exactly as they drive the native
+  # one (node build-wasm/pendulum.js run ...).
+  foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run pendulum-ttcheck)
+    target_link_options(${t} PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=node)
+  endforeach()
+  add_subdirectory(web)
 endif()
 
 include(CTest)
