@@ -1,0 +1,218 @@
+// The browser build, checked under Node: the same module the Worker loads,
+// driven through the same PendulumEngine class, on the debugger tests'
+// program (tests/debugger/demo.wasm). What it checks:
+//
+//   - the program runs to the end and prints what it prints natively;
+//   - step counts and state hashes at fixed steps, reached by going
+//     *backwards* from the end, equal the native tool's (`pendulum run
+//     --deterministic --hashes F --hash-every N`): with --native, against a
+//     live run of the native binary; without, against web/test/expected.json,
+//     which a native run wrote (--write-expected);
+//   - breakpoints, call stack with names, locals, watchpoint,
+//     reverse-continue and last-write give the answers the native
+//     debugger's transcript (tests/debugger/watch.expected) gives;
+//   - output as of a step, the heat map, snapshots;
+//   - a recording exported here replays in a fresh load to the same hash,
+//     and (with --native) in the native tool.
+//
+//   node web/test/node_check.mjs [--native build/pendulum.exe] [--write-expected]
+//                                [--program file.wasm [--every N] -- program arguments...]
+//
+// --program runs the hash comparison only, on another program (SQLite, say),
+// and needs --native.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..', '..');
+const args = process.argv.slice(2);
+const opt = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+const native = opt('--native');
+const writeExpected = args.includes('--write-expected');
+const program = opt('--program');
+const dashdash = args.indexOf('--');
+const programArgs = dashdash >= 0 ? args.slice(dashdash + 1) : [];
+const dist = opt('--dist') ?? path.join(root, 'web', 'dist');
+
+const { default: createPendulum } = await import(pathToFileURL(path.join(dist, 'pendulum-web.mjs')).href);
+const { PendulumEngine } = await import(pathToFileURL(path.join(root, 'web', 'engine.mjs')).href);
+const engine = await PendulumEngine.create(createPendulum);
+
+let checks = 0;
+let failures = 0;
+function check(what, ok, detail = '') {
+  checks++;
+  if (!ok) {
+    failures++;
+    console.log(`FAIL ${what}${detail ? ': ' + detail : ''}`);
+  }
+}
+function equal(what, got, want) {
+  const g = JSON.stringify(got);
+  const w = JSON.stringify(want);
+  check(what, g === w, `got ${g}, want ${w}`);
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pendulum-web-check-'));
+
+// The native tool's step count, final hash and hashes every `every` steps.
+function nativeRun(wasmPath, every, programArguments) {
+  const hashes = path.join(tmp, 'hashes.txt');
+  const stats = path.join(tmp, 'stats.json');
+  try {
+    execFileSync(native, ['run', '--deterministic', '--engine', 'fast', '--hashes', hashes, '--hash-every', String(every),
+      '--stats', stats, wasmPath, ...programArguments], { stdio: ['ignore', 'pipe', 'inherit'] });
+  } catch (e) {
+    if (e.status === undefined || e.status === null) throw e;  // a nonzero exit code is the program's business
+  }
+  const s = JSON.parse(fs.readFileSync(stats, 'utf8'));
+  const lines = fs.readFileSync(hashes, 'utf8').trim().split(/\r?\n/).map((l) => l.split(' '));
+  return { steps: s.steps, hash: s.state_hash, hashes: lines.map(([st, h]) => [Number(st), h]) };
+}
+
+// Hashes at the same steps, reached by running to the end and then going
+// backwards through them, newest first.
+// argv[0] as the native tool gives it: the file name without its directory.
+function wasmHashes(wasm, argv0, programArguments, every) {
+  engine.load(wasm, { deterministic: true, args: [argv0, ...programArguments], checkpoint_interval: every * 4 });
+  let st;
+  do st = engine.run(50_000_000); while (st.reason.stop === 'step');
+  const end = st.step;
+  const out = [];
+  const steps = [];
+  for (let s = every; s < end; s += every) steps.push(s);
+  for (const s of steps.reverse()) {
+    engine.runTo(s);
+    out.push([s, engine.stateHash()]);
+  }
+  engine.runTo(end);
+  out.reverse();
+  out.push([end, engine.stateHash()]);
+  return { steps: end, hash: engine.stateHash(), hashes: out };
+}
+
+if (program) {
+  if (!native) throw new Error('--program needs --native');
+  const wasm = fs.readFileSync(program);
+  const every = Number(opt('--every') ?? 10_000_000);
+  const n = nativeRun(program, every, programArgs);
+  const w = wasmHashes(wasm, path.basename(program), programArgs, every);
+  equal(`${path.basename(program)}: step count`, w.steps, n.steps);
+  equal(`${path.basename(program)}: final state hash`, w.hash, n.hash);
+  equal(`${path.basename(program)}: ${n.hashes.length} hashes, reached backwards`, w.hashes, n.hashes);
+  console.log(`${path.basename(program)}: ${w.steps} steps, ${w.hashes.length} state hashes compared`);
+} else {
+  const demoPath = path.join(root, 'tests', 'debugger', 'demo.wasm');
+  const demo = fs.readFileSync(demoPath);
+  const expectedPath = path.join(here, 'expected.json');
+
+  // ---- against the native tool ----
+  const w = wasmHashes(demo, 'demo.wasm', [], 50);
+  let want;
+  if (native) {
+    want = nativeRun(demoPath, 50, []);
+    if (writeExpected) fs.writeFileSync(expectedPath, JSON.stringify(want, null, 1) + '\n');
+  } else {
+    want = JSON.parse(fs.readFileSync(expectedPath, 'utf8'));
+  }
+  equal('demo: step count', w.steps, want.steps);
+  equal('demo: final state hash', w.hash, want.hash);
+  equal('demo: state hashes every 50 steps, reached backwards', w.hashes, want.hashes);
+
+  // ---- the debugger's answers (tests/debugger/watch.expected) ----
+  let st = engine.load(demo, { deterministic: true });
+  equal('starts at step 0 in _start', [st.step, st.location.name, st.location.pc], [0, '_start', 0]);
+  const fns = engine.functions().map((f) => f.name);
+  for (const name of ['_start', 'fill', 'sum', 'square', 'print']) check(`function list has ${name}`, fns.includes(name), fns.join(','));
+
+  engine.watch(0x1000c, 4);
+  st = engine.run(1e9);
+  equal('watchpoint 1', [st.reason.stop, st.step, st.location.name, st.location.pc], ['watchpoint', 101, 'fill', 17]);
+  equal('call stack at watchpoint 1', engine.frames().map((f) => `${f.name}+${f.pc}`), ['fill+17', '_start+1']);
+  st = engine.run(1e9);
+  equal('watchpoint 2', [st.reason.stop, st.step], ['watchpoint', 432]);
+  st = engine.run(1e9);
+  equal('the end', [st.ended, st.end.stop, st.step], [true, 'finished', 936]);
+  equal('standard output', engine.outputText(1), '1345\n');
+  check('output marks', engine.outputMarks(1).length === 1);
+  const printedAt = engine.outputMarks(1)[0][0];
+  equal('output as of the step of the write', engine.outputText(1, printedAt), '');
+  equal('output as of the step after it', engine.outputText(1, printedAt + 1), '1345\n');
+  equal('memory at 0x10000', Array.from(engine.readMemory(0x10000, 16)), [1, 0, 0, 0, 2, 0, 0, 0, 5, 0, 0, 0, 0x63, 0, 0, 0]);
+
+  st = engine.reverseContinue();
+  equal('reverse-continue 1', [st.reason.stop, st.step], ['watchpoint', 432]);
+  st = engine.reverseContinue();
+  equal('reverse-continue 2', [st.reason.stop, st.step], ['watchpoint', 101]);
+  st = engine.reverseContinue();
+  equal('reverse-continue 3', [st.reason.stop, st.step], ['start', 0]);
+  engine.watch(0, 0);
+  st = engine.run(1e9);
+  const lw = engine.lastWrite(0x1000c, 4);
+  equal('last-write 0x1000c', [lw.step, lw.where.name, lw.where.pc, lw.where.op, lw.state.step], [431, '_start', 4, 'i32.store', 432]);
+  const lw2 = engine.lastWrite(0x10004, 4);
+  equal('last-write 0x10004', [lw2.step, lw2.where.name, lw2.where.pc], [48, 'fill', 16]);
+  equal('last-write of a range nothing wrote', engine.lastWrite(0x30000, 4), null);
+  equal('memory now (step 49)', Array.from(engine.readMemory(0x10000, 12)), [1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]);
+  equal('output as of step 49', engine.outputText(1), '');
+
+  // ---- breakpoints, locals, stepping ----
+  engine.runTo(0);
+  const bp = engine.setBreakpoints(['square', 'nowhere']);
+  equal('breakpoints set', [bp.set.map((l) => l.name), bp.unknown], [['square'], ['nowhere']]);
+  st = engine.run(1e9);
+  equal('breakpoint in square', [st.reason.stop, st.location.name], ['breakpoint', 'square']);
+  equal('call stack in square', engine.frames().map((f) => f.name), ['square', 'fill', '_start']);
+  const locals = engine.locals(0);
+  equal('square(0): param 0', [locals[0].param, locals[0].v.type, locals[0].v.value], [true, 'i32', 0]);
+  st = engine.run(1e9);
+  equal('square(1): param 0', engine.locals(0)[0].v.value, 1);
+  const at = st.step;
+  st = engine.reverseStep();
+  equal('reverse step', st.step, at - 1);
+  st = engine.step();
+  equal('step', st.step, at);
+  st = engine.reverseFinish();
+  equal('reverse-finish from square: back to the call in fill', [st.location.name, st.location.op, st.step], ['fill', 'call', at - 1]);
+  engine.runTo(at);
+  st = engine.finish();
+  equal('finish: out of square into fill', [st.location.name, st.depth], ['fill', 2]);
+  engine.setBreakpoints([]);
+  check('operand stack is a list of hex slots', engine.stack().every((s) => /^[0-9a-f]{16}$/.test(s)));
+
+  // ---- snapshot and heat map ----
+  engine.runTo(300);
+  equal('snapshot', engine.snapshot(), 300);
+  st = engine.runTo(936);
+  const heat = engine.heat(0, 936);
+  check('heat map covers the memory', heat.pages === st.memory_bytes / 4096, JSON.stringify(heat).slice(0, 200));
+  check('heat map: page 0x10 (0x10000, the table) was written', heat.heat.some(([p]) => p === 0x10), JSON.stringify(heat.heat));
+
+  // ---- recordings ----
+  const recording = engine.exportRecording();
+  check('recording has bytes', recording.length > 0);
+  const hashAtEnd = engine.stateHash();
+  st = engine.loadRecording(demo, recording, { deterministic: true });
+  check('replaying from the start', st.replaying === true);
+  do st = engine.run(1e9); while (st.reason.stop === 'step');
+  equal('replay reaches the same end', [st.step, engine.stateHash()], [936, hashAtEnd]);
+  equal('replay output (fd_write answered from the log, not re-run)', engine.outputText(1), '');
+  if (native) {
+    const rec = path.join(tmp, 'demo.log');
+    fs.writeFileSync(rec, recording);
+    const stats = path.join(tmp, 'replay-stats.json');
+    execFileSync(native, ['run', '--replay', rec, '--stats', stats, demoPath], { stdio: 'ignore' });
+    const s = JSON.parse(fs.readFileSync(stats, 'utf8'));
+    equal('native replay of the browser recording', [s.steps, s.state_hash], [936, hashAtEnd]);
+  }
+}
+
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`${checks} checks, ${failures} failed${native ? ' (against the native tool)' : ' (against web/test/expected.json)'}`);
+process.exit(failures ? 1 : 0);

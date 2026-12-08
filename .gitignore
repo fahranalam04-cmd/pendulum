@@ -16,3 +16,5 @@ __pycache__/
 .vscode/
 .idea/
 *.swp
+# the browser build (scripts/build_web.sh)
+/web/dist/
