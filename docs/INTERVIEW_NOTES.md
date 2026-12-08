@@ -284,6 +284,14 @@ path was not found in 2,000 modules. A small purpose-built generator,
 landings in 1,500 modules, and the planted bug found after 21 modules by
 both comparisons.
 
+One is still a miss: `f32.min` ignoring the sign of zero. Revision 3 found
+it after 7,428 modules; revision 4 did not in 20,000. The counters say why
+neither result means much. `min` was given a zero and a zero of the other
+sign 0 times, in 20 executions with revision 4 and 10,022 with revision 5.
+The spec suite catches it, and CI runs that control. A float-edge-case
+generator would be the fix, and it has not been written. The README says
+so instead of quoting the revision-3 find.
+
 ### 17. What was the worst real bug, and how was it found?
 
 The reference engine, which defines behaviour, was wrong about

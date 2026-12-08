@@ -311,8 +311,17 @@ The spec suite catches each of the first three (4 to 74 failing commands on
 the fast engine) and the step miscount (35 files differ in step count while
 every command passes). It does **not** catch the signedness bug: all 115,233
 commands pass with it switched on, because the suite tests comparisons by
-their value, never by branching on them. The fuzzer's `min` result is luck
-either way: in 1,500 generated modules `f32.min`/`f64.min` execute 20 times.
+their value, never by branching on them.
+
+The `min` bug stays a documented miss of the fuzzer, and revision 3's find was
+luck [13][29]. The bug changes a result only when `f32.min`/`f64.min` is given
+a zero and a zero of the other sign. Of 1,242 modules counted with revision 4,
+`min` executes 20 times and never on such a pair. Revision 5 executes it
+10,022 times in 1,232 modules, and still never on such a pair. Random modules
+almost never make `-0.0` and `+0.0` meet in one instruction. A generator
+built around float edge cases would find it, as revision 6 found the
+exception bug, but none has been written. The spec suite finds it on every
+CI run (the negative-control step of `ci.yml`).
 
 Why `i32.load16_s` was never found before revision 4 was measured rather than
 guessed [13]: with revision 3, in 1,242 generated modules that ran to
@@ -673,7 +682,7 @@ command are in `engines.reference.meta`.
 26. `reports/timetravel_bound.json`: `summary.recording_slowdown.per_workload` (bounded), `summary.recording_slowdown_without_the_memory_bound.per_workload`, `summary.per_workload_with_the_default_memory_bound.<workload>` (`checkpoints`, `checkpoints_thinned`, `checkpoint_bytes`, `reverse_step_ms`, `jump_ms`), the unbounded bytes in `summary.per_workload_by_checkpoint_interval.<workload>["4000000"].checkpoint_bytes`, and the load in `meta`
 27. `reports/fuzz.json`: `runs["campaign-6-rev6-exceptions"]` and `runs["campaign-7-rev5-exceptions"]` (`modules_executed_on_both_engines`, `calls_compared`, `pendulum_instructions_executed`, `how_calls_ended_on_pendulum`, `incomparable_by_reason`, `cpu_hours`, `against_the_reference_engine`); the totals over seven campaigns add those of footnotes 10, 11 and 15
 28. `reports/fuzz.json`: `runs["planted-rev5-fast:catch-all-receives-values"]` and `runs["planted-rev6-fast:catch-all-receives-values"]` (`detected`, `modules_until_detected`, `seeds_tried`, `detected_by_the_wasmtime_comparison`, `detected_by_the_engine_comparison`, `divergences`)
-29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all` and `.catch_all_ref` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
+29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all`, `.catch_all_ref` and `.min` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
 31. `reports/web.json`: `checks["demo.wasm"]`, `checks["sqlite3.wasm :memory: ..."]` and `checks["sqlite3.wasm /work/db.sqlite"]` (`checks`, `failed`, `failed_checks`, `steps`, `state_hashes_compared`, `wasi`, `meta`)
 32. `reports/web-e2e.json`: `summary` (`checks`, `failed`, `guests`, `hashes_compared`), `guests[*]` (`steps`, `state_hash`, `native`, `hash_steps`, `shuffled_order`, `replay_command`, `who_wrote`, `mid_game`, `wasm_sha256`), `meta` (browser, commit, seed)
