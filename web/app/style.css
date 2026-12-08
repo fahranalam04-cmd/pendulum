@@ -599,12 +599,46 @@ body.forking .timeline { animation: fork-shake 0.6s var(--ease-out); }
   .fact .num { font-size: 36px; }
 }
 @media (hover: none) { .pad { display: grid; } }
+.lede-short { display: none; }
+/* Phones: the game and the timeline under it on the first screen. A compact
+   header and hero, the guest tabs in one short row, then the screen, the
+   timeline directly under it (with its "drag me backwards" hint), the
+   playback buttons, and only then the step counter, the hint text and the
+   inspector. web/test/e2e.mjs checks at 390 x 844 that the timeline and
+   the hint are inside the first screen. */
 @media (max-width: 520px) {
   .topnav a[href="#about"] { display: none; }
   .topnav { flex-wrap: nowrap; }
+  .masthead { padding: 8px 16px; }
+  .wordmark { font-size: 20px; gap: 8px; }
+  .wordmark-mark { width: 26px; height: 26px; }
+  .theme-toggle { width: 32px; height: 32px; }
+  .hero { padding-top: 0; padding-bottom: 8px; gap: 4px; }
+  .kicker { display: none; }
+  .hero h1 { margin-top: 0; font-size: 27px; line-height: 0.95; max-width: none; }
+  .hero-side { gap: 8px; }
+  .lede { display: none; }
+  .lede-short { display: block; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-2); }
+  .lede-short strong { color: var(--ink); }
+  .guest-tab { min-width: 0; padding: 5px 12px 5px 6px; gap: 0 8px; border-radius: 10px; }
+  .guest-tab .gt-icon { width: 24px; height: 24px; font-size: 13px; }
+  .guest-tab .gt-title { font-size: 16px; }
+  .guest-tab .gt-tag { display: none; }
+  .instrument {
+    padding-top: 0; gap: 10px;
+    grid-template-areas: "stage" "trans" "hint" "reg" "insp";
+  }
+  .stage { display: contents; }
+  .bezel { grid-area: stage; }
+  .stage-hint { grid-area: hint; margin: 0 2px; }
+  .pad { margin-top: 8px; gap: 6px; }
+  .pad button { height: 44px; }
+  .transport { padding: 8px 10px; gap: 6px; }
+  .timeline-wrap { order: -1; }
+  .timeline { height: 72px; }
+  .controls { justify-content: center; }
   .regulator { flex-wrap: wrap; row-gap: 6px; }
   .mode { font-size: 10.5px; padding: 4px 9px; }
-  .hero h1 { margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

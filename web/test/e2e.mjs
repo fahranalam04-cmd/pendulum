@@ -373,6 +373,33 @@ try {
     results.push(r);
     await page.close();
   }
+
+  // ---- a phone: the core interaction on the first screen ----
+  // At 390 x 844 (a common phone), without scrolling: the game's screen, the
+  // timeline under it, the "drag me backwards" hint (laid out whether or not
+  // it is showing yet), and no sideways scrolling.
+  if (!only || only === 'clapper') {
+    const phoneSize = { width: 390, height: 844 };
+    const phone = await browser.newContext({ viewport: phoneSize, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    await phone.route(/fonts\.(googleapis|gstatic)\.com/, (route) =>
+      route.fulfill({ status: 200, contentType: route.request().url().includes('googleapis') ? 'text/css' : 'font/woff2', body: '' }));
+    const page = await phone.newPage();
+    watchPage(page, 'phone');
+    await page.goto(server.url);
+    await page.waitForFunction(() => window.pendulumPage?.ready, null, { timeout: 120000 });
+    const lay = await page.evaluate(() => {
+      const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
+      return { screen: box('#screen-wrap'), timeline: box('#timeline'), hint: box('#drag-hint'), play: box('#play'),
+        scrollWidth: document.documentElement.scrollWidth, scrollY: window.scrollY };
+    });
+    const inside = ([top, bottom]) => top >= 0 && bottom > top && bottom <= phoneSize.height;
+    check(lay.scrollY === 0 && inside(lay.screen) && inside(lay.timeline) && inside(lay.hint) && inside(lay.play),
+      'phone 390x844: screen, timeline, drag hint and play button on the first screen', JSON.stringify(lay));
+    check(lay.timeline[0] > lay.screen[1], 'phone 390x844: the timeline is under the game', JSON.stringify(lay));
+    check(lay.scrollWidth <= phoneSize.width, 'phone 390x844: no sideways scrolling', `${lay.scrollWidth} px wide`);
+    await page.close();
+    await phone.close();
+  }
 } finally {
   await browser.close();
   await server.close();

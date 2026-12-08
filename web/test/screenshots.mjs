@@ -1,7 +1,7 @@
 // Takes the README's pictures of the page (docs/img/page-*.jpg) from the
 // assembled site (scripts/build_site.sh), one headless Chromium at a time.
 //
-//   node web/test/screenshots.mjs [--site _site] [--out docs/img]
+//   node web/test/screenshots.mjs [--site _site] [--out docs/img] [--only page-phone.jpg]
 //
 // The game plays itself on load, so the pictures differ a little from run
 // to run; nothing in them is a measurement.
@@ -18,6 +18,7 @@ const arg = (name, dflt) => {
 };
 const site = path.resolve(repo, arg('--site', '_site'));
 const out = path.resolve(repo, arg('--out', 'docs/img'));
+const only = arg('--only', null);  // retake one picture, leave the others as they are
 fs.mkdirSync(out, { recursive: true });
 
 const server = await serve({ root: site, port: 0, base: '/pendulum/' });
@@ -39,6 +40,7 @@ async function open({ width, height, scheme, guest }) {
   return page;
 }
 async function shot(page, name, opts = {}) {
+  if (only && name !== only) return;
   const file = path.join(out, name);
   await page.screenshot({ path: file, type: 'jpeg', quality: 86, ...opts });
   console.log(`${path.relative(repo, file).replace(/\\/g, '/')}: ${fs.statSync(file).size} bytes`);
