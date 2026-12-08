@@ -67,6 +67,12 @@ endif()
 # (scripts/public_paths.py; it checks that it can see a planted one first).
 find_package(Python3 COMPONENTS Interpreter QUIET)
 find_program(PENDULUM_GIT git)
+# --fuel with and without a session (--record, --replay, --hashes): the same
+# stop, the same state, the same report.
+if(Python3_Interpreter_FOUND AND NOT EMSCRIPTEN)
+  add_test(NAME cli-fuel COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cli/fuel.py
+           $<TARGET_FILE:pendulum-cli> ${CMAKE_CURRENT_SOURCE_DIR}/debugger/demo.wasm)
+endif()
 if(Python3_Interpreter_FOUND AND PENDULUM_GIT)
   add_test(NAME public-paths COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/public_paths.py --check
            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})

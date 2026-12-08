@@ -216,13 +216,13 @@ try {
       const recFile = path.join(tmp, `${g.id}-mid.pnlog`), statsFile = path.join(tmp, `${g.id}-mid.json`);
       const hashesFile = path.join(tmp, `${g.id}-mid.hashes`);
       const cmdMid = await exportWithButton(page, recFile);
-      check(cmdMid.includes(`--hash-every ${st.end}`), `${g.id}: mid-game command asks for the hash at the last recorded step`, cmdMid);
+      check(cmdMid.includes(`--fuel ${st.end} `), `${g.id}: mid-game command stops the replay at the last recorded step`, cmdMid);
       runNative(shownCommand(cmdMid, recFile, statsFile, hashesFile), { cwd: path.dirname(wasmPath) });
-      const mh = readHashes(hashesFile);
       const sm = JSON.parse(fs.readFileSync(statsFile, 'utf8'));
-      check(mh.get(st.end) === hashMid, `${g.id}: native replay of the mid-game recording: same state at step ${st.end}`,
-        `browser ${hashMid}, native ${mh.get(st.end)}; the replay ran out of recording at step ${sm.steps}`);
-      r.mid_game = { step: st.end, state_hash: hashMid, native_state_hash: mh.get(st.end), native_ran_out_at: sm.steps, command: cmdMid };
+      check(sm.steps === st.end && sm.stopped_by_fuel === true && sm.state_hash === hashMid,
+        `${g.id}: native replay of the mid-game recording: same state at step ${st.end}`,
+        `browser ${hashMid}; native ${sm.state_hash} at step ${sm.steps}, stopped by fuel: ${sm.stopped_by_fuel}`);
+      r.mid_game = { step: st.end, state_hash: hashMid, native_state_hash: sm.state_hash, native_steps: sm.steps, command: cmdMid };
 
       // quit
       await page.evaluate(() => window.pendulumPage.driver.liveFrame(0xff));

@@ -946,10 +946,13 @@ The engine is plain C++20 with no threads and no OS dependency below the
   `web/test/e2e.mjs` both compare it with the native tool). The driver keeps
   one request to the Worker in flight, keeps only the newest seek while one
   is running, and reads everything a view needs in one batched round trip.
-  A replay in the native tool runs until its recording runs out (`--fuel`
-  does not apply to a session), so for an unfinished game the page's
-  command asks for the state hash at the last recorded step with
-  `--hash-every`.
+  A replay in the native tool of an unfinished game would run past its
+  recording into live reads of input, so the page's command stops it at
+  the last recorded step with `--fuel`. (Until the end of milestone 5,
+  `--fuel` was silently ignored with `--record`, `--replay` and `--hashes`,
+  and the page asked for a hash at that step with `--hash-every` instead;
+  `tests/cli/fuel.py` now holds the session path to the plain path's stop,
+  state and report.)
 
 ## 12. Known risks, written down now
 

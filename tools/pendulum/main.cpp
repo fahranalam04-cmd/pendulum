@@ -36,7 +36,7 @@ int usage() {
                "      --env NAME=VALUE       set an environment variable (repeatable)\n"
                "      --invoke EXPORT        call this export instead of _start;\n"
                "                             the arguments are then numbers\n"
-               "      --fuel N               stop after N instructions\n"
+               "      --fuel N               stop after N instructions (a recording or a replay too)\n"
                "      --max-memory-pages N   per-memory limit (64 KiB pages)\n"
                "      --max-call-depth N     call stack limit in frames\n"
                "      --engine NAME          reference (default), fast, or one fast variant:\n"
@@ -203,18 +203,23 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
     return 134;
   }
   std::FILE* hashes = opt.hashes_file.empty() ? nullptr : std::fopen(opt.hashes_file.c_str(), "w");
+  // --fuel stops the session at that step, as it stops a plain run: a
+  // recording then ends there, a replay goes no further (and never past
+  // its log into live host calls), and the last hash is that step's.
+  const u64 fuel = opt.fuel;
   StopInfo end;
   if (opt.hash_every && hashes) {
     for (u64 step = opt.hash_every;; step += opt.hash_every) {
-      end = session.run_to(step);
+      end = session.run_to(std::min(step, fuel));
       std::fprintf(hashes, "%llu %016llx\n", static_cast<unsigned long long>(session.now()),
                    static_cast<unsigned long long>(session.state_hash()));
-      if (end.ended()) break;
+      if (end.ended() || session.now() >= fuel) break;
     }
   } else {
-    end = session.run();
+    end = session.run_to(fuel);
   }
   if (hashes) std::fclose(hashes);
+  const bool stopped_by_fuel = !end.ended() && session.now() >= fuel;
   // Reverse-step latency: from random positions of the finished run, how
   // long "one step back" takes (restore the checkpoint before it, replay to
   // it). Getting to each position is timed separately, as a jump: where
@@ -246,7 +251,7 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
                    "{\"engine\": \"%s\", \"steps\": %llu, \"state_hash\": \"%016llx\", \"time_travel\": %s, "
                    "\"checkpoint_interval\": %llu, \"checkpoint_budget_bytes\": %llu, \"checkpoints\": %llu, "
                    "\"checkpoints_thinned\": %llu, \"checkpoint_bytes\": %llu, "
-                   "\"log_entries\": %llu, \"log_bytes\": %llu",
+                   "\"log_entries\": %llu, \"log_bytes\": %llu, \"stopped_by_fuel\": %s",
                    opt.engine.c_str(), static_cast<unsigned long long>(session.now()),
                    static_cast<unsigned long long>(session.state_hash()), so.time_travel ? "true" : "false",
                    static_cast<unsigned long long>(so.checkpoint_interval),
@@ -255,7 +260,7 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
                    static_cast<unsigned long long>(session.checkpoints_thinned()),
                    static_cast<unsigned long long>(session.checkpoint_bytes()),
                    static_cast<unsigned long long>(session.log().entries.size()),
-                   static_cast<unsigned long long>(session.log().bytes()));
+                   static_cast<unsigned long long>(session.log().bytes()), stopped_by_fuel ? "true" : "false");
       if (!reverse_ms.empty()) {
         const std::size_t n = reverse_ms.size();
         std::fprintf(f, ", \"reverse_step_ms\": {\"samples\": %zu, \"median\": %.4f, \"p99\": %.4f, \"max\": %.4f}", n,
@@ -277,6 +282,12 @@ int run_session(Store& store, const Module& module, const RunOptions& opt, u32 f
       std::fprintf(stderr, "error: %s\n", end.message.c_str());
       return 3;
     default: break;
+  }
+  if (stopped_by_fuel) {
+    // As a plain run reports it (run() below).
+    std::fprintf(stderr, "trap: %s (after %llu steps)\n", trap_message(Trap::FuelExhausted),
+                 static_cast<unsigned long long>(session.now()));
+    return 134;
   }
   if (print_results) {
     std::vector<Value> values;
@@ -387,6 +398,10 @@ int run(std::shared_ptr<const Module> m, const RunOptions& opt) {
     return 1;
   }
   if (opt.debug) {
+    if (opt.fuel != kNoStepLimit) {
+      std::fprintf(stderr, "error: --fuel does not apply to the debugger (use goto <step>)\n");
+      return 2;
+    }
     SessionOptions so;
     if (opt.checkpoint_interval) so.checkpoint_interval = opt.checkpoint_interval;
     if (opt.checkpoint_budget_mb != ~u64{0}) so.checkpoint_budget_bytes = opt.checkpoint_budget_mb << 20;

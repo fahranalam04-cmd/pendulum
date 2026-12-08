@@ -574,15 +574,14 @@ function updateCli() {
   const g = page.guest;
   const file = g.wasm.split('/').pop();
   const rec = `${g.id}-${driver.end}.pnlog`;
-  // A replay runs until the recording runs out (--fuel does not apply to
-  // it). A game that has not ended runs out at its next read of input, a
-  // few instructions after the last recorded step, so the command asks for
-  // the state hash at exactly that step as well.
+  // A game that has not ended would go on past the recording into live
+  // reads of input, so the command stops it with --fuel at the last
+  // recorded step, the moment shown here.
   const open = driver.isGame && !driver.state?.ended;
-  const at = open ? ` --hashes hashes.txt --hash-every ${driver.end}` : '';
+  const at = open ? ` --fuel ${driver.end}` : '';
   $('cli-cmd').textContent = `pendulum run --replay ${rec}${at} --stats stats.json ${file}`;
   $('cli-note').textContent = open
-    ? `The game has not ended, so the replay stops where the recording runs out, at its next read of input. The first line of hashes.txt is the state at step ${fmt(driver.end)}, the moment shown here.`
+    ? `The game has not ended, so --fuel stops the replay at step ${fmt(driver.end)}, the moment shown here (the tool then says it ran out of fuel). stats.json holds that step and its state hash.`
     : 'stats.json then holds the step count and state hash, the same as here.';
   page.cliEnd = driver.end;
   page.cliEnded = !!driver.state?.ended;
