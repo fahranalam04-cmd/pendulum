@@ -182,9 +182,8 @@ export class Driver {
     const loc = st.location;
     if (!loc) return;
     const have = this.code.get(loc.func);
-    if (have && loc.pc >= have.from + 10 && loc.pc < have.to - 10) return;
-    if (have && have.to >= have.instructions && loc.pc >= have.from + 10) return;
-    if (have && have.from === 0 && loc.pc < have.to - 10) return;
+    // covered: ten instructions of context on each side, or the function's start or end
+    if (have && (have.from === 0 || loc.pc >= have.from + 10) && (have.to >= have.instructions || loc.pc < have.to - 10)) return;
     if (this.codePending) return; // one request at a time; the next view asks again
     this.codePending = true;
     const from = Math.max(0, loc.pc - 48);
@@ -196,7 +195,8 @@ export class Driver {
       this.code.set(loc.func, { ...c, from, to: from + c.code.length });
       this.onView(this.state, { codeOnly: true });
       // the program may have moved on while this was in flight
-      if (this.state) this.fetchCode(this.state);
+      const now = this.state?.location;
+      if (now && (now.func !== loc.func || now.pc !== loc.pc)) this.fetchCode(this.state);
     });
     this.pump();
   }

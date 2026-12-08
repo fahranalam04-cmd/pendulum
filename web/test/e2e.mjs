@@ -180,6 +180,16 @@ try {
     await page.waitForTimeout(1200);
     const s1 = await pageState(page);
     check(!s1.playing && s0.step === s1.step, `${g.id}: does not autoplay under reduced motion`, `step ${s1.step}`);
+    if (g.kind !== 'game') {
+      // the play button plays: from the start, the view keeps moving
+      await page.click('#play');
+      await page.waitForTimeout(1500);
+      const p1 = await pageState(page);
+      await page.waitForTimeout(800);
+      const p2 = await pageState(page);
+      await page.evaluate(() => window.pendulumPage.pause());
+      check(p1.playing && p2.step > p1.step && p1.step > 0, `${g.id}: the play button plays`, `step ${p1.step} then ${p2.step}`);
+    }
 
     // ---- the scripted run ----
     let input = Buffer.alloc(0);
@@ -227,8 +237,7 @@ try {
 
     // ---- hashes: forward, then shuffled ----
     const end = (await pageState(page)).end;
-    await page.evaluate(() => window.pendulumPage.driver.refresh());
-    const endHash = await call(page, 'stateHash');
+    const endHash = (await batch(page, [['runTo', end], ['stateHash']]))[1];
     const every = Math.floor(end / 9) + 1;
     const steps = Array.from({ length: 8 }, (_, i) => (i + 1) * every).filter((s) => s < end);
     const fwd = await batch(page, [['runTo', 0], ...steps.flatMap((s) => [['runTo', s], ['stateHash']])]);

@@ -74,6 +74,7 @@ export class Regulator {
   setMode(mode, text, bob) {
     this.mode.dataset.mode = mode;
     this.modeText.textContent = text;
+    this.mode.classList.toggle('long', text.length > 16); // longer labels ("finished at step ...") may wrap
     this.bobText.textContent = bob;
   }
 }

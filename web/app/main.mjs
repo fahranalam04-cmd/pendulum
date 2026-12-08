@@ -59,17 +59,18 @@ const timeline = new Timeline($('timeline'), {
 const regulator = new Regulator();
 const inspector = new Inspector({ onFrame: (i) => driver.setFrameLocals(i) });
 const heat = new HeatMap($('heat'), $('heat-info'), {
-  onPage: (p) => {
-    heat.selected = p;
-    heat.dirty = true;
-    driver.pageSel = p;
-    bytes.show(p);
-    $('bytes-title').textContent = `Page ${p} · ${hex(p * 4096, 6)}`;
-    $('bytes-close').hidden = false;
-    $('bytes-info').textContent = 'Each square is a byte; changed bytes flare. Click one: who wrote it?';
-    driver.refresh();
-  },
+  onPage: (p) => selectPage(p),
 });
+function selectPage(p) {
+  heat.selected = p;
+  heat.dirty = true;
+  driver.pageSel = p;
+  bytes.show(p);
+  $('bytes-title').textContent = `Page ${p} · ${hex(p * 4096, 6)}`;
+  $('bytes-close').hidden = false;
+  $('bytes-info').textContent = 'Each square is a byte; changed bytes flare. Click one: who wrote it?';
+  driver.refresh();
+}
 const bytes = new ByteView($('bytes'), $('bytes-info'), { onByte: (addr) => whoWrote(addr, 1, `the byte at ${hex(addr, 6)}`) });
 $('bytes-close').addEventListener('click', () => {
   driver.pageSel = null;
@@ -84,6 +85,8 @@ $('bytes-close').addEventListener('click', () => {
 // ---- views follow the engine ----
 
 function onView(st, data) {
+  // a view of the previous guest can still arrive while the next one loads
+  if (!page.guest || driver.guest !== page.guest) return;
   if (data.codeOnly) {
     inspector.setTape(st.location, st.location && driver.code.get(st.location.func));
     return;
@@ -205,6 +208,11 @@ function setWatch(gbytes) {
 async function whoWrote(addr, len, what) {
   pause();
   const before = driver.state?.step ?? 0;
+  // show the page that holds the address, with the byte outlined
+  const pg = Math.floor(addr / 4096);
+  if (driver.pageSel !== pg) selectPage(pg);
+  bytes.mark = addr % 4096;
+  bytes.dirty = true;
   const lw = await driver.whoWrote(addr, len);
   const box = $('whowrote');
   const callout = $('callout');

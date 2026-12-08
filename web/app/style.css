@@ -244,8 +244,9 @@ body.live .odo-value { color: var(--lume); text-shadow: 0 0 18px var(--lume-glow
 .mode {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 5px 11px; border-radius: 999px;
   font: 600 12px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid var(--edge-strong);
-  color: var(--ink-2); background: var(--panel-2); max-width: 100%; text-align: center; line-height: 1.25;
+  color: var(--ink-2); background: var(--panel-2); max-width: 100%; text-align: center; line-height: 1.25; white-space: nowrap;
 }
+.mode.long { white-space: normal; }
 .mode-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
 .mode[data-mode="live"] { color: var(--lume); border-color: var(--lume); }
 .mode[data-mode="live"] .mode-dot { background: var(--lume); box-shadow: 0 0 0 0 var(--lume); animation: pulse 1.4s ease-out infinite; }
