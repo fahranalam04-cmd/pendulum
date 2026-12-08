@@ -49,6 +49,7 @@ __attribute__((noinline)) static void quicksort(int lo, int hi) {
 }
 
 int main(void) {
+  setvbuf(stdout, NULL, _IOLBF, 0);  // a write per line, so the output timeline follows the sort
   printf("sorting %d numbers\n", N);
   quicksort(0, N - 1);
   printf("sorted with %d swaps, recursion %d deep:", swaps, deepest);

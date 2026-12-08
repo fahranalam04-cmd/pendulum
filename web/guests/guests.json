@@ -1,0 +1,74 @@
+{
+  "guests": [
+    {
+      "id": "clapper",
+      "title": "Clapper",
+      "kind": "game",
+      "tag": "a game",
+      "blurb": "Swing the clapper into the bells. Every key you press goes into the recording, so the past can be replayed exactly, and changed.",
+      "wasm": "guests/clapper/clapper.wasm",
+      "source": "web/guests/clapper/clapper.c",
+      "args": ["clapper.wasm"],
+      "env": [],
+      "options": { "deterministic": true, "checkpoint_interval": 500000 },
+      "frameBreakpoint": "read_input",
+      "screen": { "symbol": "screen", "width": 192, "height": 128 },
+      "state": {
+        "symbol": "game",
+        "bytes": 648,
+        "fields": [
+          { "name": "score", "offset": 8, "type": "u32" },
+          { "name": "combo", "offset": 12, "type": "u32" },
+          { "name": "carriage_x", "offset": 32, "type": "f32" },
+          { "name": "cord", "offset": 40, "type": "f32" },
+          { "name": "angle", "offset": 44, "type": "f32" },
+          { "name": "clapper_x", "offset": 52, "type": "f32" },
+          { "name": "bells[0].x", "offset": 64, "type": "f32" }
+        ]
+      },
+      "maxFrames": 10800
+    },
+    {
+      "id": "quicksort",
+      "title": "Quicksort",
+      "kind": "bars",
+      "tag": "a lesson",
+      "blurb": "Thirty-two numbers sorted in place, recursively. Watch the call stack grow, then un-swap every swap.",
+      "wasm": "guests/quicksort/quicksort.wasm",
+      "source": "web/guests/quicksort/quicksort.c",
+      "args": ["quicksort.wasm"],
+      "env": [],
+      "options": { "deterministic": true, "checkpoint_interval": 10000 },
+      "approxSteps": 342940,
+      "bars": { "symbol": "values", "count": 32 },
+      "state": {
+        "symbol": "swaps",
+        "bytes": 4,
+        "fields": [{ "name": "swaps", "offset": 0, "type": "u32" }]
+      }
+    },
+    {
+      "id": "sqlite",
+      "title": "SQLite 3.54.1",
+      "kind": "console",
+      "tag": "real software",
+      "blurb": "The real SQLite shell, 2 MB of WebAssembly, running a short session in memory. Rewind past the INSERT and watch the table un-fill.",
+      "wasm": "guests/sqlite/sqlite3.wasm",
+      "source": "the official amalgamation (conformance/real_programs/programs.json)",
+      "args": [
+        "sqlite3.wasm", "-echo", "-box", ":memory:",
+        "create table bells(name text, strikes int);",
+        "insert into bells values ('treble', 7), ('second', 3), ('tenor', 12), ('bass', 2);",
+        "select name, strikes from bells order by strikes desc;",
+        "update bells set strikes = strikes * 10 where name = 'bass';",
+        "delete from bells where strikes < 5;",
+        "select count(*) as bells, sum(strikes) as strikes from bells;"
+      ],
+      "env": ["HOME=/home"],
+      "options": { "deterministic": true, "checkpoint_interval": 50000 },
+      "approxSteps": 981121,
+      "approxBytes": 2148733,
+      "jump": { "label": "before the INSERT", "line": "insert into" }
+    }
+  ]
+}

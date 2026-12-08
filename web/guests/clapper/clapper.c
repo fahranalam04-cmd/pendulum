@@ -2,7 +2,7 @@
 // inside the engine. A bell clapper hangs from a carriage on a rail; slide
 // the carriage and reel the cord to swing the clapper into the bells. A
 // strike only rings if the clapper is moving fast enough, and quick strikes
-// in a row build a combo.
+// in a row build a combo (worth up to five points a strike).
 //
 // How it talks to the page (web/guests/README.md):
 //   - input: one byte of standard input per frame, read with a raw WASI
@@ -75,6 +75,7 @@ typedef struct {
   Bell bells[BELLS];
   Spark sparks[SPARKS];
   Ring rings[RINGS];
+  float trail_x, trail_y;  // where the clapper was last frame (Verlet's last position; the trail starts there)
 } Game;
 
 // The page reads these fields by offset (web/guests/guests.json); a change
@@ -86,6 +87,7 @@ _Static_assert(offsetof(Game, cord) == 40, "cord offset");
 _Static_assert(offsetof(Game, angle) == 44, "angle offset");
 _Static_assert(offsetof(Game, clapper_x) == 52, "clapper_x offset");
 _Static_assert(offsetof(Game, bells) == 64, "bells offset");
+_Static_assert(sizeof(Game) == 648, "the size guests.json gives for game");
 
 Game game;
 uint8_t screen[W * H];
@@ -232,7 +234,7 @@ __attribute__((noinline)) static void ring_bell(Bell* b) {
   b->hits += 1;
   game.combo = game.combo_timer ? game.combo + 1 : 1;
   game.combo_timer = 150;
-  game.score += game.combo;
+  game.score += game.combo < 5 ? game.combo : 5;
   if (game.combo > game.best_combo) game.best_combo = game.combo;
   for (int i = 0; i < RINGS; ++i)
     if (game.rings[i].age < 0) {
@@ -285,25 +287,39 @@ __attribute__((noinline)) static void update(uint32_t in) {
   if (game.carriage_x < 10) { game.carriage_x = 10; game.carriage_v = 0; }
   if (game.carriage_x > W - 11) { game.carriage_x = W - 11; game.carriage_v = 0; }
 
-  // The cord: reeling in speeds the swing up (angular momentum is kept).
-  const float old_cord = game.cord;
-  if (in & IN_REEL_IN) game.cord -= 70.0f * kDt;
-  if (in & IN_REEL_OUT) game.cord += 70.0f * kDt;
+  // The cord: reel in to swing faster, out to reach lower bells.
+  if (in & IN_REEL_IN) game.cord -= 60.0f * kDt;
+  if (in & IN_REEL_OUT) game.cord += 60.0f * kDt;
   game.cord = clampf(game.cord, 20.0f, 108.0f);
-  game.spin *= (old_cord * old_cord) / (game.cord * game.cord);
 
-  // The pendulum, with the carriage's acceleration as a force on the pivot.
-  const float alpha = -(kGravity / game.cord) * sine(game.angle) - (accel / game.cord) * cosine(game.angle)
-                      - 0.12f * game.spin;
-  game.spin += alpha * kDt;
-  game.spin = clampf(game.spin, -14.0f, 14.0f);
-  game.angle = wrap_pi(game.angle + game.spin * kDt);
-  const float nx = game.carriage_x + game.cord * sine(game.angle);
-  const float ny = RAIL_Y + game.cord * cosine(game.angle);
-  const float vx = (nx - game.clapper_x) / kDt, vy = (ny - game.clapper_y) / kDt;
+  // The clapper: Verlet integration (position and last position), then the
+  // cord pulls it back to its length from the carriage, then the walls of
+  // the case. Moving the carriage is what sets it swinging.
+  const float px = game.clapper_x, py = game.clapper_y;
+  float nx = px + (px - game.trail_x) * 0.997f;
+  float ny = py + (py - game.trail_y) * 0.997f + kGravity * kDt * kDt;
+  const float dx = nx - game.carriage_x, dy = ny - RAIL_Y;
+  const float d = root(dx * dx + dy * dy);
+  if (d > 0.001f) {
+    nx = game.carriage_x + dx * (game.cord / d);
+    ny = RAIL_Y + dy * (game.cord / d);
+  }
+  float lx = px, ly = py;  // the position the next step's velocity is measured from
+  if (nx < 4) { nx = 4; lx = nx + (nx - px) * 0.6f; }
+  if (nx > W - 5) { nx = W - 5; lx = nx + (nx - px) * 0.6f; }
+  if (ny < RAIL_Y + 4) { ny = RAIL_Y + 4; ly = ny + (ny - py) * 0.6f; }
+  if (ny > H - 5) { ny = H - 5; ly = ny + (ny - py) * 0.6f; }
+  const float vx = (nx - px) / kDt, vy = (ny - py) / kDt;
   game.speed = root(vx * vx + vy * vy);
+  game.trail_x = lx;
+  game.trail_y = ly;
   game.clapper_x = nx;
   game.clapper_y = ny;
+  // the cord's angle from vertical, for anyone watching (sin of it, times the length, is dx)
+  const float sx = (nx - game.carriage_x) / game.cord;
+  const float old_angle = game.angle;
+  game.angle = sx * (1.0f + sx * sx * (0.1667f + sx * sx * 0.075f));  // asin, enough for a display
+  game.spin = (game.angle - old_angle) / kDt;
 
   // Strikes: a bell only rings if the clapper is moving.
   if (game.combo_timer) --game.combo_timer;
@@ -340,7 +356,12 @@ __attribute__((noinline)) static void render(void) {
       plot((int)s->x, (int)s->y - 1, C_SPARK);
     }
   }
-  draw_disc(px, py, 3, C_TRAIL7);  // the trail: it fades one shade a frame
+  // the trail: a thick stroke from last frame's position; it fades one shade a frame
+  const int tx = (int)game.trail_x, ty = (int)game.trail_y;
+  for (int o = -1; o <= 1; ++o) {
+    draw_line(tx + o, ty, px + o, py, C_TRAIL7);
+    draw_line(tx, ty + o, px, py + o, C_TRAIL7);
+  }
   for (int i = 0; i < BELLS; ++i) draw_bell(&game.bells[i]);
   for (int i = 0; i < RINGS; ++i)
     if (game.rings[i].age >= 0) draw_circle((int)game.rings[i].x, (int)game.rings[i].y, 6 + game.rings[i].age, C_RING);
@@ -349,7 +370,7 @@ __attribute__((noinline)) static void render(void) {
     plot(cx + x, RAIL_Y - 1, C_CARRIAGE);
     plot(cx + x, RAIL_Y, C_CARRIAGE);
   }
-  draw_disc(px, py, 3, C_CLAPPER);
+  draw_disc(px, py, 4, C_CLAPPER);
   draw_number(W - 4, 1, game.score, C_TEXT);
   if (game.combo > 1) {
     draw_glyph(4, 1, 10, C_TEXT);
@@ -377,6 +398,8 @@ int main(void) {
   game.angle = 0.9f;
   game.clapper_x = game.carriage_x + game.cord * sine(game.angle);
   game.clapper_y = RAIL_Y + game.cord * cosine(game.angle);
+  game.trail_x = game.clapper_x;
+  game.trail_y = game.clapper_y;
   for (int i = 0; i < RINGS; ++i) game.rings[i].age = -1;
   for (int i = 0; i < BELLS; ++i) place_bell(&game.bells[i]);
   render();
