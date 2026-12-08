@@ -9,7 +9,7 @@
    "timetravel.json",
    "web.json"
   ],
-  "reports_sha256": "5df08b6903e8baf6db1502df861ee804bbbe24a3b928baeb269f97bbf9311073"
+  "reports_sha256": "d7cfa4e55c63af6bc1a6451de4269caab4d419a117cc85e80b733d5a61ffe756"
  },
  "facts": [
   {
@@ -55,8 +55,8 @@
    "tone": "caveat"
   },
   {
-   "value": "44",
-   "unit": "/ 44",
+   "value": "54",
+   "unit": "/ 54",
    "what": "checks of this browser build under Node against the native tool: state hashes reached backwards, the debugger's answers, a recording replayed natively.",
    "source": "reports/web.json checks[\"demo.wasm\"]",
    "tone": "zero"
