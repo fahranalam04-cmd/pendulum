@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pendulum: a debugger you can scrub like a video</title>
+<meta name="description" content="Pendulum is a WebAssembly runtime written from scratch in C++20 that records every instruction and runs backwards. Here it runs in your browser, compiled to WebAssembly: play a game, then drag time backwards.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0b1117">
+<link rel="icon" href="app/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="app/style.css">
+<link rel="modulepreload" href="app/main.mjs">
+</head>
+<body>
+<a class="skip" href="#stage">Skip to the program</a>
+
+<header class="masthead">
+  <a class="wordmark" href="#top" aria-label="Pendulum, top of the page">
+    <svg viewBox="0 0 40 40" aria-hidden="true" class="wordmark-mark">
+      <circle cx="20" cy="5" r="2.4" class="mark-pivot"/>
+      <g class="mark-swing"><line x1="20" y1="5" x2="20" y2="28" class="mark-rod"/><circle cx="20" cy="31" r="6" class="mark-bob"/></g>
+    </svg>
+    <span>Pendulum</span>
+  </a>
+  <nav class="topnav" aria-label="Sections">
+    <a href="#about">What is this</a>
+    <a href="#verified">Verified</a>
+    <a href="#share">Share</a>
+    <a href="lab/">Lab</a>
+    <a href="https://github.com/fahranalam04-cmd/pendulum" rel="noopener">Source</a>
+    <button class="theme-toggle" type="button" aria-label="Switch between light and dark" title="Light or dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+    </button>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <p class="kicker">A WebAssembly runtime that runs backwards</p>
+    <h1>A debugger you can <em>scrub</em> like a&nbsp;video.</h1>
+    <div class="hero-side">
+    <p class="lede">Pendulum is a WebAssembly runtime written from scratch in C++20. Below, it is itself compiled to WebAssembly and running a small game in your browser, recording every instruction. <strong>Grab the timeline and drag it backwards:</strong> the screen, memory, call stack and output un-run, exactly.</p>
+    <div class="picker" role="tablist" aria-label="Programs to run">
+      <!-- guest tabs, filled in by app/main.mjs -->
+    </div>
+    </div>
+  </section>
+
+  <section class="instrument" id="stage" aria-label="The program and its timeline">
+    <aside class="regulator" aria-label="Position in time">
+      <div class="odometer">
+        <span class="odo-label">step</span>
+        <output class="odo-value" id="step-readout" aria-live="off">0</output>
+        <span class="odo-sub" id="step-sub">of 0</span>
+      </div>
+      <svg class="clockwork" viewBox="0 0 200 330" aria-hidden="true">
+        <defs>
+          <radialGradient id="bobGrad" cx="38%" cy="32%" r="70%">
+            <stop offset="0" class="stop-hi"/><stop offset="0.55" class="stop-mid"/><stop offset="1" class="stop-lo"/>
+          </radialGradient>
+        </defs>
+        <g class="escape" transform="translate(100 46)">
+          <g class="escape-wheel" id="escape-wheel"></g>
+          <circle r="5" class="hub"/>
+        </g>
+        <g class="pendulum" id="pendulum" transform="rotate(0 100 70)">
+          <path class="anchor" d="M70 52 Q100 78 130 52 L126 49 Q100 70 74 49 Z"/>
+          <line x1="100" y1="70" x2="100" y2="262" class="rod"/>
+          <circle cx="100" cy="276" r="30" class="bob" fill="url(#bobGrad)"/>
+          <circle cx="100" cy="276" r="21" class="bob-ring"/>
+          <text x="100" y="281" class="bob-text" id="bob-text">LIVE</text>
+        </g>
+        <circle cx="100" cy="70" r="5.5" class="pivot"/>
+      </svg>
+      <div class="mode" id="mode" data-mode="loading"><span class="mode-dot"></span><span id="mode-text">Winding up</span></div>
+    </aside>
+
+    <div class="stage">
+      <div class="bezel" id="bezel">
+        <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+        <div class="screen-wrap" id="screen-wrap">
+          <canvas id="screen" width="192" height="128" aria-label="The guest program's screen. Click a pixel to find the instruction that drew it."></canvas>
+          <canvas id="bars" width="640" height="320" hidden aria-label="The array being sorted, read from the program's memory. Click a bar to find the instruction that wrote it."></canvas>
+          <div id="console" class="console" hidden role="log" aria-label="The program's standard output as of this step"></div>
+          <div class="rewind-fx" aria-hidden="true"><i></i><i></i><i></i><span class="rewind-badge">&#9664;&#9664; rewinding</span></div>
+          <div class="loading" id="loading" role="status">
+            <div class="loading-swing"><i></i></div>
+            <p id="loading-text">Loading the engine</p>
+            <div class="loading-bar"><i id="loading-bar"></i></div>
+          </div>
+          <div class="callout" id="callout" hidden role="status"></div>
+        </div>
+        <div class="pad" id="pad" aria-label="Game controls">
+          <button type="button" data-in="1" aria-label="Carriage left">&#9664;</button>
+          <button type="button" data-in="4" aria-label="Reel in">&#9650;</button>
+          <button type="button" data-in="8" aria-label="Reel out">&#9660;</button>
+          <button type="button" data-in="2" aria-label="Carriage right">&#9654;</button>
+        </div>
+      </div>
+      <p class="stage-hint" id="stage-hint"></p>
+    </div>
+
+    <aside class="inspector" aria-label="Call stack, locals and instructions">
+      <div class="panel-title"><span>Call stack</span><span class="dim" id="depth"></span></div>
+      <ol class="stack" id="stack"></ol>
+      <div class="panel-title"><span>Locals</span><span class="dim" id="locals-of"></span></div>
+      <div class="locals" id="locals"></div>
+      <div class="panel-title"><span>Instructions</span>
+        <span class="step-buttons">
+          <button type="button" id="ins-back" title="One instruction back (Shift+Left)" aria-label="One instruction back">&#8630;</button>
+          <button type="button" id="ins-out-back" title="Back to the call that entered this function" aria-label="Back out of this function">&#8624;</button>
+          <button type="button" id="ins-out" title="Run until this function returns" aria-label="Out of this function">&#8625;</button>
+          <button type="button" id="ins-fwd" title="One instruction forward (Shift+Right)" aria-label="One instruction forward">&#8631;</button>
+        </span>
+      </div>
+      <div class="tape" id="tape" aria-label="Instructions around the current one"><div class="tape-lens"></div><ol id="tape-list"></ol></div>
+    </aside>
+
+    <div class="transport">
+      <div class="controls" role="group" aria-label="Playback">
+        <button type="button" class="ctl" id="to-start" title="To the start (Home)" aria-label="To the start"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+        <button type="button" class="ctl" id="play-back" title="Play backwards (R)" aria-label="Play backwards"><svg viewBox="0 0 24 24"><path d="M12 5 3 12l9 7zM21 5l-9 7 9 7z"/></svg></button>
+        <button type="button" class="ctl" id="step-back" title="Step back (Left)" aria-label="Step back"><svg viewBox="0 0 24 24"><path d="M7 5v14M18 5 9 12l9 7z"/></svg></button>
+        <button type="button" class="ctl big" id="play" title="Play or pause (Space)" aria-label="Play"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 4v16l13-8z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button>
+        <button type="button" class="ctl" id="step-fwd" title="Step forward (Right)" aria-label="Step forward"><svg viewBox="0 0 24 24"><path d="M17 5v14M6 5l9 7-9 7z"/></svg></button>
+        <button type="button" class="ctl" id="to-end" title="To the present (End)" aria-label="To the present"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+        <label class="speed" title="Playback speed"><span>speed</span>
+          <select id="speed" aria-label="Playback speed"><option value="0.25">&frac14;&times;</option><option value="0.5">&frac12;&times;</option><option value="1" selected>1&times;</option><option value="2">2&times;</option><option value="4">4&times;</option></select>
+        </label>
+        <button type="button" class="fork" id="fork" hidden title="Forget the recorded future and play on from here">Take a different path from here</button>
+      </div>
+      <div class="timeline-wrap">
+        <canvas id="timeline" class="timeline" tabindex="0" role="slider" aria-label="Timeline: the step the program is at" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+        <div class="drag-hint" id="drag-hint" aria-hidden="true"><span class="hint-arrow">&larr;</span> drag me backwards</div>
+      </div>
+      <p class="keys" aria-label="Keyboard">
+        <kbd>Space</kbd> play/pause <kbd>&larr;</kbd><kbd>&rarr;</kbd> step (a frame in the game) <kbd>Shift</kbd>+<kbd>&larr;</kbd><kbd>&rarr;</kbd> one instruction <kbd>R</kbd> play backwards <span class="game-keys">while the game plays live: <kbd>&larr;</kbd><kbd>&rarr;</kbd> slide <kbd>&uarr;</kbd><kbd>&darr;</kbd> reel</span>
+      </p>
+    </div>
+  </section>
+
+  <section class="memory" aria-labelledby="memory-title">
+    <div class="memory-head">
+      <h2 id="memory-title">Memory, as a living texture</h2>
+      <p>Every square is a 4 KiB page of the program's linear memory. <span class="sw sw-ever"></span> written at some point up to this step, <span class="sw sw-recent"></span> written in the last few checkpoint intervals. Click a page to zoom to its bytes; click a byte to ask who wrote it.</p>
+    </div>
+    <div class="memory-grid">
+      <div class="heat-wrap">
+        <canvas id="heat" class="heat" aria-label="Memory pages written up to this step. Click a page to see its bytes."></canvas>
+        <p class="heat-info" id="heat-info"></p>
+      </div>
+      <div class="bytes-wrap">
+        <div class="panel-title"><span id="bytes-title">Bytes</span><button type="button" class="link" id="bytes-close" hidden>back to pages</button></div>
+        <canvas id="bytes" class="bytes" width="512" height="512" aria-label="The bytes of one page. Click a byte to find the instruction that wrote it."></canvas>
+        <p class="bytes-info" id="bytes-info">Pick a page on the left.</p>
+      </div>
+      <div class="watch-wrap">
+        <div class="panel-title"><span>Variables</span><span class="dim">click to ask who wrote it</span></div>
+        <ul class="watch" id="watch"></ul>
+        <div class="whowrote" id="whowrote" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="about" id="about" aria-labelledby="about-title">
+    <h2 id="about-title">What is this</h2>
+    <div class="about-cols">
+      <div>
+        <p><strong>Pendulum</strong> is a WebAssembly runtime written from scratch in C++20: a decoder, a validator, a reference interpreter, a faster interpreter that is checked against it step for step, WASI preview 1, and time travel. While a program runs, every answer the host gives it (input, clock, file reads) goes into a log, and a checkpoint of the whole state is taken every so many instructions. Going back to any step is "restore the nearest checkpoint before it, replay forward from the log".</p>
+        <p>This page runs <strong>the same engine sources as the native binary</strong>, compiled with Emscripten 7.0.1, in a Web Worker so the page stays smooth. Nothing here is a simulation of a debugger: the timeline, the call stack, the memory map and "who wrote this?" are the engine's own answers. A recording you make here replays in the native command-line tool.</p>
+        <p class="built">Built by its owner directing AI coding agents; the code was not typed by hand. What stands behind it is outside verification: the official WebAssembly spec suites and the WASI test suite at pinned commits, real unmodified programs compared byte for byte with wasmtime, and differential fuzzing against wasmtime.</p>
+        <p><a href="https://github.com/fahranalam04-cmd/pendulum#readme" rel="noopener">README</a> &middot; <a href="https://github.com/fahranalam04-cmd/pendulum/blob/main/docs/DESIGN.md" rel="noopener">Design</a> &middot; <a href="https://github.com/fahranalam04-cmd/pendulum/blob/main/web/API.md" rel="noopener">Browser API</a> &middot; <a href="lab/">Lab: load any WASI program</a></p>
+      </div>
+      <ol class="how" aria-label="How going back works">
+        <li><b>Record.</b> Host answers into a log; dirty 4 KiB pages copied into a checkpoint every interval.</li>
+        <li><b>Rewind.</b> Restore the newest checkpoint at or before the target step.</li>
+        <li><b>Replay.</b> Run forward to the target, answering host calls from the log. Same steps, same state.</li>
+        <li><b>Who wrote this?</b> Skip every interval whose checkpoint never touched the page; replay only the ones that did.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="verified" id="verified" aria-labelledby="verified-title">
+    <h2 id="verified-title">Verified, not claimed</h2>
+    <p class="section-lede">Read from the repository's report files when this page was built (<code>scripts/site_facts.py</code>, checked in CI with <code>--check</code>).</p>
+    <div class="facts" id="facts"></div>
+    <h3>Limits</h3>
+    <ul class="limits" id="limits">
+      <li>Browser speed has not been measured. Natively, the fast engine is slower than wasm3 and wasmi (geometric means in the README); in a browser it runs inside a WebAssembly build of itself, so expect it to be slower still.</li>
+      <li>The host is not rewound: going back changes the program's state, not the virtual file system. Output as of a step is filtered from what was captured.</li>
+      <li>A recording loaded from a file or a link replays its output from the log, so the output panel stays empty for it.</li>
+      <li>With a pre-opened directory, state hashes differ between the browser and the native tool (directory metadata of the two file systems); none of the programs on this page opens a directory.</li>
+      <li>"Take a different path" reloads the program and replays from step 0, so its cost grows with how far into the run you are.</li>
+      <li>Checkpoint memory is bounded (64 MiB); past it, older checkpoints are thinned and stepping back far into a long run gets slower. A game session stops recording after three minutes.</li>
+      <li>The memory map is at checkpoint resolution, an upper bound; "who wrote this?" is exact to the instruction.</li>
+    </ul>
+  </section>
+
+  <section class="share" id="share" aria-labelledby="share-title">
+    <h2 id="share-title">Take it with you</h2>
+    <div class="share-cols">
+      <div class="share-card">
+        <h3>A link to this moment</h3>
+        <p>Reopens this program at this step. For the game the recording rides along in the link (compressed), so it only fits while the run is short.</p>
+        <button type="button" class="btn" id="make-link">Copy a link to step <span id="link-step">0</span></button>
+        <p class="share-out" id="link-out" role="status"></p>
+      </div>
+      <div class="share-card">
+        <h3>The recording, for the native tool</h3>
+        <p>Every host answer the program got, in the command-line tool's format. It replays natively to the same step and state hash:</p>
+        <pre class="cli" id="cli-cmd">pendulum run --replay recording.pnlog program.wasm</pre>
+        <div class="share-buttons">
+          <button type="button" class="btn" id="export-rec">Download the recording</button>
+          <a class="btn ghost" id="get-wasm" href="guests/clapper/clapper.wasm" download>Download the program</a>
+          <label class="btn ghost" for="import-rec">Open a recording&hellip;</label>
+          <input type="file" id="import-rec" accept=".pnlog,.log,application/octet-stream" hidden>
+        </div>
+        <p class="share-out" id="rec-out" role="status"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Pendulum &middot; MIT licence &middot; the engine, Emscripten's runtime and the guests' licences are listed in <a href="https://github.com/fahranalam04-cmd/pendulum/blob/main/THIRD_PARTY.md" rel="noopener">THIRD_PARTY.md</a> &middot; <span id="build-note"></span></p>
+</footer>
+
+<noscript><p class="noscript">This page runs the engine with JavaScript and WebAssembly; both are needed.</p></noscript>
+<script type="module" src="app/main.mjs"></script>
+</body>
+</html>
