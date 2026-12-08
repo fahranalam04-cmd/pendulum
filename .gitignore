@@ -18,3 +18,6 @@ __pycache__/
 *.swp
 # the browser build (scripts/build_web.sh)
 /web/dist/
+/web/guests/sqlite/*.wasm
+# the assembled site (scripts/build_site.sh)
+/_site/
