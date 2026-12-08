@@ -538,7 +538,7 @@ button.link { background: none; border: 0; color: var(--brass); cursor: pointer;
 .share-card { border-radius: var(--radius); border: 1px solid var(--edge); background: var(--panel); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
 .share-card h3 { margin-top: 0; }
 .share-card p { color: var(--ink-2); }
-.cli { margin: 10px 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-deep); color: var(--ink); font: 500 13px/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; border: 1px solid var(--edge); }
+.cli { margin: 10px 0; padding: 12px 14px; border-radius: 10px; background: var(--bg-deep); color: var(--ink); font: 500 13px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--edge); }
 .cli-note { margin: -2px 0 12px; color: var(--dim); font-size: 13.5px; }
 .share-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
 .btn {
