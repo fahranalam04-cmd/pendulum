@@ -94,6 +94,7 @@ add_library(pendulum STATIC
   src/debug/session.cpp
   src/wasi/hostfs_win.cpp
   src/wasi/hostfs_posix.cpp
+  src/wasi/hostfs_names.cpp
   src/wasi/wasi.cpp
 )
 target_include_directories(pendulum PUBLIC src)
@@ -152,8 +153,11 @@ if(EMSCRIPTEN)
   # The command-line tools run under Node with the real file system, so the
   # harnesses drive the WebAssembly build exactly as they drive the native
   # one (node build-wasm/pendulum.js run ...).
+  # src/wasi/noderawfs.cpp tells the WASI layer when that file system is a
+  # Windows one, so that Windows' path rules apply to guest paths.
   foreach(t pendulum-cli pendulum-spectest pendulum-fuzz-run pendulum-ttcheck)
     target_link_options(${t} PRIVATE -sNODERAWFS=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=node)
+    target_sources(${t} PRIVATE src/wasi/noderawfs.cpp)
   endforeach()
   add_subdirectory(web)
 endif()

@@ -146,4 +146,8 @@ char separator();
 // device names, control characters and trailing dots or spaces.
 bool unsafe_component(const std::string& component);
 
+// The Windows rules behind unsafe_component, on every platform (the POSIX
+// backend applies them too when it runs under Node on Windows).
+bool windows_unsafe_component(const std::string& component);
+
 }  // namespace pendulum::hostfs

@@ -278,11 +278,35 @@ Errno make_hard_link(const std::string& existing, const std::string& path) {
 }
 
 bool canonical_directory(const std::string& given, std::string& out) {
-  char* resolved = ::realpath(given.c_str(), nullptr);
-  if (!resolved) return false;
-  out = resolved;
-  std::free(resolved);
   struct stat st;
+  char* resolved = ::realpath(given.c_str(), nullptr);
+  if (resolved) {
+    out = resolved;
+    std::free(resolved);
+  }
+#if defined(__EMSCRIPTEN__)
+  // Under Node on Windows with NODERAWFS, Emscripten's realpath() does not
+  // understand drive letters: "C:/x" fails with ENOENT, a relative path
+  // comes back half in backslashes, and "/tmp" (which Node takes to be
+  // C:\tmp) fails too, although stat() and open() handle all of them. Node
+  // resolves such paths itself, so take the path as given, made absolute,
+  // when realpath() fails or gives something that is not a directory.
+  // (A symbolic link in the pre-open's own path is then left in it; that
+  // is harmless, since guest paths are resolved below the root.)
+  if (!resolved || ::stat(out.c_str(), &st) != 0) {
+    out = given;
+    const bool absolute = !out.empty() && (out[0] == '/' || out[0] == '\\' || (out.size() >= 2 && out[1] == ':'));
+    if (!absolute) {
+      char cwd[PATH_MAX];
+      if (!::getcwd(cwd, sizeof cwd)) return false;
+      out = std::string(cwd) + "/" + out;
+    }
+    // No trailing separator ("C:/" becomes "C:"), as the joining code expects.
+    while (out.size() > 1 && (out.back() == '/' || out.back() == '\\')) out.pop_back();
+  }
+#else
+  if (!resolved) return false;
+#endif
   if (::stat(out.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) return false;
   if (out == "/") out.clear();  // so that joining adds exactly one separator
   return true;
@@ -290,7 +314,18 @@ bool canonical_directory(const std::string& given, std::string& out) {
 
 char separator() { return '/'; }
 
+#if defined(__EMSCRIPTEN__)
+// Overridden by src/wasi/noderawfs.cpp in the builds that run under Node
+// with the real file system; the browser build keeps this default.
+extern "C" __attribute__((weak)) int pendulum_host_paths_are_windows() { return 0; }
+#endif
+
 bool unsafe_component(const std::string& c) {
+#if defined(__EMSCRIPTEN__)
+  // Under Node on Windows the "POSIX" calls reach the Win32 API through
+  // Node, which reads backslashes, drives and device names as Win32 does.
+  if (pendulum_host_paths_are_windows()) return windows_unsafe_component(c);
+#endif
   // On POSIX only the separator and NUL are special, and the resolver has
   // already split on '/' and rejected NUL.
   return c.empty() || c.find('/') != std::string::npos;
