@@ -1,0 +1,44 @@
+{
+ "what": "The browser build (web/dist/pendulum-web.mjs) checked under Node by web/test/node_check.mjs: step counts and state hashes reached by going backwards, compared with the native tool; for the demo program also the debugger answers of tests/debugger/watch.expected and a recording replayed natively.",
+ "checks": {
+  "demo.wasm": {
+   "checks": 44,
+   "failed": 0,
+   "failed_checks": [],
+   "compared_against": "the native tool, run live",
+   "steps": 936,
+   "hash_every": 50,
+   "state_hashes_compared": 19,
+   "meta": {
+    "date": "2026-12-08T06:01:21.104Z",
+    "node": "v24.19.0",
+    "platform": "win32 10.0.19045",
+    "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "git_commit": "6c15b971aa4d7866a876055ed4e7ff8a6e6b8bc6",
+    "git_dirty": false,
+    "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json",
+    "timing": "none: this is a correctness check, nothing in it is timed"
+   }
+  },
+  "sqlite3.wasm :memory: pragma temp_store=memory; create table t(a,b); insert into t select value, value*7 % 1000 from generate_series(1,200000); create index i on t(b); select count(*), sum(a) from t where b < 100;": {
+   "checks": 3,
+   "failed": 0,
+   "failed_checks": [],
+   "compared_against": "the native tool, run live",
+   "steps": 2230661879,
+   "native_steps": 2230661879,
+   "hash_every": 10000000,
+   "state_hashes_compared": 224,
+   "meta": {
+    "date": "2026-12-08T06:02:05.278Z",
+    "node": "v24.19.0",
+    "platform": "win32 10.0.19045",
+    "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "git_commit": "6c15b971aa4d7866a876055ed4e7ff8a6e6b8bc6",
+    "git_dirty": false,
+    "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json --program $PENDULUM_DATA/realprog/sqlite/sqlite3.wasm --every 10000000 -- :memory: pragma temp_store=memory; create table t(a,b); insert into t select value, value*7 % 1000 from generate_series(1,200000); create index i on t(b); select count(*), sum(a) from t where b < 100;",
+    "timing": "none: this is a correctness check, nothing in it is timed"
+   }
+  }
+ }
+}
