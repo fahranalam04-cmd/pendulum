@@ -18,6 +18,9 @@ Usage:
   python scripts/conformance.py --runner build/pendulum-spectest[.exe]
   python scripts/conformance.py --count-only
   python scripts/conformance.py --runner ... --tier wg-2.0 --no-report
+  python scripts/conformance.py --runner build-web/pendulum-spectest.js --engine fast --label wasm-node:fast
+      (the WebAssembly build, under Node: a runner ending in .js is started
+      with $NODE, else `node`; --label names its entry in the report)
 
 Environment:
   PENDULUM_DATA  where the fetched suites and converted JSON live
@@ -55,6 +58,14 @@ def data_dir() -> pathlib.Path:
 
 def run(cmd, **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def runner_command(runner: str) -> list[str]:
+    """How to start the runner: directly, or under Node for the WebAssembly
+    build of it (a .js file produced by Emscripten)."""
+    if runner.endswith(".js"):
+        return [os.environ.get("NODE", "node"), runner]
+    return [runner]
 
 
 def tool_version(cmd) -> str:
@@ -195,7 +206,7 @@ def run_file(runner: str, features: str, json_path: pathlib.Path, n_cmds: int,
     steps = None
     note = ""
     try:
-        r = subprocess.run([runner, "--features", features, *extra, str(json_path)],
+        r = subprocess.run([*runner_command(runner), "--features", features, *extra, str(json_path)],
                            capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=PER_FILE_TIMEOUT_S)
         out, rc = r.stdout, r.returncode
@@ -346,6 +357,7 @@ def main() -> int:
                     help="engine to run (passed to the runner as --engine) and the name of its "
                          "entry in the report. For any engine but the reference engine, every "
                          "file's step count is compared with the reference entry of the report.")
+    ap.add_argument("--label", help="name of this run's entry in the report (default: the engine's name)")
     ap.add_argument("--expect-step-mismatch", action="store_true",
                     help="negative control for the step comparison: succeed only if every "
                          "command passes and yet a step count differs from the reference engine's")
@@ -385,7 +397,7 @@ def main() -> int:
     # The step oracle: an engine other than the reference engine must take
     # exactly the reference engine's number of steps on every file.
     step_mismatches = 0
-    if args.engine != "reference":
+    if args.engine != "reference" or args.label:
         report_path = pathlib.Path(args.report)
         reference = {}
         if report_path.exists():
@@ -453,7 +465,7 @@ def main() -> int:
         if report_path.exists():
             report = json.loads(report_path.read_text(encoding="utf-8"))
         report.setdefault("engines", {})
-        entry = report["engines"].setdefault(args.engine, {})
+        entry = report["engines"].setdefault(args.label or args.engine, {})
         entry["meta"] = {
             "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "machine": platform.machine(),
@@ -461,7 +473,7 @@ def main() -> int:
             "os": platform.platform(),
             "python": platform.python_version(),
             "wasm_tools": tool_version(["wasm-tools", "--version"]),
-            "runner": tool_version([args.runner, "--version"]),
+            "runner": tool_version([*runner_command(args.runner), "--version"]),
             "git_commit": commit,
             "git_dirty": dirty,
             "command": "python " + " ".join(
