@@ -54,6 +54,7 @@
       "tag": "real software",
       "blurb": "The real SQLite shell, 2 MB of WebAssembly, running a short session in memory. Rewind past the INSERT and watch the table un-fill.",
       "wasm": "guests/sqlite/sqlite3.wasm",
+      "sha256": "849aff24d3dd79d0553c5ebaf2dfdf17cfde3af32094d71472ca6b915fad26f1",
       "source": "the official amalgamation (conformance/real_programs/programs.json)",
       "args": [
         "sqlite3.wasm", "-echo", "-box", ":memory:",

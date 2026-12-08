@@ -1,0 +1,84 @@
+name: pages
+
+# Builds the browser page (web/index.html; scripts/build_site.sh) and
+# publishes it with GitHub Pages: the engine compiled with Emscripten 7.0.1,
+# the committed guests, and SQLite built from the pinned amalgamation with
+# wasi-sdk 34. Deploys only from a public repository.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PENDULUM_DATA: ${{ github.workspace }}/.data
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.1
+          actions-cache-folder: emsdk-cache
+      - name: Cache wasi-sdk and the SQLite download
+        uses: actions/cache@v4
+        with:
+          path: |
+            .wasi-sdk
+            .data/dl
+          key: pages-wasi-sdk-34-${{ hashFiles('conformance/real_programs/programs.json') }}
+      - name: wasi-sdk 34
+        run: |
+          if [ ! -x .wasi-sdk/bin/clang ]; then
+            mkdir -p .wasi-sdk
+            curl -sSfL -o wasi-sdk.tar.gz \
+              https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
+            sha256sum wasi-sdk.tar.gz
+            tar -xzf wasi-sdk.tar.gz -C .wasi-sdk --strip-components=1
+            rm wasi-sdk.tar.gz
+          fi
+          .wasi-sdk/bin/clang --version | head -1
+          echo "WASI_SDK_PATH=$PWD/.wasi-sdk" >> "$GITHUB_ENV"
+      - name: Engine for the browser
+        run: bash scripts/build_web.sh --jobs 4
+      # The committed guests are what the page serves; a rebuild that differs
+      # here (another host's wasi-sdk) is reported, not used.
+      - name: Guests
+        run: |
+          python3 web/guests/build.py --check || echo "::warning::a fresh build of the small guests differs from the committed files"
+          out="$(python3 web/guests/build.py --sqlite-only)"
+          echo "$out"
+          if echo "$out" | grep -q DIFFERS; then
+            echo "::warning::sqlite3.wasm differs from the binary pinned in web/guests/guests.json"
+          fi
+      - name: Assemble the site
+        run: bash scripts/build_site.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,6 +6,11 @@
                                         compare with the committed files
   python web/guests/build.py --sqlite   also put SQLite 3.54.1 at
                                         web/guests/sqlite/sqlite3.wasm (not committed)
+  python web/guests/build.py --sqlite-only   only that
+
+The SQLite binary's SHA-256 is pinned in web/guests/guests.json ("sha256", the
+file the browser end-to-end check ran against); a build that differs is
+reported, and --strict makes that an error.
 
 Needs wasi-sdk 34: WASI_SDK_PATH set to its root. The two small guests are
 committed (each a few kilobytes) so that the page works from a checkout; SQLite
@@ -16,6 +21,7 @@ scripts/fetch_real_programs.py already built it there.
 """
 import argparse
 import filecmp
+import json
 import os
 import pathlib
 import shutil
@@ -80,6 +86,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="compare a fresh build with the committed files")
     ap.add_argument("--sqlite", action="store_true", help="also build or copy SQLite")
+    ap.add_argument("--sqlite-only", action="store_true", help="build or copy SQLite only")
+    ap.add_argument("--strict", action="store_true", help="fail if SQLite differs from the pinned SHA-256")
     a = ap.parse_args()
     cc = clang()
     if a.check:
@@ -93,12 +101,21 @@ def main() -> None:
                 if not same:
                     bad.append(name)
             sys.exit(1 if bad else 0)
-    for name in GUESTS:
-        out = build_guest(name, HERE / name, cc)
-        print(f"{out.relative_to(REPO).as_posix()}: {out.stat().st_size} bytes")
-    if a.sqlite:
+    if not a.sqlite_only:
+        for name in GUESTS:
+            out = build_guest(name, HERE / name, cc)
+            print(f"{out.relative_to(REPO).as_posix()}: {out.stat().st_size} bytes")
+    if a.sqlite or a.sqlite_only:
         out = build_sqlite(cc)
         print(f"{out.relative_to(REPO).as_posix()}: {out.stat().st_size} bytes")
+        pinned = next(g for g in json.loads((HERE / "guests.json").read_text())["guests"] if g["id"] == "sqlite").get("sha256")
+        got = realprog.sha256(out)
+        if got == pinned:
+            print("sqlite3.wasm: SHA-256 matches the pinned binary")
+        else:
+            print(f"sqlite3.wasm: SHA-256 {got} DIFFERS from the pinned {pinned}: step counts, hashes and links on the page describe the pinned binary")
+            if a.strict:
+                sys.exit(1)
 
 
 if __name__ == "__main__":

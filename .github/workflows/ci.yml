@@ -40,6 +40,8 @@ jobs:
         run: cmake --build build -j4
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure
+      - name: The page's facts match the reports
+        run: python3 scripts/site_facts.py --check
       - name: Conformance (Tier A wg-2.0, Tier B wg-3.0)
         run: python3 scripts/conformance.py --runner build/pendulum-spectest --report ci-conformance.json
       # The fast engine must pass the same suites and take exactly the
