@@ -642,7 +642,8 @@ POSIX backend's rules, and the backend reaches the Win32 API through Node,
 where those names mean something else. So the browser build's tools could
 reach a device name on Windows. Under Node on Windows the POSIX backend now
 applies the Windows rules for names (`hostfs_names.cpp`, switched on by
-`src/wasi/noderawfs.cpp`): 99 of 99 tests, 64,001 checks. The failures had
+`src/wasi/noderawfs.cpp`): 99 of 99 tests, 64,001 checks (100 and 64,016
+once the next change added its test). The failures had
 been put down to "a mismatch with Windows paths, not diagnosed". The
 diagnosis found a real hole that the broken pre-open had been hiding.
 

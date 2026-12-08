@@ -583,7 +583,10 @@ What shows that it is the same engine:
   link count through again makes the check fail (4 checks), and so does
   one that leaves host writes out of the recording. Only live
   `--deterministic` runs changed; the recording format did not, and
-  recordings made before still replay.
+  recordings made before still replay against the same module. The page's
+  three guest files did change (their build-host sections were removed),
+  so a recording of an old guest file is refused as made from a different
+  module.
 - **The page, in a real browser** [32] (`scripts/web-e2e.sh`, headless
   Chromium, the site served under `/pendulum/` as on GitHub Pages): 53 of
   53 checks over its three programs. For each, state hashes at 8 steps taken
@@ -613,8 +616,9 @@ An untimed run under Node during development is not a measurement and is
 not quoted. Which dispatch form is fastest under Emscripten is therefore
 also not known; all of them are correct.
 
-The unit tests compiled to WebAssembly pass under Node on Windows, 99 of
-99 with 64,001 checks. Until this round 5 of them failed with a bad
+The unit tests compiled to WebAssembly pass under Node on Windows: at
+`7c1ffc1`, `100 tests, 64016 checks, 0 failed tests`. Until this round 5
+of 99 failed with a bad
 descriptor on the pre-opened directory, and finding why closed a sandbox
 hole: Windows device names reached Win32 through Node (build log, after
 milestone 5). On Linux they had passed all along: the CI job started by
