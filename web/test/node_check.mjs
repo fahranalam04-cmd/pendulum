@@ -266,7 +266,7 @@ function writeReport() {
       platform: `${os.platform()} ${os.release()}`,
       cpu_name: os.cpus()[0]?.model ?? null,
       git_commit: git('rev-parse', 'HEAD'),
-      git_dirty: git('status', '--porcelain') ? true : false,
+      git_dirty: git('status', '--porcelain', '--', '.', ':(exclude)reports') ? true : false,  // as scripts/bench.py
       command: 'node ' + process.argv.slice(1).map((a) => (path.isAbsolute(a) || /^[A-Za-z]:[\\/]/.test(a) ? publicPath(a) : a)).join(' '),
       timing: 'none: this is a correctness check, nothing in it is timed',
     },
