@@ -22,6 +22,12 @@ struct Observability {
   std::uint64_t min_zeros_of_opposite_sign = 0;  // likewise
   std::uint64_t br_table_executed = 0;
   std::uint64_t br_table_index_out_of_range = 0;  // likewise (with at least two entries)
+  // Exceptions caught anywhere, and landings in catch_all / catch_all_ref
+  // handlers for a tag that carries values: the only landings where the
+  // planted catch_all bug changes the stack.
+  std::uint64_t exceptions_caught = 0;
+  std::uint64_t catch_all_with_payload = 0;
+  std::uint64_t catch_all_ref_with_payload = 0;
 };
 extern Observability observed;
 
@@ -51,6 +57,12 @@ extern bool host_writes_not_logged;
 // When an old checkpoint is thinned out, the pages only it held are thrown
 // away instead of being folded into its successor.
 extern bool thinning_drops_pages;
+// Landing in a catch_all or catch_all_ref handler pushes the exception's
+// values as well, as if the clause had named the tag. This is the real bug
+// found in milestone 4 (docs/BUILD_LOG.md), put back for the exception-aware
+// fuzz generator to find. The reference engine's own results stay right; the
+// stack is one payload higher than the validator's heights say.
+extern bool catch_all_receives_values;
 #else
 inline constexpr bool min_ignores_zero_sign = false;
 inline constexpr bool load16_s_zero_extends = false;
@@ -60,6 +72,7 @@ inline constexpr bool fast_fused_branch_steps = false;
 inline constexpr bool dirty_page_not_tracked = false;
 inline constexpr bool host_writes_not_logged = false;
 inline constexpr bool thinning_drops_pages = false;
+inline constexpr bool catch_all_receives_values = false;
 #endif
 
 // Switches a planted bug on by name. Returns false if the name is unknown or

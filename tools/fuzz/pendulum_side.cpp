@@ -52,8 +52,12 @@ std::string format(const Value& v) {
     case ValType::F32: return fuzz::fmt_f32(v.as_i32());
     case ValType::F64: return fuzz::fmt_f64(v.as_i64());
     case ValType::V128: return fuzz::fmt_v128(v.as_v128().bytes);
-    default: return fuzz::fmt_ref(v.type.heap == kHeapFunc ? "funcref" : v.type.heap == kHeapExtern ? "externref" : "ref",
-                                  v.is_null_ref());
+    default:
+      return fuzz::fmt_ref(v.type.heap == kHeapFunc     ? "funcref"
+                           : v.type.heap == kHeapExtern ? "externref"
+                           : v.type.heap == kHeapExn    ? "exnref"
+                                                        : "ref",
+                           v.is_null_ref());
   }
 }
 
@@ -202,13 +206,17 @@ int main(int argc, char** argv) {
 #if defined(PENDULUM_PLANTED_BUGS)
   // A comment line (not compared): how often this module's execution was in
   // a situation where each planted bug would have changed a result.
-  std::printf("# observable load16_s %llu/%llu min %llu/%llu br_table %llu/%llu\n",
+  std::printf("# observable load16_s %llu/%llu min %llu/%llu br_table %llu/%llu"
+              " catch_all %llu catch_all_ref %llu caught %llu\n",
               static_cast<unsigned long long>(planted::observed.load16_s_top_bit_set),
               static_cast<unsigned long long>(planted::observed.load16_s_executed),
               static_cast<unsigned long long>(planted::observed.min_zeros_of_opposite_sign),
               static_cast<unsigned long long>(planted::observed.min_executed),
               static_cast<unsigned long long>(planted::observed.br_table_index_out_of_range),
-              static_cast<unsigned long long>(planted::observed.br_table_executed));
+              static_cast<unsigned long long>(planted::observed.br_table_executed),
+              static_cast<unsigned long long>(planted::observed.catch_all_with_payload),
+              static_cast<unsigned long long>(planted::observed.catch_all_ref_with_payload),
+              static_cast<unsigned long long>(planted::observed.exceptions_caught));
 #endif
   std::printf("done\n");
   return 0;

@@ -156,7 +156,13 @@ REVISION_3_FLAGS = ["--fuel", "10000"]
 # a bug in how a loaded value is extended (the planted i32.load16_s bug) is
 # invisible however many modules run; reports/fuzz_observability.json has the
 # measurement for both revisions.
-GENERATOR_REVISION = 4
+# Generator revision 5 switches on the exception-handling proposal (throw,
+# throw_ref, try_table with every kind of catch clause, tags, exnref). Until
+# then the generator produced no exception handling at all, which is how a
+# real bug in landing at catch_all survived until milestone 4 (docs/BUILD_LOG.md).
+# Everything else is revision 4's.
+REVISION_5_FLAGS = {"--exceptions-enabled": "true"}
+GENERATOR_REVISION = 5
 FILL_BYTES = 65536
 
 
@@ -249,6 +255,9 @@ def smith_flags_for_seed(seed: int, revision: int | None = None) -> list[str]:
         flags += REVISION_2_FLAGS
     if revision >= 3:
         flags += REVISION_3_FLAGS
+    if revision >= 5:
+        for name, value in REVISION_5_FLAGS.items():
+            flags[flags.index(name) + 1] = value
     return flags
 
 
@@ -501,9 +510,10 @@ def main() -> int:
                          "module is also run on the reference engine and the two transcripts must be "
                          "identical, step counts included.")
     ap.add_argument("--stop-at-first-divergence", action="store_true")
-    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3, 4],
+    ap.add_argument("--generator-revision", type=int, default=GENERATOR_REVISION, choices=[1, 2, 3, 4, 5],
                     help="1: the first campaign; 2: memory and table growth bounded; "
-                         "3 (default): also a larger termination counter")
+                         "3: also a larger termination counter; 4: memory filled with seed-derived bytes; "
+                         "5 (default): also exception handling")
     ap.add_argument("--report", default=str(REPO / "reports" / "fuzz.json"))
     ap.add_argument("--no-report", action="store_true")
     args = ap.parse_args()
@@ -534,7 +544,9 @@ def main() -> int:
             "git_dirty": dirty,
             "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
             "generator_revision": args.generator_revision,
-            "smith_flags": SMITH_FLAGS + ["--disallow-traps", "<true for odd seeds, false for even>"]
+            "smith_flags": [f if not (args.generator_revision >= 5 and i > 0 and SMITH_FLAGS[i - 1] in REVISION_5_FLAGS)
+                            else REVISION_5_FLAGS[SMITH_FLAGS[i - 1]] for i, f in enumerate(SMITH_FLAGS)]
+                           + ["--disallow-traps", "<true for odd seeds, false for even>"]
                            + (REVISION_2_FLAGS if args.generator_revision >= 2 else [])
                            + (REVISION_3_FLAGS if args.generator_revision >= 3 else []),
             "memory_fill": (f"{FILL_BYTES} pseudo-random bytes at address 0 of memory 0, as an appended active "

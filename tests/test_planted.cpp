@@ -161,3 +161,53 @@ TEST(time_travel_planted_bugs_break_the_reverse_property) {
 
   CHECK_EQ(disagreements(binary), 0);
 }
+
+// The bug milestone 4 found and fixed, planted back: landing in catch_all_ref
+// pushes the exception's values under the reference. The reference engine
+// still returns the right answer (it works from the top of the stack); the
+// fast engine reads the reference where the validator says it is, finds the
+// payload there, and goes wrong. That is why only a comparison of the two
+// engines, or of the fast engine with wasmtime, can see it.
+TEST(catch_all_planted_bug_shows_on_the_fast_engine_only) {
+  wb::Module m;
+  const u32 i_v = m.type({wb::kI32}, {});
+  const u32 i_i = m.type({wb::kI32}, {wb::kI32});
+  const u32 tag = m.tag(i_v);
+  const u32 thrower = m.func(i_v, cat({wb::local_get(0), wb::op1(0x08, tag)}));
+  // block (result i32)
+  //   try_table (catch tag 0)
+  //     block (result exnref)
+  //       try_table (catch_all_ref 0)  local.get 0  call thrower  end
+  //       unreachable
+  //     end
+  //     throw_ref
+  //   end
+  //   unreachable
+  // end
+  m.export_func("rethrow", m.func(i_i, cat({{0x02, wb::kI32}, {0x1F, wb::kBlockVoid, 0x01, 0x00}, wb::uleb(tag), {0x00},
+                                            {0x02, 0x69}, {0x1F, wb::kBlockVoid, 0x01, 0x03, 0x00}, wb::local_get(0),
+                                            wb::call(thrower), {wb::kEnd}, {0x00}, {wb::kEnd}, {0x0A}, {wb::kEnd},
+                                            {0x00}, {wb::kEnd}})));
+  const wb::Bytes binary = m.build();
+  auto run = [&](const char* engine) {
+    World w;
+    const bool ready = select_engine(w.store, engine) && w.load(binary);
+    CHECK(ready);
+    if (!ready) return InvokeResult{};
+    return w.call("rethrow", {Value::i32(7)});
+  };
+  auto returned_seven = [](const InvokeResult& r) {
+    return r.trap == Trap::None && r.values.size() == 1 && r.values[0].as_i32() == 7u;
+  };
+  CHECK(returned_seven(run("reference")));
+  CHECK(returned_seven(run("fast-switch")));
+
+  REQUIRE(planted::enable("catch-all-receives-values"));
+  const InvokeResult reference = run("reference");
+  const InvokeResult fast = run("fast-switch");
+  planted::catch_all_receives_values = false;
+  CHECK(returned_seven(reference));  // the reference engine alone does not show it
+  CHECK(!returned_seven(fast));      // the fast engine does
+
+  CHECK(returned_seven(run("fast-switch")));
+}

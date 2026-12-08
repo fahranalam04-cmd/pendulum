@@ -62,6 +62,10 @@ RECORDED = [i for i in MANIFEST["invocations"] if i["program"] != "cpython-tests
 SAMPLES_WANTED = 1100
 REFERENCE_REPLAY_LIMIT = 700_000_000  # steps; longer runs are replayed on the fast engine only
 
+# The property test keeps the generator revision its reported runs used
+# (revision 5 of scripts/fuzz.py added exception handling after them).
+PROPERTY_GENERATOR_REVISION = 4
+
 
 def data_dir() -> pathlib.Path:
     return pathlib.Path(os.environ.get("PENDULUM_DATA", REPO / ".data"))
@@ -256,7 +260,7 @@ def property_test(args) -> int:
 
     def one(seed):
         path = work / f"seed-{seed}.wasm"
-        rc, _ = fuzz.generate(seed, fuzz.GENERATOR_REVISION, path)
+        rc, _ = fuzz.generate(seed, PROPERTY_GENERATOR_REVISION, path)
         if rc != 0 or not path.exists():
             return seed, None, b""
         engine = "fast" if seed % 2 == 0 else "reference"
@@ -284,7 +288,7 @@ def property_test(args) -> int:
     shutil.rmtree(work, ignore_errors=True)
     result = {
         "meta": meta(sys.argv), **totals, "by_kind": by_kind,
-        "generator_revision": fuzz.GENERATOR_REVISION, "seed_start": args.seed_start,
+        "generator_revision": PROPERTY_GENERATOR_REVISION, "seed_start": args.seed_start,
         "trials_per_generated_module": args.trials_per_module, "planted_bug": args.plant,
         "wall_seconds": round(time.time() - t0, 1), "problems": failures[:50],
         "what_a_trial_is": "one long-lived session is run to a random step N and then back by a random k; a fresh "

@@ -32,7 +32,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fuzz  # noqa: E402  (the generator settings must be the fuzzer's own)
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-LINE = re.compile(r"# observable load16_s (\d+)/(\d+) min (\d+)/(\d+) br_table (\d+)/(\d+)")
+LINE = re.compile(r"# observable load16_s (\d+)/(\d+) min (\d+)/(\d+) br_table (\d+)/(\d+)"
+                  r"(?: catch_all (\d+) catch_all_ref (\d+) caught (\d+))?")
 
 
 def main() -> int:
@@ -48,7 +49,7 @@ def main() -> int:
     work = fuzz.data_dir() / "fuzz" / "observability"
     work.mkdir(parents=True, exist_ok=True)
     wasm = work / "module.wasm"
-    names = ("i32.load16_s", "min", "br_table")
+    names = ("i32.load16_s", "min", "br_table", "catch_all", "catch_all_ref")
     executed, observable = Counter(), Counter()
     modules_executing, modules_observing = Counter(), Counter()
     counted = stopped_early = timeouts = 0
@@ -69,7 +70,11 @@ def main() -> int:
             stopped_early += 1
             continue
         counted += 1
-        v = [int(x) for x in m.groups()]
+        g = [int(x) if x is not None else 0 for x in m.groups()]
+        # For the two exception handlers, "executed" is every exception
+        # caught (by any clause) and "observable" a landing of that kind for
+        # a tag that carries values.
+        v = g[:6] + [g[6], g[8], g[7], g[8]]
         for i, name in enumerate(names):
             hit, ran = v[2 * i], v[2 * i + 1]
             executed[name] += ran
@@ -101,6 +106,9 @@ def main() -> int:
             "i32.load16_s": "the loaded 16-bit value had its top bit set",
             "min": "f32.min or f64.min was given zeros of opposite sign",
             "br_table": "the index was out of range (and the table had a label besides the default)",
+            "catch_all": "an exception landed in a catch_all clause and its tag carries values (times_executed: "
+                         "exceptions caught by any clause)",
+            "catch_all_ref": "the same for a catch_all_ref clause, the case the fast engine reads back",
         },
         "per_instruction": {
             name: {"times_executed": executed[name], "times_observable": observable[name],

@@ -31,6 +31,7 @@ bool fast_fused_branch_steps = false;
 bool dirty_page_not_tracked = false;
 bool host_writes_not_logged = false;
 bool thinning_drops_pages = false;
+bool catch_all_receives_values = false;
 Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
@@ -42,6 +43,7 @@ bool enable(const char* name) {
   if (n == "dirty-page-not-tracked") return dirty_page_not_tracked = true;
   if (n == "host-writes-not-logged") return host_writes_not_logged = true;
   if (n == "thinning-drops-pages") return thinning_drops_pages = true;
+  if (n == "catch-all-receives-values") return catch_all_receives_values = true;
   return false;
 }
 #else
@@ -337,6 +339,11 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       case Op::ThrowRef: {
         exn_ref = sp[-1];
         if (exn_ref == kNullRef) TRAP(Trap::NullReference);
+        // Validation makes this an exception reference, which always names
+        // an object the store holds. Only a planted bug (catch_all pushing
+        // values) puts something else here; refuse it rather than read
+        // outside the store.
+        if (exn_ref - 1 >= store.exns.size()) TRAP(Trap::NullReference);
         const ExnObject& e = store.exns[static_cast<std::size_t>(exn_ref - 1)];
         exn_tag = e.tag;
         exn_slots = static_cast<u32>(e.payload.size());
@@ -1104,7 +1111,12 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
     // the stack top was wrong, so no test noticed, but the stack was one tag
     // payload higher than the validator's heights say, which the fast engine
     // and the state hash both go by.)
-    const u32 carried = match.with_values ? exn_slots : 0;
+#if defined(PENDULUM_PLANTED_BUGS)
+    ++planted::observed.exceptions_caught;
+    if (!match.with_values && exn_slots > 0)
+      ++(match.with_ref ? planted::observed.catch_all_ref_with_payload : planted::observed.catch_all_with_payload);
+#endif
+    const u32 carried = (match.with_values || planted::catch_all_receives_values) ? exn_slots : 0;
     u64* const dst = fp + match.target->height;
     if (carried) std::memmove(dst, exn_payload, carried * sizeof(u64));
     sp = dst + carried;

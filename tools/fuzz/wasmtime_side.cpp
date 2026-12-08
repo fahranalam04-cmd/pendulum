@@ -35,6 +35,18 @@ const char* trap_class(wasmtime_trap_code_t code) {
 std::string describe_trap(wasm_trap_t* trap) {
   wasmtime_trap_code_t code;
   std::string s = wasmtime_trap_code(trap, &code) ? trap_class(code) : "!host-trap";
+  if (s == "!host-trap") {
+    // wasmtime reports a WebAssembly exception that leaves the outermost
+    // frame as a trap without a trap code; only its message says what it is.
+    wasm_message_t msg;
+    wasm_trap_message(trap, &msg);
+    std::string text(msg.data, msg.size);
+    wasm_byte_vec_delete(&msg);
+    if (text.find("thrown Wasm exception") != std::string::npos) s = fuzz::kException;
+    for (char& c : text)
+      if (c == '\n' || c == '\r') c = ' ';
+    std::printf("# wasmtime trap without a code: %s\n", text.c_str());
+  }
   wasm_trap_delete(trap);
   return s;
 }
@@ -70,6 +82,7 @@ std::string format(wasmtime_context_t* cx, wasmtime_val_t& v) {
     case WASMTIME_V128: s = fuzz::fmt_v128(v.of.v128); break;
     case WASMTIME_FUNCREF: s = fuzz::fmt_ref("funcref", wasmtime_funcref_is_null(&v.of.funcref)); break;
     case WASMTIME_EXTERNREF: s = fuzz::fmt_ref("externref", wasmtime_externref_is_null(&v.of.externref)); break;
+    case WASMTIME_EXNREF: s = fuzz::fmt_ref("exnref", wasmtime_exnref_is_null(&v.of.exnref)); break;
     default: s = "ref:?"; break;
   }
   (void)cx;
@@ -121,6 +134,7 @@ std::string state_hash(wasmtime_context_t* cx, const wasmtime_instance_t* inst) 
           }
           case WASMTIME_FUNCREF: h.u64(wasmtime_funcref_is_null(&v.of.funcref) ? 0 : 1); break;
           case WASMTIME_EXTERNREF: h.u64(wasmtime_externref_is_null(&v.of.externref) ? 0 : 1); break;
+          case WASMTIME_EXNREF: h.u64(wasmtime_exnref_is_null(&v.of.exnref) ? 0 : 1); break;
           default: h.u64(0xBAD); break;
         }
         wasmtime_val_unroot(&v);
@@ -137,6 +151,7 @@ std::string state_hash(wasmtime_context_t* cx, const wasmtime_instance_t* inst) 
           }
           const bool null = v.kind == WASMTIME_FUNCREF   ? wasmtime_funcref_is_null(&v.of.funcref)
                             : v.kind == WASMTIME_EXTERNREF ? wasmtime_externref_is_null(&v.of.externref)
+                            : v.kind == WASMTIME_EXNREF    ? wasmtime_exnref_is_null(&v.of.exnref)
                                                            : false;
           h.u64(null ? 0 : 1);
           wasmtime_val_unroot(&v);
@@ -311,6 +326,7 @@ int main(int argc, char** argv) {
           }
           case 0x6F: v.kind = WASMTIME_EXTERNREF; break;  // zeroed: null
           case 0x70: v.kind = WASMTIME_FUNCREF; break;    // zeroed: null
+          case 0x69: v.kind = WASMTIME_EXNREF; break;     // zeroed: null
           default: {  // 0x7B, v128
             const std::uint64_t lo = gen.next(), hi = gen.next();
             v.kind = WASMTIME_V128;
