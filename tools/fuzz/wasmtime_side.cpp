@@ -276,7 +276,14 @@ int main(int argc, char** argv) {
   wasmtime_instance_t instance;
   wasm_trap_t* trap = nullptr;
   if (wasmtime_error_t* err = wasmtime_instance_new(cx, module, nullptr, 0, &instance, &trap)) {
-    std::printf("instantiate link-error\n# %s\n", error_text(err).c_str());
+    // An exception thrown out of the start function comes back as an error,
+    // not a trap (found by campaign 7; reports/fuzz.json); only the message
+    // tells it from a link error. Pendulum reports it as the trap it is.
+    const std::string text = error_text(err);
+    if (text.find("thrown Wasm exception") != std::string::npos)
+      std::printf("instantiate trap %s\n# wasmtime error: %s\n", fuzz::kException, text.c_str());
+    else
+      std::printf("instantiate link-error\n# %s\n", text.c_str());
     return 0;
   }
   if (trap) {

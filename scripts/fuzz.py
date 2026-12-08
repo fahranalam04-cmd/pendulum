@@ -564,8 +564,9 @@ def main() -> int:
                            + (REVISION_2_FLAGS if args.generator_revision >= 2 else [])
                            + (REVISION_3_FLAGS if args.generator_revision >= 3 else []),
             "memory_fill": (f"{FILL_BYTES} pseudo-random bytes at address 0 of memory 0, as an appended active "
-                            "data segment" if args.generator_revision >= 4 else None),
-            "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed",
+                            "data segment" if 4 <= args.generator_revision <= 5 else None),
+            "smith_input_bytes": (None if args.generator_revision == 6
+                                  else "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"),
         }
         report.setdefault("runs", {})[args.label] = result
         path.parent.mkdir(parents=True, exist_ok=True)
