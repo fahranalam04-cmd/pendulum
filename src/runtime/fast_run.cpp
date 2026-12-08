@@ -229,7 +229,7 @@ const FInstr* fast_call_indirect(FastCtx* cx, const FInstr* ip, u64* fp) {
   u32 callee_addr = 0;
   if (index >= table.elems.size()) {
     trap = Trap::UndefinedElement;
-  } else if (const u64 ref = table.elems[index]; ref == kNullRef) {
+  } else if (const u64 ref = table.elems[static_cast<std::size_t>(index)]; ref == kNullRef) {
     trap = Trap::UninitializedElement;
   } else {
     callee_addr = static_cast<u32>(ref - 1);

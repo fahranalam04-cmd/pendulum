@@ -10,14 +10,15 @@
 
 The SQLite binary's SHA-256 is pinned in web/guests/guests.json ("sha256", the
 file the browser end-to-end check ran against); a build that differs is
-reported, and --strict makes that an error.
+reported, and --strict makes that an error (the Pages workflow passes it).
 
 Needs wasi-sdk 34: WASI_SDK_PATH set to its root. The two small guests are
 committed (each a few kilobytes) so that the page works from a checkout; SQLite
-(2 MB) is built from the official amalgamation pinned by SHA-256 in
+(1.8 MB) is built from the official amalgamation pinned by SHA-256 in
 conformance/real_programs/programs.json, with the same flags the real-program
 comparison uses, or copied from $PENDULUM_DATA/realprog/sqlite if
-scripts/fetch_real_programs.py already built it there.
+scripts/fetch_real_programs.py already built it there. Every guest then loses
+the custom sections that name the build host (KEEP_CUSTOM below).
 """
 import argparse
 import filecmp
@@ -43,6 +44,61 @@ GUESTS = {
 }
 FLAGS = ["--target=wasm32-wasip1", "-O2", "-Wall", "-Wextra", "-Werror"]
 
+# Custom sections a guest keeps: function names (the debugger and the page show
+# them) and target_features. The rest say where and with what the toolchain was
+# built, not what the program does: wasi-sdk's libc carries DWARF whose strings
+# name the directory it was compiled in (C:\... in the Windows release), and
+# "producers" holds clang's version string, which the Windows and Linux
+# releases of wasi-sdk 34 spell differently for the same LLVM commit. Left in,
+# they made every guest built on the Pages runner differ from the one built on
+# Windows. No instruction reads them, so step counts and state hashes are the
+# same with or without them.
+KEEP_CUSTOM = {"name", "target_features"}
+
+
+def _leb(b: bytes, i: int) -> tuple[int, int]:
+    r = s = 0
+    while True:
+        x = b[i]
+        i += 1
+        r |= (x & 0x7F) << s
+        s += 7
+        if x < 0x80:
+            return r, i
+
+
+def sections(b: bytes) -> list[tuple[int, str, bytes]]:
+    """(id, custom-section name or "", whole section bytes) for each section."""
+    if b[:8] != b"\0asm\1\0\0\0":
+        sys.exit("not a WebAssembly module")
+    out, i = [], 8
+    while i < len(b):
+        start = i
+        sid = b[i]
+        n, i = _leb(b, i + 1)
+        name = ""
+        if sid == 0:
+            ln, j = _leb(b, i)
+            name = b[j:j + ln].decode("utf-8", "replace")
+        i += n
+        out.append((sid, name, b[start:i]))
+    return out
+
+
+def strip_host_sections(path: pathlib.Path) -> None:
+    b = path.read_bytes()
+    kept = [raw for sid, name, raw in sections(b) if sid != 0 or name in KEEP_CUSTOM]
+    path.write_bytes(b[:8] + b"".join(kept))
+
+
+def describe(path: pathlib.Path) -> str:
+    """Each section's size and SHA-256 prefix, to show where two builds differ."""
+    import hashlib
+    rows = []
+    for sid, name, raw in sections(path.read_bytes()):
+        rows.append(f"  section {sid:2} {name or '':16} {len(raw):9} bytes  {hashlib.sha256(raw).hexdigest()[:16]}")
+    return "\n".join(rows)
+
 
 def clang() -> str:
     cc = realprog.clang()
@@ -59,6 +115,7 @@ def build_guest(name: str, out_dir: pathlib.Path, cc: str) -> pathlib.Path:
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         sys.exit(f"build of {name} failed:\n{r.stderr[-3000:]}")
+    strip_host_sections(out)
     return out
 
 
@@ -69,7 +126,8 @@ def build_sqlite(cc: str) -> pathlib.Path:
     prebuilt = data / "realprog" / "sqlite" / "sqlite3.wasm"
     if prebuilt.exists():
         shutil.copyfile(prebuilt, out)
-        print(f"sqlite3.wasm: copied from {prebuilt.name} built by scripts/fetch_real_programs.py")
+        strip_host_sections(out)
+        print(f"sqlite3.wasm: copied from {prebuilt.name} built by scripts/fetch_real_programs.py, host sections removed")
         return out
     cache = data / "dl"
     cache.mkdir(parents=True, exist_ok=True)
@@ -79,6 +137,7 @@ def build_sqlite(cc: str) -> pathlib.Path:
         z.extractall(src)
     d = src / "sqlite-amalgamation-3540100"
     realprog.build(out, [d / "shell.c", d / "sqlite3.c"], realprog.SPEC["builds"]["sqlite3.wasm"]["flags"], cc)
+    strip_host_sections(out)
     return out
 
 
@@ -100,6 +159,11 @@ def main() -> None:
                 print(f"{name}.wasm: {'identical to the committed file' if same else 'DIFFERS from the committed file'}")
                 if not same:
                     bad.append(name)
+                    print("fresh build:")
+                    print(describe(fresh))
+                    if committed.exists():
+                        print("committed:")
+                        print(describe(committed))
             sys.exit(1 if bad else 0)
     if not a.sqlite_only:
         for name in GUESTS:
@@ -114,6 +178,7 @@ def main() -> None:
             print("sqlite3.wasm: SHA-256 matches the pinned binary")
         else:
             print(f"sqlite3.wasm: SHA-256 {got} DIFFERS from the pinned {pinned}: step counts, hashes and links on the page describe the pinned binary")
+            print(describe(out))
             if a.strict:
                 sys.exit(1)
 

@@ -4,6 +4,11 @@ name: pages
 # publishes it with GitHub Pages: the engine compiled with Emscripten 7.0.1,
 # the committed guests, and SQLite built from the pinned amalgamation with
 # wasi-sdk 34. Deploys only from a public repository.
+#
+# Every download is pinned: wasi-sdk by the SHA-256 GitHub publishes for the
+# release asset, the SQLite amalgamation by conformance/real_programs/
+# programs.json, and the SQLite the page serves by web/guests/guests.json.
+# The actions are the majors that run on Node 24.
 
 on:
   push:
@@ -23,28 +28,29 @@ jobs:
     timeout-minutes: 20
     env:
       PENDULUM_DATA: ${{ github.workspace }}/.data
+      WASI_SDK_URL: https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
+      WASI_SDK_SHA256: b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install build tools
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
-      - uses: mymindstorm/setup-emsdk@v14
+      - uses: emscripten-core/setup-emsdk@v16
         with:
           version: 7.0.1
           actions-cache-folder: emsdk-cache
       - name: Cache wasi-sdk and the SQLite download
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             .wasi-sdk
             .data/dl
-          key: pages-wasi-sdk-34-${{ hashFiles('conformance/real_programs/programs.json') }}
+          key: pages-wasi-sdk-34-${{ env.WASI_SDK_SHA256 }}-${{ hashFiles('conformance/real_programs/programs.json') }}
       - name: wasi-sdk 34
         run: |
           if [ ! -x .wasi-sdk/bin/clang ]; then
             mkdir -p .wasi-sdk
-            curl -sSfL -o wasi-sdk.tar.gz \
-              https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
-            sha256sum wasi-sdk.tar.gz
+            curl -sSfL -o wasi-sdk.tar.gz "$WASI_SDK_URL"
+            echo "$WASI_SDK_SHA256  wasi-sdk.tar.gz" | sha256sum -c -
             tar -xzf wasi-sdk.tar.gz -C .wasi-sdk --strip-components=1
             rm wasi-sdk.tar.gz
           fi
@@ -52,21 +58,23 @@ jobs:
           echo "WASI_SDK_PATH=$PWD/.wasi-sdk" >> "$GITHUB_ENV"
       - name: Engine for the browser
         run: bash scripts/build_web.sh --jobs 4
-      # The committed guests are what the page serves; a rebuild that differs
-      # here (another host's wasi-sdk) is reported, not used.
+      # The committed small guests are what the page serves, and SQLite is
+      # served as built here; either one differing from what the end-to-end
+      # check ran against stops the deploy, because the page's step counts,
+      # state hashes and share links describe those exact bytes. build.py
+      # removes the custom sections that name the build host, so a correct
+      # build is byte-identical on Linux and Windows; on a difference it
+      # prints each section's size and hash to show which part moved.
       - name: Guests
         run: |
-          python3 web/guests/build.py --check || echo "::warning::a fresh build of the small guests differs from the committed files"
-          out="$(python3 web/guests/build.py --sqlite-only)"
-          echo "$out"
-          if echo "$out" | grep -q DIFFERS; then
-            echo "::warning::sqlite3.wasm differs from the binary pinned in web/guests/guests.json"
-          fi
+          python3 web/guests/build.py --check
+          python3 web/guests/build.py --sqlite-only --strict
       - name: Assemble the site
         run: bash scripts/build_site.sh
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+          include-hidden-files: true
 
   deploy:
     needs: build
@@ -81,4 +89,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

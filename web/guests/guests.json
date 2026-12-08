@@ -52,9 +52,9 @@
       "title": "SQLite 3.54.1",
       "kind": "console",
       "tag": "real software",
-      "blurb": "The real SQLite shell, 2 MB of WebAssembly, running a short session in memory. Rewind past the INSERT and watch the table un-fill.",
+      "blurb": "The real SQLite shell, 1.8 MB of WebAssembly, running a short session in memory. Rewind past the INSERT and watch the table un-fill.",
       "wasm": "guests/sqlite/sqlite3.wasm",
-      "sha256": "849aff24d3dd79d0553c5ebaf2dfdf17cfde3af32094d71472ca6b915fad26f1",
+      "sha256": "128964840ebb1dc7bc3b6577a0129f5bda73d6abffbdfdc533cac144e7adaa13",
       "source": "the official amalgamation (conformance/real_programs/programs.json)",
       "args": [
         "sqlite3.wasm", "-echo", "-box", ":memory:",
@@ -68,7 +68,7 @@
       "env": ["HOME=/home"],
       "options": { "deterministic": true, "checkpoint_interval": 50000 },
       "approxSteps": 981121,
-      "approxBytes": 2148733,
+      "approxBytes": 1775797,
       "jump": { "label": "before the INSERT", "line": "insert into" }
     }
   ]

@@ -397,10 +397,10 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         goto do_tail_call;
       case Op::CallIndirect:
       case Op::ReturnCallIndirect: {
-        const Table& table = *inst->table_ptrs[ins.b];
+        const Table& table = *inst->table_ptrs[static_cast<std::size_t>(ins.b)];
         const u64 index = sp[-1];
         if (index >= table.elems.size()) TRAP(Trap::UndefinedElement);
-        const u64 ref = table.elems[index];
+        const u64 ref = table.elems[static_cast<std::size_t>(index)];
         if (ref == kNullRef) TRAP(Trap::UninitializedElement);
         callee_addr = static_cast<u32>(ref - 1);
         if (funcs[callee_addr].type_id != inst->type_ids[ins.a]) TRAP(Trap::IndirectCallTypeMismatch);
@@ -460,14 +460,14 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         const Table& table = *inst->table_ptrs[ins.a];
         const u64 index = sp[-1];
         if (index >= table.elems.size()) TRAP(Trap::TableOutOfBounds);
-        sp[-1] = table.elems[index];
+        sp[-1] = table.elems[static_cast<std::size_t>(index)];
         break;
       }
       case Op::TableSet: {
         Table& table = *inst->table_ptrs[ins.a];
         const u64 index = sp[-2];
         if (index >= table.elems.size()) TRAP(Trap::TableOutOfBounds);
-        table.elems[index] = sp[-1];
+        table.elems[static_cast<std::size_t>(index)] = sp[-1];
         sp -= 2;
         break;
       }
@@ -494,21 +494,21 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       }
       case Op::TableCopy: {  // [d, s, n]
         Table& dst = *inst->table_ptrs[ins.a];
-        const Table& src = *inst->table_ptrs[ins.b];
+        const Table& src = *inst->table_ptrs[static_cast<std::size_t>(ins.b)];
         const u64 n = sp[-1], s = sp[-2], d = sp[-3];
         if (n > src.elems.size() || s > src.elems.size() - n) TRAP(Trap::TableOutOfBounds);
         if (n > dst.elems.size() || d > dst.elems.size() - n) TRAP(Trap::TableOutOfBounds);
-        if (n) std::memmove(dst.elems.data() + d, src.elems.data() + s, n * sizeof(u64));
+        if (n) std::memmove(dst.elems.data() + d, src.elems.data() + s, static_cast<std::size_t>(n) * sizeof(u64));
         sp -= 3;
         break;
       }
       case Op::TableInit: {  // [d, s, n]
-        Table& table = *inst->table_ptrs[ins.b];
+        Table& table = *inst->table_ptrs[static_cast<std::size_t>(ins.b)];
         const ElemInst& seg = inst->elems[ins.a];
         const u64 n = static_cast<u32>(sp[-1]), s = static_cast<u32>(sp[-2]), d = sp[-3];
         if (s + n > seg.refs.size()) TRAP(Trap::TableOutOfBounds);
         if (n > table.elems.size() || d > table.elems.size() - n) TRAP(Trap::TableOutOfBounds);
-        if (n) std::memcpy(table.elems.data() + d, seg.refs.data() + s, n * sizeof(u64));
+        if (n) std::memcpy(table.elems.data() + d, seg.refs.data() + s, static_cast<std::size_t>(n) * sizeof(u64));
         sp -= 3;
         break;
       }
@@ -570,7 +570,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
       }
       case Op::MemoryCopy: {  // [d, s, n]
         Memory& dst = *inst->memory_ptrs[ins.a];
-        const Memory& src = *inst->memory_ptrs[ins.b];
+        const Memory& src = *inst->memory_ptrs[static_cast<std::size_t>(ins.b)];
         const u64 n = sp[-1], s = sp[-2], d = sp[-3];
         if (!src.in_bounds(s, n) || !dst.in_bounds(d, n)) TRAP(Trap::MemoryOutOfBounds);
         std::memmove(dst.write_ptr(d, n), src.read_ptr(s), static_cast<std::size_t>(n));
@@ -578,7 +578,7 @@ RunResult run_reference(Store& store, Thread& t, u64 step_limit) {
         break;
       }
       case Op::MemoryInit: {  // [d, s, n]
-        Memory& mem = *inst->memory_ptrs[ins.b];
+        Memory& mem = *inst->memory_ptrs[static_cast<std::size_t>(ins.b)];
         const DataInst& seg = inst->datas[ins.a];
         const u64 n = static_cast<u32>(sp[-1]), s = static_cast<u32>(sp[-2]), d = sp[-3];
         if (s + n > seg.size || !mem.in_bounds(d, n)) TRAP(Trap::MemoryOutOfBounds);

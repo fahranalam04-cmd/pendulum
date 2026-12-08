@@ -64,7 +64,7 @@ class Debugger {
     if (name.size() > 1 && name[0] == '#') {
       const u64 index = std::strtoull(name.c_str() + 1, nullptr, 0);
       if (index >= inst_.funcs.size()) return false;
-      func_addr = inst_.funcs[index];
+      func_addr = inst_.funcs[static_cast<std::size_t>(index)];
       return true;
     }
     for (const auto& [index, n] : m_.func_names) {

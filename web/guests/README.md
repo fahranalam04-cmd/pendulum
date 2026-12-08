@@ -9,7 +9,7 @@ how to start and show each one.
 |---|---|---|
 | `clapper` | `clapper/clapper.c`, written for this page | a small game: input recorded, rewound frame by frame, "who drew this pixel?", a different path taken from the past |
 | `quicksort` | `quicksort/quicksort.c` | recursion on the call stack; every swap visible in memory and reversible |
-| `sqlite` | SQLite 3.54.1 shell, the build used by the real-program comparison | real software: a short SQL session, rewound past the `INSERT` |
+| `sqlite` | SQLite 3.54.1 shell, the build used by the real-program comparison, without its debug sections | real software: a short SQL session, rewound past the `INSERT` |
 
 ## How the game talks to the page
 
@@ -34,16 +34,27 @@ how to start and show each one.
 ```sh
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py           # clapper.wasm, quicksort.wasm
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --check   # a fresh build must equal the committed files
-WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --sqlite  # also sqlite/sqlite3.wasm (2 MB, not committed)
+WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --sqlite  # also sqlite/sqlite3.wasm (1.8 MB, not committed)
 WASI_SDK_PATH=/path/to/wasi-sdk-34 python web/guests/build.py --sqlite-only   # only SQLite (what the Pages workflow runs)
 ```
 
 SQLite's SHA-256 is pinned in `guests.json`: it is the binary the browser
 end-to-end check (`reports/web-e2e.json`) ran against, so the step counts,
-hashes and links the page shows describe it. A build that differs is
-reported (`--strict` makes it an error); the Pages workflow only warns.
+hashes and links the page shows describe it. The two small guests are
+committed so that the page works from a checkout; `--check` rebuilds them
+and compares byte for byte. The Pages workflow runs both (`--check`, and
+`--sqlite-only --strict`) and does not deploy if either differs.
 
-The two small guests are committed so that the page works from a checkout;
-`--check` rebuilds them and compares byte for byte (identical on the
-Windows build of wasi-sdk 34; the Pages workflow runs it on Linux and
-prints the result without failing on it).
+`build.py` removes every custom section except `name` and `target_features`.
+What it removes says where and with what the toolchain was built, not what
+the program does: wasi-sdk's libc carries DWARF whose strings name the
+directory it was compiled in (`C:\...` in the Windows release), and
+`producers` holds clang's version string, which the Windows and Linux releases
+of wasi-sdk 34 spell differently (`23.1.0-rc3` and `23.1.0-wasi-sdk`, the same
+LLVM commit). Until they were removed, every guest built on the Linux Pages
+runner differed from the one built on Windows. No instruction reads them, so
+step counts and state hashes do not change; the file's SHA-256 does, and a
+recording names the SHA-256 of the module it was made from. The SQLite the
+page serves is therefore the real-program comparison's build
+(`reports/real_programs.json`, SHA-256 `849aff24...`) with those sections
+removed.
