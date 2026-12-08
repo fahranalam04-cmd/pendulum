@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pendulum: a debugger you can scrub like a video</title>
-<meta name="description" content="Pendulum is a WebAssembly runtime written from scratch in C++20 that records every instruction and runs backwards. Here it runs in your browser, compiled to WebAssembly: play a game, then drag time backwards.">
+<meta name="description" content="Pendulum is a WebAssembly runtime written from scratch in C++20 that steps programs backwards: it records what the host answers and keeps checkpoints, and re-executes from them. Here it runs in your browser, compiled to WebAssembly: play a game, then drag time backwards.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0b1117">
 <link rel="icon" href="app/icon.svg" type="image/svg+xml">
@@ -42,8 +42,8 @@
     <p class="kicker">A WebAssembly runtime that runs backwards</p>
     <h1>A debugger you can <em>scrub</em> like a&nbsp;video.</h1>
     <div class="hero-side">
-    <p class="lede">Pendulum is a WebAssembly runtime written from scratch in C++20. Below, it is itself compiled to WebAssembly and running a small game in your browser, recording every instruction. <strong>Grab the timeline and drag it backwards:</strong> the screen, memory, call stack and output un-run, exactly.</p>
-    <p class="lede-short">A WebAssembly runtime, compiled to WebAssembly, recording every instruction. <strong>Drag the timeline under the game backwards.</strong></p>
+    <p class="lede">Pendulum is a WebAssembly runtime written from scratch in C++20. Below, it is itself compiled to WebAssembly and running a small game in your browser, recording every answer the host gives and checkpointing memory, so that any past instruction can be re-executed exactly. <strong>Grab the timeline and drag it backwards:</strong> the screen, memory, call stack and output un-run, exactly.</p>
+    <p class="lede-short">A WebAssembly runtime, compiled to WebAssembly, that records the host's answers and re-executes from checkpoints. <strong>Drag the timeline under the game backwards.</strong></p>
     <div class="picker" role="tablist" aria-label="Programs to run">
       <!-- guest tabs, filled in by app/main.mjs -->
     </div>

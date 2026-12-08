@@ -3,6 +3,21 @@
 No third-party source code is vendored or fetched into the build. The engine,
 tools and tests depend only on the C++20 standard library.
 
+Committed binaries that contain third-party code: `web/guests/clapper/clapper.wasm`,
+`web/guests/quicksort/quicksort.wasm` and `web/test/wasi/probe.wasm` are this
+project's own C (`clapper.c`, `quicksort.c`, `probe.c`) compiled with wasi-sdk 34,
+which links **wasi-libc** and compiler-rt into each statically. (The page's
+`sqlite3.wasm` is not committed: `web/guests/build.py` builds it, and the
+site distributes it; see below.) wasi-libc's own code is
+under Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT, at the user's choice;
+the parts it incorporates keep their licences: musl (MIT), cloudlibc
+(BSD-2-Clause), dlmalloc (CC0), musl-fts (BSD-3-Clause). That is what the
+`LICENSE` file of WebAssembly/wasi-libc says on its main branch, which was read
+for this; the SDK's exact revision ships no licence files. compiler-rt is
+Apache-2.0 WITH LLVM-exception. `tests/debugger/demo.wasm` and
+`conformance/real_programs/fixtures/add.wasm` contain no third-party code
+(`demo.c` is built with `-nostdlib`).
+
 The browser build is the exception in what it *produces*: compiling with
 Emscripten links Emscripten's runtime into the output, so
 `web/dist/pendulum-web.mjs` and `.wasm` (and the tools built with
@@ -24,7 +39,7 @@ distributes, besides the engine build above:
 | What | In the site as | Licence |
 |---|---|---|
 | SQLite 3.54.1, the shell and library, compiled with wasi-sdk 34 | `guests/sqlite/sqlite3.wasm` | public domain |
-| wasi-libc and compiler-rt, as shipped with wasi-sdk 34, linked into each guest | `guests/*/*.wasm` | permissive; the terms are in the LICENSE files of WebAssembly/wasi-libc (which includes musl, MIT) and of LLVM's compiler-rt (Apache-2.0 WITH LLVM-exception). The installed SDK ships no licence files, so this row was not checked against them |
+| wasi-libc and compiler-rt, as shipped with wasi-sdk 34, linked into each guest | `guests/*/*.wasm` | as above: wasi-libc Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT, with musl (MIT), cloudlibc (BSD-2-Clause), dlmalloc (CC0) and musl-fts (BSD-3-Clause) inside; compiler-rt Apache-2.0 WITH LLVM-exception |
 
 The two small guests (`web/guests/clapper`, `web/guests/quicksort`) are this
 project's own code. The page also asks Google Fonts for three typefaces at
@@ -51,6 +66,29 @@ Used at test time, fetched by script at pinned versions (see `conformance/PINS.m
 | Lua 5.5.1 | real program under test | MIT |
 | wabt tools compiled to WASI (from the wasm3 repository) | real programs under test | Apache-2.0 (wabt), MIT (wasm3) |
 | Emscripten SDK 7.0.1 and the Node.js it ships | compiling and checking the browser build | MIT or University of Illinois/NCSA (Emscripten); MIT (Node.js) |
+
+Benchmark inputs (`bench/`), downloaded by `scripts/fetch_real_programs.py`
+from the wasm3 repository at commit `28ecb9a` (`test/wasi/...`) and checked
+against the SHA-256 in `conformance/real_programs/programs.json`; not
+distributed with this repository:
+
+| What | Used for | Licence |
+|---|---|---|
+| CoreMark (EEMBC), `coremark.wasm` | integer benchmark | Apache-2.0, with EEMBC's CoreMark acceptable-use agreement for the name and published scores |
+| Brotli 1.2.0 (Google), `brotli.wasm` | compression benchmark | MIT |
+| `alice29.txt` (152,089 bytes) of the Canterbury corpus, Lewis Carroll's *Alice's Adventures in Wonderland* | Brotli's input | the 1865 text is in the public domain; the corpus file's own terms were not checked |
+| c-ray (John Tsiombikas), `c-ray.wasm` and its `scene` file | floating-point benchmark | GPL-2.0-or-later (header of `c-ray-f.c` in the same directory); only the compiled binary is run, nothing of it is distributed |
+
+Comparison engines for the benchmarks, obtained by hand at the versions in
+`conformance/PINS.md` and given to `scripts/bench.py` by path (`--wasm3`,
+`--iwasm-classic`, `--iwasm-fast`, `--wasmi`, `--wasmtime`); not distributed:
+
+| What | How obtained | Licence |
+|---|---|---|
+| wasm3 0.9.2, commit `28ecb9af` | built from source (CMake `Release`) | MIT |
+| WAMR `iwasm` 2.4.3, commit `fd3c104f`, classic and fast interpreters | built from source with the flags in `conformance/PINS.md` | Apache-2.0 WITH LLVM-exception |
+| wasmi 2.0.4 | the project's prebuilt Windows release binary | MIT or Apache-2.0, at the user's choice (`license` in its `Cargo.toml`, main branch) |
+| wasmtime 51.0.0, Pulley and Cranelift | the release binary (also listed above) | Apache-2.0 WITH LLVM-exception |
 
 None of these is distributed with this repository; scripts fetch them at the
 pins in `conformance/`. `tools/fuzz/wasmtime_side.cpp` is this project's own

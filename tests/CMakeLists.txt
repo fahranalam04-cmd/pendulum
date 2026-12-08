@@ -77,3 +77,11 @@ if(Python3_Interpreter_FOUND AND PENDULUM_GIT)
   add_test(NAME public-paths COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/public_paths.py --check
            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 endif()
+# Every number in RESUME_BULLETS.md is the value the cited report key holds
+# (scripts/check_bullets.py), and the checker reports each planted error.
+if(Python3_Interpreter_FOUND AND NOT EMSCRIPTEN)
+  add_test(NAME resume-bullets COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/check_bullets.py
+           WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+  add_test(NAME resume-bullets-self-test COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/check_bullets.py
+           --self-test WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+endif()

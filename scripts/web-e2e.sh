@@ -8,8 +8,9 @@
 # --sqlite), the native tool (README: cmake -S . -B build -G Ninja
 # -DCMAKE_BUILD_TYPE=Release, cmake --build build), Node, and Playwright with
 # Chromium outside the repository: PLAYWRIGHT_DIR (the directory holding
-# node_modules/playwright) and PLAYWRIGHT_BROWSERS_PATH (web/test/pw.mjs
-# has this machine's defaults). With --report it writes reports/web-e2e.json.
+# node_modules/playwright, default $PENDULUM_DATA/playwright) and
+# PLAYWRIGHT_BROWSERS_PATH (default $PLAYWRIGHT_DIR/ms-playwright); web/test/pw.mjs
+# says how to install them. With --report it writes reports/web-e2e.json.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$here"

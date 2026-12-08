@@ -18,8 +18,9 @@ was given (iwasm.exe, python.exe) but not where it was.
 
 The check looks at every tracked file for an absolute path under a user's
 home (C:/Users/..., /home/..., /Users/... in any slash style, JSON-escaped
-or not), a drive-letter path outside the repository in reports/ or in a
-Markdown file, this
+or not), a drive-letter path outside the repository in reports/, a Markdown
+file, or code and configuration (.mjs, .js, .py, .sh, .yml, .html, .json,
+CMake), this
 machine's host name, and e-mail addresses other than the commit trailer's.
 It is part of `ctest` (test "public-paths").
 """
@@ -110,10 +111,33 @@ def fix() -> int:
     return 0
 
 
+# Files in which any drive-letter path outside the repository counts, besides
+# reports/: documents, and code and configuration that might carry a default
+# path of the development machine (web/test/pw.mjs once pointed at another
+# project's directory under D:/tools, which only this wider check would see).
+CHECKED_FOR_DRIVE_PATHS = (".md", ".mjs", ".js", ".py", ".sh", ".yml", ".yaml", ".html", ".json", ".cmake",
+                           "CMakeLists.txt")
+
+# "D:/...", "C:" followed by a backslash and "...", "/d/...": a placeholder in prose, not a path.
+PLACEHOLDER = re.compile(r"^(?:[A-Za-z]:|/[a-z])[/\\]+\.\.\.")
+
 # Negative control, run before every check: strings the check must flag
 # (plain, backslashed, and backslashed as JSON escapes them).
 PLANTED = ["C:/Users/someone/x", "C:\\Users\\someone\\x", "C:\\\\Users\\\\someone\\\\x", "/home/someone/x",
            "/c/Users/someone/x", "someone@example.com"]
+
+
+# And for the drive-letter check: a default path in code must be flagged, a
+# placeholder in prose must not.
+PLANTED_DRIVE = ("web/test/x.mjs", "const dir = process.env.X ?? 'D:/tools/other-project-data/node';")
+NOT_FLAGGED_DRIVE = ("scripts/x.sh", "# native CMake needs D:/... rather than /d/...")
+
+
+def drive_hits(rel: str, line: str) -> list[str]:
+    if not (rel.startswith("reports/") or rel.endswith(CHECKED_FOR_DRIVE_PATHS)):
+        return []
+    return [m.group(0) for m in ABS.finditer(line) if public_path_text(m.group(0)) != m.group(0)
+            and not m.group(0).startswith(".") and not PLACEHOLDER.match(m.group(0))]
 
 
 def check() -> int:
@@ -121,6 +145,9 @@ def check() -> int:
         if not (HOME.search(planted) or EMAIL.search(planted)):
             print(f"the check itself is broken: it does not flag {planted}")
             return 2
+    if not drive_hits(*PLANTED_DRIVE) or drive_hits(*NOT_FLAGGED_DRIVE):
+        print("the check itself is broken: its drive-letter rule misjudges a planted line")
+        return 2
     files = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True,
                            check=True).stdout.split("\0")
     host = socket.gethostname()
@@ -134,9 +161,7 @@ def check() -> int:
             continue  # binary files (the test program, fixtures)
         for i, line in enumerate(text.splitlines(), 1):
             hits = [m.group(0) for m in HOME.finditer(line)]
-            if rel.startswith("reports/") or rel.endswith(".md"):
-                hits += [m.group(0) for m in ABS.finditer(line) if public_path_text(m.group(0)) != m.group(0)
-                         and not m.group(0).startswith(".")]
+            hits += drive_hits(rel, line)
             if host and len(host) > 3 and host.lower() in line.lower():
                 hits.append(host)
             hits += [e for e in EMAIL.findall(line) if e.lower() not in ALLOWED_EMAILS]

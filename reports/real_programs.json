@@ -1,15 +1,15 @@
 {
  "meta": {
-  "date": "2026-12-05T21:30:24+00:00",
+  "date": "2026-12-08T14:17:31+00:00",
   "machine": "AMD64",
   "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
   "os": "Windows-10-10.0.19045-SP0",
   "python": "3.14.2",
   "pendulum": "pendulum 0.2.0",
   "wasmtime": "wasmtime 51.0.0 (32656dc48 2026-11-20)",
-  "git_commit": "2f515bc710ea40223ffaeb0b57c7b12e19ad21d9",
+  "git_commit": "63d459de5891f69311192be08b41821d7e6242ed",
   "git_dirty": false,
-  "command": "python scripts/real_programs.py --pendulum build/pendulum",
+  "command": "python scripts/real_programs.py --pendulum <local>/pendulum",
   "note": "Times are incidental wall-clock seconds for one run on a shared laptop, not benchmarks.",
   "pendulum_engine": "reference"
  },
@@ -107,7 +107,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.18
+    "seconds_incidental": 0.37
    },
    "pendulum": {
     "exit": 0,
@@ -116,13 +116,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.68,
+    "seconds_incidental": 0.71,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 103250152,
+     "steps": 103250672,
      "stopped_by_fuel": false,
-     "state_hash": "4daba0d16199968f"
+     "state_hash": "b9b34977d65a6192"
     }
    },
    "status": "match",
@@ -138,7 +138,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.36
+    "seconds_incidental": 0.55
    },
    "pendulum": {
     "exit": 0,
@@ -147,13 +147,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 5.81,
+    "seconds_incidental": 6.11,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 1219789999,
+     "steps": 1219790319,
      "stopped_by_fuel": false,
-     "state_hash": "15da6259f9daec52"
+     "state_hash": "dfb183d3473115d6"
     }
    },
    "status": "match",
@@ -178,13 +178,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.29,
+    "seconds_incidental": 2.5,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 700055857,
+     "steps": 700056377,
      "stopped_by_fuel": false,
-     "state_hash": "13d0dc19e8fbab45"
+     "state_hash": "9dfeae3cca8244ca"
     }
    },
    "status": "match",
@@ -200,7 +200,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.39
+    "seconds_incidental": 0.54
    },
    "pendulum": {
     "exit": 0,
@@ -209,13 +209,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 9.08,
+    "seconds_incidental": 9.05,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 1820814027,
+     "steps": 1820814307,
      "stopped_by_fuel": false,
-     "state_hash": "4ed0ab44989e1741"
+     "state_hash": "1dadf7410ba495fa"
     }
    },
    "status": "match",
@@ -231,7 +231,7 @@
     "stderr_bytes": 429,
     "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
     "files_in_work": 13,
-    "seconds_incidental": 0.5
+    "seconds_incidental": 0.87
    },
    "pendulum": {
     "exit": 1,
@@ -240,13 +240,13 @@
     "stderr_bytes": 429,
     "stderr_sha256": "c53b1989691501ad2dd6216a7f68fb585cab012840480df14351e6ecf8fd8aef",
     "files_in_work": 13,
-    "seconds_incidental": 11.56,
+    "seconds_incidental": 12.39,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 2535038242,
+     "steps": 2535038842,
      "stopped_by_fuel": false,
-     "state_hash": "ce205fc0aa9c67f3"
+     "state_hash": "e947aab335e22920"
     }
    },
    "status": "match",
@@ -262,7 +262,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.23
+    "seconds_incidental": 0.22
    },
    "pendulum": {
     "exit": 0,
@@ -271,13 +271,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.29,
+    "seconds_incidental": 2.35,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 573898059,
+     "steps": 573897739,
      "stopped_by_fuel": false,
-     "state_hash": "4be96ca0c3f090d8"
+     "state_hash": "fcad27e2ff74f21a"
     }
    },
    "status": "match",
@@ -293,7 +293,7 @@
     "stderr_bytes": 8,
     "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
     "files_in_work": 13,
-    "seconds_incidental": 0.17
+    "seconds_incidental": 0.18
    },
    "pendulum": {
     "exit": 0,
@@ -302,13 +302,13 @@
     "stderr_bytes": 8,
     "stderr_sha256": "a2f4a86854887c7c359ba1ed3924c7f789434a3a88c0d9cb31f9c2fccd3fa3db",
     "files_in_work": 13,
-    "seconds_incidental": 0.68,
+    "seconds_incidental": 0.77,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 103426386,
+     "steps": 103427226,
      "stopped_by_fuel": false,
-     "state_hash": "9b4aac7882b0f39a"
+     "state_hash": "8a11244255f21b17"
     }
    },
    "status": "match",
@@ -324,7 +324,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 15,
-    "seconds_incidental": 0.21
+    "seconds_incidental": 0.22
    },
    "pendulum": {
     "exit": 0,
@@ -333,13 +333,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 15,
-    "seconds_incidental": 0.75,
+    "seconds_incidental": 0.81,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 109159374,
+     "steps": 109159574,
      "stopped_by_fuel": false,
-     "state_hash": "710d1ec21c03a0f2"
+     "state_hash": "6501c45dc239fc4d"
     }
    },
    "status": "match",
@@ -355,7 +355,7 @@
     "stderr_bytes": 282,
     "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
     "files_in_work": 13,
-    "seconds_incidental": 0.57
+    "seconds_incidental": 0.56
    },
    "pendulum": {
     "exit": 1,
@@ -364,13 +364,13 @@
     "stderr_bytes": 282,
     "stderr_sha256": "4c4d6c97ad4f50b68d1b705d6410fd67d5c932b7a21584dc8d97782a778a6a92",
     "files_in_work": 13,
-    "seconds_incidental": 11.77,
+    "seconds_incidental": 12.45,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 2529574982,
+     "steps": 2529574662,
      "stopped_by_fuel": false,
-     "state_hash": "d11a1049fedef342"
+     "state_hash": "f392f65e6a680631"
     }
    },
    "status": "match",
@@ -386,7 +386,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.17
+    "seconds_incidental": 0.2
    },
    "pendulum": {
     "exit": 7,
@@ -395,13 +395,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.77,
+    "seconds_incidental": 0.78,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 103093214,
+     "steps": 103092694,
      "stopped_by_fuel": false,
-     "state_hash": "8eb23ec6b2ee3349"
+     "state_hash": "75f3605227058454"
     }
    },
    "status": "match",
@@ -417,7 +417,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.44
+    "seconds_incidental": 0.6
    },
    "pendulum": {
     "exit": 0,
@@ -426,13 +426,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 10.67,
+    "seconds_incidental": 11.57,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 2364195235,
+     "steps": 2364195315,
      "stopped_by_fuel": false,
-     "state_hash": "83e582f34a5c8665"
+     "state_hash": "1dea8e8c5efe33af"
     }
    },
    "status": "match",
@@ -457,13 +457,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 3.92,
+    "seconds_incidental": 4.39,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 1342959894,
+     "steps": 1342959414,
      "stopped_by_fuel": false,
-     "state_hash": "d491d56b0b484db0"
+     "state_hash": "435dbdcc8e5bf57e"
     }
    },
    "status": "match",
@@ -479,7 +479,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 4.29
+    "seconds_incidental": 5.25
    },
    "pendulum": {
     "exit": 0,
@@ -488,13 +488,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 213.96,
+    "seconds_incidental": 223.61,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 77193754167,
+     "steps": 77003509841,
      "stopped_by_fuel": false,
-     "state_hash": "1aa737540e49005a"
+     "state_hash": "f729bbcf85caed39"
     }
    },
    "status": "match",
@@ -510,7 +510,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.25
+    "seconds_incidental": 1.21
    },
    "pendulum": {
     "exit": 1,
@@ -519,13 +519,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 33.56,
+    "seconds_incidental": 34.37,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 7625819514,
+     "steps": 7623091389,
      "stopped_by_fuel": false,
-     "state_hash": "18de48fcad8591e9"
+     "state_hash": "ac9f3841f6846ed5"
     }
    },
    "status": "match",
@@ -541,7 +541,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.14
+    "seconds_incidental": 1.17
    },
    "pendulum": {
     "exit": 0,
@@ -550,13 +550,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 26.24,
+    "seconds_incidental": 26.8,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 5628256657,
+     "steps": 5628256497,
      "stopped_by_fuel": false,
-     "state_hash": "93988ebc7edfab18"
+     "state_hash": "7a7931cdb0a66743"
     }
    },
    "status": "match",
@@ -572,7 +572,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.36
+    "seconds_incidental": 1.52
    },
    "pendulum": {
     "exit": 0,
@@ -581,13 +581,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 33.05,
+    "seconds_incidental": 34.86,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 7675225361,
+     "steps": 7675225241,
      "stopped_by_fuel": false,
-     "state_hash": "a1ebc1a2523b78a3"
+     "state_hash": "2d8f804fef4dee26"
     }
    },
    "status": "match",
@@ -603,7 +603,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.52
+    "seconds_incidental": 1.61
    },
    "pendulum": {
     "exit": 0,
@@ -612,13 +612,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 35.14,
+    "seconds_incidental": 36.37,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 8834424304,
+     "steps": 8834424510,
      "stopped_by_fuel": false,
-     "state_hash": "fb2c1aefffd83200"
+     "state_hash": "5ca46a02d69245cc"
     }
    },
    "status": "match",
@@ -634,7 +634,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.38
+    "seconds_incidental": 1.4
    },
    "pendulum": {
     "exit": 0,
@@ -643,13 +643,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 35.95,
+    "seconds_incidental": 35.99,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 8473275748,
+     "steps": 8159950289,
      "stopped_by_fuel": false,
-     "state_hash": "725f043c37eaa65c"
+     "state_hash": "f57054364d95c0f2"
     }
    },
    "status": "match",
@@ -665,7 +665,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 5.04
+    "seconds_incidental": 4.82
    },
    "pendulum": {
     "exit": 0,
@@ -674,13 +674,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 307.19,
+    "seconds_incidental": 336.79,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 84958027961,
+     "steps": 85829577350,
      "stopped_by_fuel": false,
-     "state_hash": "05f6a74a17268edd"
+     "state_hash": "f8e83bb87f91f104"
     }
    },
    "status": "match",
@@ -696,7 +696,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.23
+    "seconds_incidental": 1.16
    },
    "pendulum": {
     "exit": 0,
@@ -705,13 +705,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 28.05,
+    "seconds_incidental": 29.11,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 6326271834,
+     "steps": 6326211622,
      "stopped_by_fuel": false,
-     "state_hash": "f47b69d7e79183ef"
+     "state_hash": "772393b94d9824ff"
     }
    },
    "status": "match",
@@ -727,7 +727,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.22
+    "seconds_incidental": 2.36
    },
    "pendulum": {
     "exit": 0,
@@ -736,13 +736,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 81.5,
+    "seconds_incidental": 81.97,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 24352857336,
+     "steps": 23372054835,
      "stopped_by_fuel": false,
-     "state_hash": "e7d844814f5955ff"
+     "state_hash": "a5b50f760a140899"
     }
    },
    "status": "match",
@@ -758,7 +758,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.95
+    "seconds_incidental": 0.97
    },
    "pendulum": {
     "exit": 0,
@@ -767,13 +767,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 21.39,
+    "seconds_incidental": 21.24,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 4551279737,
+     "steps": 4551279513,
      "stopped_by_fuel": false,
-     "state_hash": "b9a9b4c53c2f9153"
+     "state_hash": "d202d742aea443c1"
     }
    },
    "status": "match",
@@ -789,7 +789,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.58
+    "seconds_incidental": 1.57
    },
    "pendulum": {
     "exit": 0,
@@ -798,13 +798,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 50.54,
+    "seconds_incidental": 52.65,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 12998552489,
+     "steps": 12981231076,
      "stopped_by_fuel": false,
-     "state_hash": "501ee919080aa327"
+     "state_hash": "b70e68c9a96a87e5"
     }
    },
    "status": "match",
@@ -820,7 +820,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.41
+    "seconds_incidental": 1.37
    },
    "pendulum": {
     "exit": 0,
@@ -829,13 +829,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 33.09,
+    "seconds_incidental": 33.67,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 7260181711,
+     "steps": 7260181636,
      "stopped_by_fuel": false,
-     "state_hash": "a3300e2c22695cf2"
+     "state_hash": "5256b3699277b73f"
     }
    },
    "status": "match",
@@ -851,7 +851,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 3.22
+    "seconds_incidental": 2.99
    },
    "pendulum": {
     "exit": 0,
@@ -860,13 +860,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 162.27,
+    "seconds_incidental": 165.88,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 47654910279,
+     "steps": 47647882387,
      "stopped_by_fuel": false,
-     "state_hash": "f300052c5138c8c8"
+     "state_hash": "8c43b62e8426cf83"
     }
    },
    "status": "match",
@@ -882,7 +882,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.04
+    "seconds_incidental": 0.07
    },
    "pendulum": {
     "exit": 0,
@@ -891,13 +891,13 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.06,
+    "seconds_incidental": 0.05,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 475396,
      "stopped_by_fuel": false,
-     "state_hash": "5ae86f958530cdee"
+     "state_hash": "e551ed1577d5c9ea"
     }
    },
    "status": "match",
@@ -913,7 +913,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.1
+    "seconds_incidental": 0.09
    },
    "pendulum": {
     "exit": 0,
@@ -922,13 +922,13 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 3.68,
+    "seconds_incidental": 4.0,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 959308337,
      "stopped_by_fuel": false,
-     "state_hash": "8fe378645334858f"
+     "state_hash": "48fb6624e8ca644c"
     }
    },
    "status": "match",
@@ -944,7 +944,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 14,
-    "seconds_incidental": 0.08
+    "seconds_incidental": 0.09
    },
    "pendulum": {
     "exit": 0,
@@ -953,13 +953,13 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 14,
-    "seconds_incidental": 0.45,
+    "seconds_incidental": 0.47,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 90920103,
+     "steps": 90920102,
      "stopped_by_fuel": false,
-     "state_hash": "e41090407fbbc396"
+     "state_hash": "a4cb49792a53ff19"
     }
    },
    "status": "match",
@@ -984,13 +984,13 @@
     "stderr_bytes": 135,
     "stderr_sha256": "67b70c950031699e95253e3d852b6dc23ea0fd582b2acc26594cd5b6d75b3cf9",
     "files_in_work": 13,
-    "seconds_incidental": 0.07,
+    "seconds_incidental": 0.06,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 448534,
      "stopped_by_fuel": false,
-     "state_hash": "68b9b0a49eadcb8b"
+     "state_hash": "18ff69123ef8c276"
     }
    },
    "status": "match",
@@ -1006,7 +1006,7 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.04
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -1015,13 +1015,13 @@
     "stderr_bytes": 64,
     "stderr_sha256": "52766f8c5f68c398abcd957ea7c22b4346b820ab8259c973e391a3b3b69885ab",
     "files_in_work": 13,
-    "seconds_incidental": 0.06,
+    "seconds_incidental": 0.08,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 1070612,
      "stopped_by_fuel": false,
-     "state_hash": "da782acdfa5eac7b"
+     "state_hash": "c40ab5269982fef1"
     }
    },
    "status": "match",
@@ -1046,13 +1046,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 2.55,
+    "seconds_incidental": 2.79,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 1456479109,
      "stopped_by_fuel": false,
-     "state_hash": "ae1b9d962c113be8"
+     "state_hash": "e63126733cc883a9"
     }
    },
    "status": "match",
@@ -1068,7 +1068,7 @@
     "stderr_bytes": 95,
     "stderr_sha256": "45f47ef1bb2b633c3e7b439137da9e0230fe9d9a2af182e4f972af946ea3531f",
     "files_in_work": 13,
-    "seconds_incidental": 0.05
+    "seconds_incidental": 0.04
    },
    "pendulum": {
     "exit": 1,
@@ -1083,7 +1083,7 @@
      "engine": "reference",
      "steps": 2961206,
      "stopped_by_fuel": false,
-     "state_hash": "a936d7530fd9756e"
+     "state_hash": "3702a6b8b1a8983c"
     }
    },
    "status": "match",
@@ -1114,7 +1114,7 @@
      "engine": "reference",
      "steps": 2633514,
      "stopped_by_fuel": false,
-     "state_hash": "235a762ac623e82f"
+     "state_hash": "727038bd34854bad"
     }
    },
    "status": "match",
@@ -1145,7 +1145,7 @@
      "engine": "reference",
      "steps": 2659525,
      "stopped_by_fuel": false,
-     "state_hash": "785965be99e43066"
+     "state_hash": "13e6cc39321beadf"
     }
    },
    "status": "match",
@@ -1170,13 +1170,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 1.11,
+    "seconds_incidental": 1.16,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 380786860,
      "stopped_by_fuel": false,
-     "state_hash": "6df51d63e6c11a53"
+     "state_hash": "1130984ace63cde3"
     }
    },
    "status": "match",
@@ -1188,26 +1188,26 @@
    "wasmtime": {
     "exit": 0,
     "stdout_bytes": 519,
-    "stdout_sha256": "795276a3f8469c0fcc4d20a5834dae85ac778771295aedd8f0af952bbbac369d",
+    "stdout_sha256": "1a35a74a4b8b8bf350ea821b502ac325b5a2bf12d785c62a5e66134370051def",
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.21
+    "seconds_incidental": 0.22
    },
    "pendulum": {
     "exit": 0,
     "stdout_bytes": 519,
-    "stdout_sha256": "795276a3f8469c0fcc4d20a5834dae85ac778771295aedd8f0af952bbbac369d",
+    "stdout_sha256": "1a35a74a4b8b8bf350ea821b502ac325b5a2bf12d785c62a5e66134370051def",
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 4.43,
+    "seconds_incidental": 4.77,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 2049965406,
+     "steps": 2049959579,
      "stopped_by_fuel": false,
-     "state_hash": "becc2c0b7f91487e"
+     "state_hash": "8bbb297fd5fe1c4b"
     }
    },
    "status": "match",
@@ -1236,9 +1236,9 @@
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 1313881,
+     "steps": 1318354,
      "stopped_by_fuel": false,
-     "state_hash": "e63736ed42fe883f"
+     "state_hash": "94d1327f8fd45f1a"
     }
    },
    "status": "match",
@@ -1267,9 +1267,9 @@
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 1625661,
+     "steps": 1626549,
      "stopped_by_fuel": false,
-     "state_hash": "1a735c5da674ba5e"
+     "state_hash": "4586ee3479bf2193"
     }
    },
    "status": "match",
@@ -1294,13 +1294,13 @@
     "stderr_bytes": 10,
     "stderr_sha256": "272537450a808cf739a0a1ff9f5301ad60f1cd8544643363f0288ec56400f31d",
     "files_in_work": 13,
-    "seconds_incidental": 0.03,
+    "seconds_incidental": 0.02,
     "timeout": false,
     "stats": {
      "engine": "reference",
-     "steps": 453700,
+     "steps": 453982,
      "stopped_by_fuel": false,
-     "state_hash": "83ef239b17294012"
+     "state_hash": "5a0da55d83b0c7ee"
     }
    },
    "status": "match",
@@ -1316,7 +1316,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.04
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -1325,7 +1325,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 14,
-    "seconds_incidental": 0.04,
+    "seconds_incidental": 0.05,
     "timeout": false,
     "stats": {
      "engine": "reference",
@@ -1347,7 +1347,7 @@
     "stderr_bytes": 15483,
     "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
     "files_in_work": 14,
-    "seconds_incidental": 0.09
+    "seconds_incidental": 0.07
    },
    "pendulum": {
     "exit": 0,
@@ -1356,7 +1356,7 @@
     "stderr_bytes": 15483,
     "stderr_sha256": "0eb90c5e0893372b0480569e5a5f63173d1f1b7fb1da264dcb248f147e52e6f9",
     "files_in_work": 14,
-    "seconds_incidental": 0.09,
+    "seconds_incidental": 0.08,
     "timeout": false,
     "stats": {
      "engine": "reference",
@@ -1378,7 +1378,7 @@
     "stderr_bytes": 127,
     "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
     "files_in_work": 13,
-    "seconds_incidental": 0.04
+    "seconds_incidental": 0.03
    },
    "pendulum": {
     "exit": 1,
@@ -1387,7 +1387,7 @@
     "stderr_bytes": 127,
     "stderr_sha256": "b3e59746db16b87b6cc8ccdac5f7add2a81e9c6188776393743da2cbff6da5db",
     "files_in_work": 13,
-    "seconds_incidental": 0.05,
+    "seconds_incidental": 0.04,
     "timeout": false,
     "stats": {
      "engine": "reference",
@@ -1409,7 +1409,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.04
+    "seconds_incidental": 0.05
    },
    "pendulum": {
     "exit": 0,
@@ -1418,13 +1418,13 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.04,
+    "seconds_incidental": 0.03,
     "timeout": false,
     "stats": {
      "engine": "reference",
      "steps": 1095638,
      "stopped_by_fuel": false,
-     "state_hash": "4c2e12a7b3c2fdaa"
+     "state_hash": "cffa0a5ea74bae99"
     }
    },
    "status": "match",
@@ -1449,7 +1449,7 @@
     "stderr_bytes": 0,
     "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "files_in_work": 13,
-    "seconds_incidental": 0.03,
+    "seconds_incidental": 0.04,
     "timeout": false,
     "stats": {
      "engine": "reference",

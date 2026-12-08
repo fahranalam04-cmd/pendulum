@@ -106,7 +106,8 @@ Costs are for the Worker's thread; the page only waits for the message.
 "Replay" means re-executing instructions from a checkpoint: up to
 `checkpoint_interval` steps, more where the memory bound has thinned old
 checkpoints out (docs/DESIGN.md section 3.3). For scale: natively the
-recorded SQLite workload re-executes about 4 million steps per reverse step
+recorded SQLite workload re-executes up to 4 million steps per reverse step
+where its checkpoints were kept (more across a stretch the bound thinned),
 in roughly 1.4 ms median (reports/timetravel_bound.json); the
 WebAssembly build has not been timed against native yet
 (`scripts/bench.py --web` writes reports/web_bench.json when it is; see the

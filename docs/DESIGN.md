@@ -385,7 +385,9 @@ Float rules:
   is a legal choice everywhere, and it makes results independent of the host
   CPU (x86 produces a negative default NaN, ARM and wasm hosts a positive
   one), so state hashes and recordings are portable across builds. Cost: one
-  self-comparison per float operator, to be measured in M3.
+  self-comparison per float operator. That cost was never measured on its
+own: no build without the canonicalisation exists to compare against, and
+the benchmarks (README, Performance) time the engine with it.
 - `min`/`max`, `nearest`, and every float-to-integer conversion are written
   out explicitly with range checks before the cast, because the C++ cast is
   undefined out of range.
@@ -662,7 +664,9 @@ server are stretch goals and are not designed here.
 ## 10. WASI preview 1 (M2)
 
 `src/wasi`: all 46 `wasi_snapshot_preview1` functions as a host module
-registered through the `Linker`. Four layers:
+registered through the `Linker`, of which six only return an error
+(`sock_accept`, `sock_recv`, `sock_send`, `sock_shutdown`: no socket is ever
+open; `fd_allocate`: `ENOTSUP`; `proc_raise`: `ENOSYS`). Four layers:
 
 - `hostfs.h`: about fifteen filesystem primitives on absolute host paths and
   open files, with a Win32 backend and a POSIX backend. Nothing in this layer

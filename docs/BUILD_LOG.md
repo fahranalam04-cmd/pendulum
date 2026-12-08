@@ -753,3 +753,54 @@ was an outage, and the workflow cannot fix it.
 why: `min` was given zeros of opposite sign 0 times, with generator
 revision 4 and with revision 5. Revision 3's find is described as luck, and
 no new generator was written.
+
+## Before the repository went public: an outside reading
+
+An independent verifier read a fresh clone against its own claims and
+found these, all fixed in one commit:
+
+- **Claims stronger than the evidence.** The README said Pendulum runs
+  CPython, SQLite, QuickJS and Lua "natively and in a browser"; only SQLite,
+  a WASI probe and the page's own programs have run in a browser. The page
+  said it records "every instruction"; it records the host's answers and
+  checkpoints, and re-executes. "All 46" WASI calls: 46 are registered, and
+  six of them only return an error. The README's opening said every number
+  traces to `reports/`; a few come from this log or from CI logs, and now
+  say so where they appear.
+- **Stale statements.** "Milestone 5's commits have not been through CI" and
+  "the probe step has not run yet" were false by then: CI was green on all
+  four jobs at `922b0ba` and `63d459d`, the probe at 11 checks, 0 failed,
+  and the WASI suite at 72 of 72 on both engines. The README now cites run
+  ids. The summary table gained a column naming the commit each result was
+  measured at and the engine changes made since.
+- **One wrong number**: 283,281 checkpoints thinned in the property test;
+  the report says 283,279.
+- **"4 to 74 failing commands"** for the three planted bugs could not be
+  traced to anything; CI's negative controls print 2, 4 and 61 on Tier A for
+  both engines, the same as this log's first run, and the README now says
+  that.
+- **The resume bullets** repeated verb roots and opened one bullet with a
+  word that implies hand-typed code. They were rewritten, and
+  `scripts/check_bullets.py` (in `ctest`, with a self-test that plants four
+  kinds of error) now fails if a bullet's number is missing from its
+  footnote or a cited report key is missing or holds another value.
+- **A sister project's path** was the default for Playwright in
+  `web/test/pw.mjs`. The default is now `$PENDULUM_DATA/playwright`, and
+  `scripts/public_paths.py` checks code and configuration files for
+  drive-letter paths as well as documents, with a planted line it must
+  flag.
+- `THIRD_PARTY.md` now lists the benchmark inputs and comparison engines,
+  and the wasi-libc linked into the committed guest binaries.
+- **Reports measured before later engine changes.** The reference engine's
+  real-program list was run again at `63d459d` (21 minutes, not timed), in a
+  clean worktree of that commit with the main checkout's `build/pendulum`
+  (the same sources; the build was up to date, hence `<local>/pendulum` in
+  the report's command): 44 of 44, as before; the report it replaces was of `2f515bc`, before the
+  `throw_ref` bounds check and the WASI host's changes. Both spec suites
+  were run again at `63d459d` on the reference and `fast` engines without
+  replacing the report (of `b65d244`), in a tree whose only uncommitted
+  changes were to documents and scripts: the same totals and the same step
+  count on all 406 files. The real-program SQLite is still compiled from
+  absolute paths, so its SHA-256 depends on the build directory; it was
+  left so, since every real-program report was measured on that binary,
+  and the README says so.

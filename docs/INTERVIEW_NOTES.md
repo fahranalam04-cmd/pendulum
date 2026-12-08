@@ -266,7 +266,8 @@ Because the harness was made to fail on purpose first. After the first
 build passed almost everything, three bugs were planted in the engine
 (`f32.min` ignoring the sign of zero, `i32.load16_s` zero-extending,
 `br_table` taking the wrong default); the harness had to report each, and
-did (2, 4 and 61 failing commands). Later a fourth, a fused
+did (2, 4 and 61 failing Tier A commands, in the build log and again in
+CI's negative controls on both engines). Later a fourth, a fused
 `i32.lt_u; br_if` comparing as signed, was planted in the fast engine, and
 the spec suite did **not** see it: all 115,233 passing commands still pass,
 because the suite checks comparisons by returning their value, never by
@@ -361,7 +362,8 @@ returns, and the driver keeps it at least one function length away from the
 limit, letting the reference engine take the last steps exactly
 (`docs/DESIGN.md` section 4.3). A planted bug that charges a fused
 compare-and-branch as one step instead of two leaves every result right;
-only the step comparison sees it (35 spec files, 6 fuzz modules). That is
+only the step comparison sees it (35 spec files in CI's negative control,
+run 48071635278; 6 fuzz modules in `reports/fuzz.json`). That is
 why the step count is compared everywhere, not only results.
 
 ### 21. A breakpoint was missed on one engine only. What happened?
