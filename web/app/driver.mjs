@@ -195,6 +195,8 @@ export class Driver {
       if (gen !== this.generation) return;
       this.code.set(loc.func, { ...c, from, to: from + c.code.length });
       this.onView(this.state, { codeOnly: true });
+      // the program may have moved on while this was in flight
+      if (this.state) this.fetchCode(this.state);
     });
     this.pump();
   }

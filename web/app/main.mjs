@@ -88,6 +88,7 @@ function onView(st, data) {
     inspector.setTape(st.location, st.location && driver.code.get(st.location.func));
     return;
   }
+  if (page.guest && (driver.end !== page.cliEnd || !!st.ended !== page.cliEnded)) updateCli();
   const now = performance.now();
   if (st.step < page.prevStep) page.reverseUntil = now + 260;
   page.prevStep = st.step;
@@ -562,8 +563,18 @@ function updateCli() {
   const g = page.guest;
   const file = g.wasm.split('/').pop();
   const rec = `${g.id}-${driver.end}.pnlog`;
-  const fuel = driver.isGame && !driver.state?.ended ? ` --fuel ${driver.end}` : '';
-  $('cli-cmd').textContent = `pendulum run --replay ${rec}${fuel} --stats stats.json ${file}`;
+  // A replay runs until the recording runs out (--fuel does not apply to
+  // it). A game that has not ended runs out at its next read of input, a
+  // few instructions after the last recorded step, so the command asks for
+  // the state hash at exactly that step as well.
+  const open = driver.isGame && !driver.state?.ended;
+  const at = open ? ` --hashes hashes.txt --hash-every ${driver.end}` : '';
+  $('cli-cmd').textContent = `pendulum run --replay ${rec}${at} --stats stats.json ${file}`;
+  $('cli-note').textContent = open
+    ? `The game has not ended, so the replay stops where the recording runs out, at its next read of input. The first line of hashes.txt is the state at step ${fmt(driver.end)}, the moment shown here.`
+    : 'stats.json then holds the step count and state hash, the same as here.';
+  page.cliEnd = driver.end;
+  page.cliEnded = !!driver.state?.ended;
 }
 
 $('export-rec').addEventListener('click', async () => {
@@ -576,7 +587,9 @@ $('export-rec').addEventListener('click', async () => {
     const name = `${page.guest.id}-${driver.end}.pnlog`;
     download(new Uint8Array(rec), name);
     updateCli();
-    out.textContent = `Saved ${name} (${fmt(rec.byteLength)} bytes). Natively it ends at step ${fmt(driver.end)} with state hash ${hash}.`;
+    out.textContent = driver.isGame && !driver.state?.ended
+      ? `Saved ${name} (${fmt(rec.byteLength)} bytes). Natively, hashes.txt starts with step ${fmt(driver.end)} and state hash ${hash}.`
+      : `Saved ${name} (${fmt(rec.byteLength)} bytes). Natively it ends at step ${fmt(driver.end)} with state hash ${hash}.`;
   } catch (e) {
     out.classList.add('err');
     out.textContent = `Could not export: ${e.message}`;
