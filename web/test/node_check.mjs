@@ -343,8 +343,8 @@ function writeReport() {
       cpu_name: os.cpus()[0]?.model ?? null,
       git_commit: git('rev-parse', 'HEAD'),
       git_dirty: git('status', '--porcelain', '--', '.', ':(exclude)reports') ? true : false,  // as scripts/bench.py
-      // Host paths only (a drive letter, /c/..., /home/..., /Users/..., as
-      // scripts/public_paths.py recognises them); a guest path such as
+      // Host paths only (a drive letter, a one-letter mount, a POSIX home
+      // directory, as scripts/public_paths.py recognises them); a guest path such as
       // /work/db.sqlite is left as it is.
       command: 'node ' + process.argv.slice(1)
         .map((a) => (/^[A-Za-z]:[\\/]|^\/(?:[a-z]|home|Users)\//.test(a) ? publicPath(a) : a)).join(' '),
