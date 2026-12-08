@@ -7,9 +7,10 @@
 // of fuel, posting {event: "progress", id, state} after each slice and
 // yielding to the event loop between slices, so that a {method: "pause"}
 // posted meanwhile stops it at the next slice boundary. With
-// {through: "breakpoints"} it does not stop at breakpoints but lists the
-// steps where it passed one (state.stops), e.g. to find every frame of a
-// recording in one call. "batch" runs a list of calls, [[method, ...args],
+// {through: "breakpoints"} it does not stop at breakpoints inside recorded
+// history but lists the steps where it passed one (state.stops), e.g. to
+// find every frame of a recording in one call; it stops at the first
+// breakpoint reached live. "batch" runs a list of calls, [[method, ...args],
 // ...], in one message and answers with the list of their results (byte
 // results transferred), so a page that needs several things per frame
 // waits for one round trip.
@@ -29,7 +30,7 @@ async function runSliced(engine, id, { slice = 1_000_000, maxSteps = Infinity, t
   for (;;) {
     const left = maxSteps - (engine.state().step - start);
     let st = engine.run(Math.max(0, Math.min(slice, left)));
-    while (stops && st.reason.stop === 'breakpoint' && st.step - start < maxSteps) {
+    while (stops && st.reason.stop === 'breakpoint' && st.replaying && st.step - start < maxSteps) {
       stops.push(st.step);
       st = engine.run(Math.max(0, Math.min(slice, maxSteps - (st.step - start))));
     }

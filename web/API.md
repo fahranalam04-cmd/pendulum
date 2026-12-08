@@ -118,7 +118,7 @@ README, "In a browser"), so scale these by an unknown factor.
 | `unload()` | | frees everything |
 | `state()` | `State` | constant |
 | `run(steps)` | `State` | executes up to `steps` instructions; at full speed when no breakpoint or watchpoint is set, otherwise instruction by instruction around them. Takes checkpoints as it goes |
-| `runSliced({slice, maxSteps, through}, onProgress)` (client) | `State` | `run(slice)` repeatedly, a progress message after each, until the end, a breakpoint, a watchpoint, `maxSteps` or `pause()`. With `through: 'breakpoints'` it runs on past breakpoints and returns their steps in `state.stops` (every frame of a recorded game, in one call) |
+| `runSliced({slice, maxSteps, through}, onProgress)` (client) | `State` | `run(slice)` repeatedly, a progress message after each, until the end, a breakpoint, a watchpoint, `maxSteps` or `pause()`. With `through: 'breakpoints'` it runs on past breakpoints inside recorded history (`replaying`) and returns their steps in `state.stops` (every frame of a recorded game, in one call); it stops at the first breakpoint reached live |
 | `batch([[method, ...args], ...])` (client) | array of results | the calls one after another in the Worker, answered in one message; byte results are transferred `ArrayBuffer`s, a failed call is `{error}` in its place. For a page that needs several things per frame or per drag event |
 | `pause()` (client) | | takes effect at the next slice boundary |
 | `runTo(step)` | `State` | forwards: executes (or replays) the distance. Backwards: one checkpoint restore (copies the pages that differ) plus a replay of up to one checkpoint interval |
