@@ -224,6 +224,13 @@ refused by `hostfs::unsafe_component`. It is sound against the guest; it is
 not race-free against another host process changing the tree during a
 call, which the README states.
 
+The rules are chosen by which file system is underneath, not by which
+compiler built the tool. The tools compiled to WebAssembly and run under
+Node on Windows reach Win32 through Node, so they need the Windows rules
+too. They did not have them until 5 failing unit tests, which looked like a
+path quirk, were diagnosed (`src/wasi/noderawfs.cpp`). A failing test left
+as "not diagnosed" was hiding a device-name hole.
+
 ### 14. How does the browser build work?
 
 The same sources compiled with Emscripten (`CMakeLists.txt`, the
@@ -235,7 +242,10 @@ pause message can get in. Standard output is captured with the step of
 every write, so "output as of step N" is a filter, not a re-run. The memory
 heat map comes from the page lists checkpoints already hold, so it costs no
 execution. Recordings use the command-line tool's format: one made in the
-browser build replays natively, which `web/test/node_check.mjs` checks.
+browser build replays natively, and one made natively replays in the
+browser build, with a pre-opened directory too; `web/test/node_check.mjs`
+checks both, and live `--deterministic` runs of the two must also agree
+step for step.
 
 Two Emscripten details worth knowing: computed goto has no WebAssembly
 equivalent, so LLVM lowers the `goto` dispatch to a `br_table` switch; and
@@ -383,14 +393,17 @@ both engines).
 - **Thinning that knows the debugger.** The budget drops checkpoints by age;
   a debugger session has places it keeps returning to (breakpoint hits),
   which should be kept denser.
-- **Determinism across file systems.** The deterministic host fixes the
-  clock, entropy, timestamps and file numbers, but not a directory's size
-  and link count. Found at the very end: the browser build ran SQLite with
-  a directory to the same step count, output and files as the native tool,
-  yet its state hashes differed from the moment SQLite `lstat()`ed the
-  directory (Emscripten's in-memory file system says 4,096 bytes). Found by
-  bisecting state hashes to a 100-step window and reading the call stack
-  there; `reports/web.json` keeps the 2 failed checks.
+- **Audit the host interface first, not after a failure.** The
+  deterministic host was built one fix at a time (clock, entropy,
+  timestamps, file numbers). Then the browser build and the native tool
+  disagreed on SQLite with a directory, bisected to the `lstat()` of the
+  directory (Emscripten's in-memory file system says 4,096 bytes). Reading
+  every WASI call for what it reveals of the host found four more fields
+  that passed through: listing order, inode numbers in directory entries,
+  inode reuse after a removal, and the standard streams' type. Each was
+  latent, not yet seen in a failure. The audit is DESIGN section 10.1,
+  checked by a probe program and a planted control. It should have come
+  before the first deterministic run.
 - **Stdin that can wait.** In the browser build a read with no input queued
   is end of file. A host call that can suspend the run (return to the
   Worker, wait for input, resume) needs a new stop reason in the driver and

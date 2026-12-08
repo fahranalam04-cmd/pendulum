@@ -48,7 +48,7 @@ and compares byte for byte. The Pages workflow runs both (`--check`, and
 `build.py` removes every custom section except `name` and `target_features`.
 What it removes says where and with what the toolchain was built, not what
 the program does: wasi-sdk's libc carries DWARF whose strings name the
-directory it was compiled in (`C:\...` in the Windows release), and
+directory it was compiled in (a drive-letter path in the Windows release), and
 `producers` holds clang's version string, which the Windows and Linux releases
 of wasi-sdk 34 spell differently (`23.1.0-rc3` and `23.1.0-wasi-sdk`, the same
 LLVM commit). Until they were removed, every guest built on the Linux Pages

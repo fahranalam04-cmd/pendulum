@@ -138,8 +138,8 @@ the bracketed numbers are footnotes naming the report and key it comes from.
 | Going backwards equals running forward | 10,146 trials, 0 mismatches [22] |
 | Cost of recording, without a memory bound | 10.5% slower, geometric mean of six workloads; a step back about 1 ms [25] |
 | Cost of recording with the default 256 MiB bound | SQLite 1.3245 times (1.1481 unbounded), Brotli 1.2313 (1.23); SQLite's 8.1 billion steps held in 237,021,171 bytes of checkpoints instead of 1,192,200,844 [26] |
-| Browser build under Node, against the native tool | debugger checks 54 of 54; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal; SQLite with a directory and standard input: steps, output, exit code and files equal, state hashes **not** (directory metadata differs between file systems), 5 of 7 checks [31] |
-| The page in headless Chromium, against the native tool | 50 of 50 checks over 3 programs: hashes forward, after shuffled moves and natively agree; exported recordings replay natively; who-wrote-this confirmed by a watchpoint; share links reopen [32] |
+| Browser build under Node, against the native tool | debugger checks 54 of 54; SQLite 2,230,661,879 steps with 224 state hashes, reached backwards, equal; SQLite with a directory and standard input: steps, output, exit code, files and 40 state hashes equal, and recordings replay across hosts both ways, **11 of 11** checks (5 of 7 before deterministic mode stopped passing directory metadata through); the same for a probe of every host-dependent field, whose planted control fails [31] |
+| The page in headless Chromium, against the native tool | 53 of 53 checks over 3 programs: hashes forward, after shuffled moves and natively agree; exported recordings replay natively; who-wrote-this confirmed by a watchpoint; share links reopen [32] |
 | Browser build's speed | **not measured**: the machine was never quiet enough in a 2-hour wait (In a browser) |
 
 ### Real programs, byte for byte against wasmtime
@@ -399,7 +399,7 @@ Each of 31 real-program runs (12 of CPython, 5 of SQLite, 5 of QuickJS, 4 of
 Lua, 5 of the wabt tools) was recorded on the fast engine against the real
 host: the real clock, real entropy, real files. While recording, a checksum
 of the whole state (every memory, global and table, the call stack and the
-value stack) was written at 1,100 or more evenly spaced step counts. Each
+value stack) was written at 1,098 or more evenly spaced step counts. Each
 recording was then replayed with nothing but the module and the log, with no
 files, no directories, no environment and no arguments, and the checksum at
 every one of those steps had to be the recorded one. All 31 are, on the fast
@@ -569,15 +569,24 @@ What shows that it is the same engine:
   pushed through the API; it reads a SQL file from the directory, writes a
   database there and prints an error. Against the native tool: the same
   39,532,067 steps, the same standard output, standard error and exit code,
-  and the same two files left in the directory. The state hashes do **not**
-  agree, from about step 75,000 on: SQLite `lstat()`s the directory, and the
-  directory's metadata (Emscripten's in-memory file system says 4,096 bytes)
-  differs from what NTFS reports, which the deterministic host passes
-  through rather than fixing. The memory differs by that answer and nothing
-  else visible; the two failed checks are reported as such, 2 of 7.
+  the same two files left in the directory, and the same state hash at 40
+  steps, each reached backwards. A recording made by either side, against
+  its own file system, replays on the other with the recording side's 40
+  hashes. `web/test/wasi/probe.c` asks every question in DESIGN section
+  10.1's table (directory sizes and link counts, listing order, inode
+  numbers before and after a removal, the standard streams' type) and is
+  held to the same checks; CI runs it on Linux against the browser build.
+  Until the audit behind that table, deterministic mode passed a
+  directory's metadata, a listing's order and the standard streams' type
+  through from the host, and these hashes differed from step 75,000 on (2
+  of 7 checks failed). A planted bug that passes a directory's size and
+  link count through again makes the check fail (4 checks), and so does
+  one that leaves host writes out of the recording. Only live
+  `--deterministic` runs changed; the recording format did not, and
+  recordings made before still replay.
 - **The page, in a real browser** [32] (`scripts/web-e2e.sh`, headless
-  Chromium, the site served under `/pendulum/` as on GitHub Pages): 50 of
-  50 checks over its three programs. For each, state hashes at 8 steps taken
+  Chromium, the site served under `/pendulum/` as on GitHub Pages): 53 of
+  53 checks over its three programs. For each, state hashes at 8 steps taken
   going forward equal those after moving to the same steps in a shuffled
   order (starting from the end), and those of a native run with the same
   input; the native run also gives the same step count, final hash and
@@ -587,7 +596,9 @@ What shows that it is the same engine:
   different frames. "Who wrote this?" lands on a step whose instruction
   writes the address (a watchpoint set there fires on the next
   instruction), a share link reopens the same step and state, and nothing
-  logs an error or fails to load. Nothing there is timed.
+  logs an error or fails to load. At 390 x 844, a phone's size, the game,
+  the timeline, its "drag me backwards" hint and the play button are all on
+  the first screen, with no sideways scrolling. Nothing there is timed.
 
 How fast it runs: **not measured.** The harness for it exists
 (`scripts/bench.py --web DIR --web-tail DIR`: CoreMark under Node in each
@@ -602,11 +613,13 @@ An untimed run under Node during development is not a measurement and is
 not quoted. Which dispatch form is fastest under Emscripten is therefore
 also not known; all of them are correct.
 
-Not checked: the unit tests compiled to WebAssembly run under Node with 5
-of 99 failing on Windows, all of them tests of WASI directories, where the
-pre-opened directory reports a bad descriptor (not diagnosed); they were not
-weakened and not fixed, and the CI job that runs them on Linux (started by
-hand) has not run yet. See Limitations.
+The unit tests compiled to WebAssembly pass under Node on Windows, 99 of
+99 with 64,001 checks. Until this round 5 of them failed with a bad
+descriptor on the pre-opened directory, and finding why closed a sandbox
+hole: Windows device names reached Win32 through Node (build log, after
+milestone 5). On Linux they had passed all along: the CI job started by
+hand at `98dabc5` printed `99 tests, 64001 checks, 0 failed tests`, and the
+spec suites under Node gave the same totals as natively.
 
 ### Spec conformance
 
@@ -684,7 +697,7 @@ command are in `engines.reference.meta`.
 28. `reports/fuzz.json`: `runs["planted-rev5-fast:catch-all-receives-values"]` and `runs["planted-rev6-fast:catch-all-receives-values"]` (`detected`, `modules_until_detected`, `seeds_tried`, `detected_by_the_wasmtime_comparison`, `detected_by_the_engine_comparison`, `divergences`)
 29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all`, `.catch_all_ref` and `.min` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
-31. `reports/web.json`: `checks["demo.wasm"]`, `checks["sqlite3.wasm :memory: ..."]` and `checks["sqlite3.wasm /work/db.sqlite"]` (`checks`, `failed`, `failed_checks`, `steps`, `state_hashes_compared`, `wasi`, `meta`)
+31. `reports/web.json`: `checks["demo.wasm"]`, `checks["sqlite3.wasm :memory: ..."]`, `checks["sqlite3.wasm /work/db.sqlite"]` and `checks["probe.wasm"]` (`checks`, `failed`, `failed_checks`, `steps`, `state_hashes_compared`, `wasi`, `across_hosts`, `meta`); the controls `checks["control:deterministic-dir-metadata-passthrough"]` and `checks["control:host-writes-not-logged"]` (`negative_control`, `detected`, `failed_checks`)
 32. `reports/web-e2e.json`: `summary` (`checks`, `failed`, `guests`, `hashes_compared`), `guests[*]` (`steps`, `state_hash`, `native`, `hash_steps`, `shuffled_order`, `replay_command`, `who_wrote`, `mid_game`, `wasm_sha256`), `meta` (browser, commit, seed)
 
 How to read these numbers honestly:
@@ -844,13 +857,16 @@ The reasons for each choice, and the alternatives rejected, are in
   the program; a read from standard input with nothing queued is end of
   file rather than a wait; the Worker's heap, which holds the program's
   memory and the checkpoints, is limited to 4 GiB. Built with Emscripten
-  7.0.1 only. Its speed has not been measured. `--deterministic` makes a run
-  repeatable on one file system, not across file systems: directory
-  metadata is passed through, so the browser build's state hashes on a
-  program that stats a directory differ from the native tool's. The unit tests compiled to WebAssembly fail 5 of 99 under Node
-  on Windows, all WASI-directory tests. The CI job for the browser build
-  (its Node check on every push; the WebAssembly unit tests and spec suites
-  when started by hand) has been written but has not run yet.
+  7.0.1 only. Its speed has not been measured. `--deterministic` is
+  repeatable across the file systems checked here (NTFS, and Emscripten's
+  in-memory one, under Node on Windows) but not against what a file system
+  itself decides: case-insensitive names, names Windows refuses, symbolic
+  links without Developer Mode, hard links in the in-memory file system
+  (DESIGN section 10.1); a recording is repeatable anywhere. ext4 is
+  covered only by the CI job's probe step, which has not run yet. The rest
+  of that job was green on Linux: its Node check on the push of `16bf16c`,
+  and the WebAssembly unit tests and spec suites, started by hand, at
+  `98dabc5`.
 - **Compilers.** Built and tested locally with GCC 16 on Windows only,
   including the switch-only build that stands in for MSVC. MSVC itself has
   never compiled it. Emscripten 7.0.1 (Clang) builds the engine and the tools

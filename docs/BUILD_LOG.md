@@ -623,3 +623,117 @@ The same review moved the browser build's long CI steps (WebAssembly unit
 tests and spec suites) behind a manual start, leaving the build and its
 Node check on every push, as the project's rule for cheap default jobs
 asks.
+
+## After milestone 5: the open ends
+
+**The five unit tests that failed under Node on Windows were a sandbox
+hole.** Built with Emscripten and run under Node (`NODERAWFS`, Node's
+direct file-system access), 5 of the 99 unit tests failed with error 8, a
+bad descriptor, on the pre-opened directory itself. The same tests passed
+on Linux (CI at `98dabc5`: `99 tests, 64001 checks, 0 failed tests`),
+which pointed at Windows. The cause was in
+Emscripten's `realpath()`, which understands neither a path that starts
+with a drive letter nor `/tmp`. The pre-open was resolved through it, failed, and was
+never opened. The fix takes the path as given, made absolute with the
+working directory, when `realpath()` fails. Four tests then passed. The
+fifth, `wasi_host_specific_path_tricks_name_nothing`, now failed for a
+better reason: names such as `NUL`, `a:b` or a trailing dot passed the
+POSIX backend's rules, and the backend reaches the Win32 API through Node,
+where those names mean something else. So the browser build's tools could
+reach a device name on Windows. Under Node on Windows the POSIX backend now
+applies the Windows rules for names (`hostfs_names.cpp`, switched on by
+`src/wasi/noderawfs.cpp`): 99 of 99 tests, 64,001 checks. The failures had
+been put down to "a mismatch with Windows paths, not diagnosed". The
+diagnosis found a real hole that the broken pre-open had been hiding.
+
+**Deterministic mode, audited call by call.** Milestone 5 ended with SQLite
+on a pre-opened directory giving different state hashes in the browser
+build and the native tool. The cause was a directory's size and link count,
+which deterministic mode passed through. Rather than fix those two fields,
+every WASI preview 1 call was read for what it lets a program see of the
+host. The result is the table in DESIGN section 10.1. Four more things were
+passed through and differ between file systems:
+
+- the order of a directory listing (NTFS collation, ext4 hash order,
+  Emscripten creation order);
+- inode numbers in directory entries;
+- the reuse of a freed inode number, which ext4 does and the others do not;
+- the type of the standard streams (a terminal, a file or a pipe, which
+  changes libc's buffering).
+
+Deterministic mode now gives the same answer for each. Directories report
+4,096 bytes and one link. Listings are in byte order. File numbers are
+handed out in the order the program first sees each file and are forgotten
+when it removes the file. Standard streams behave as pipes. Recordings did
+not need any of this: they log every answer and every byte written. A
+recording made natively already replayed in the browser build, and that is
+now part of the check, in both directions. The recording format did not
+change, and older recordings still replay. What changed is what a live
+`--deterministic` run sees, so every report built on one was run again.
+
+The check is the Node check with a pre-opened directory, on SQLite and on a
+small probe (`web/test/wasi/probe.c`) that asks each question in the table:
+
+- before: 7 checks, 2 failed;
+- after: SQLite 39,532,067 steps, 40 state hashes equal live and 40 + 40
+  across hosts, 11 checks, 0 failed;
+- negative control (`deterministic-dir-metadata-passthrough`, which passes
+  the directory fields through again): 4 checks failed.
+
+ext4's inode reuse is known from its documented behaviour, not seen here.
+The CI job that runs the probe on Linux is the first place it can show up.
+
+**`--fuel` was ignored in three of four modes.** `pendulum run --fuel N`
+stopped a plain run. With `--record`, `--replay` or `--hashes`, which go
+through a debugging session, it was ignored without a word: the run went to
+the end. It came up because the page needed a native command for a game
+that is still open, and could not say "stop at step N". It printed a
+`--hashes` command instead. Now the session stops at the fuel too. It
+reports the same trap, exit code and step count, and `stopped_by_fuel` in
+`--stats`. `pendulum debug --fuel` is refused, because the debugger has
+`goto`. The page's command is now `--fuel <end>`. `tests/cli/fuel.py` has
+19 failures against the old binary and none against the new one.
+
+**The page on a phone hid the one thing to do.** At 390 x 844 the timeline
+began at 1,076 px and its "drag me backwards" hint at 1,042 px, both below
+the first screen, under the header and the introduction. On narrow screens
+the header is now compact and the introduction one line. The timeline sits
+directly under the game, with the hint between them. The timeline now spans
+544 to 616 px, and the page does not scroll sideways. The end-to-end check
+now opens the page at that size and fails if any of these leaves the first
+screen.
+
+**The Pages build's warnings, read one by one.** Run 48053175443 succeeded
+with six warning annotations and eleven compiler warnings in its log.
+
+- **The rebuilt guests differed on Linux.** Every guest rebuilt on the
+  Linux runner differed from the copy built on Windows, SQLite included
+  (2,151,713 bytes against 2,148,733). The workflow only warned. A
+  section-by-section comparison showed what moves with the host: the DWARF
+  that wasi-sdk's libc carries (its strings name the directory it was built
+  in, a drive-letter path on Windows) and the `producers` section (clang's version
+  string, `23.1.0-rc3` on Windows and `23.1.0-wasi-sdk` on Linux, for the
+  same LLVM commit). `build.py` now drops every custom section except
+  `name` and `target_features`. Step counts and state hashes stay the same
+  on both engines for all three guests (checked against the old files).
+  The files themselves are smaller: SQLite is 1,775,797 bytes. A
+  difference is now an error that stops the deploy and prints the per-section
+  table. Whether the Linux build is now byte-identical is first known on
+  the next push.
+- **The wasi-sdk download was not pinned.** It is now checked against the
+  SHA-256 that GitHub publishes for the release asset, which equals the
+  digest the run printed.
+- **Eleven compiler warnings.** These `-Wshorten-64-to-32` warnings came from
+  the 32-bit build: table and memory indices narrowed after their bounds
+  checks. They are now explicit casts, plus one in the debugger that the
+  page's build does not compile.
+
+One annotation said that four actions still targeted Node 20; they were
+moved to the majors that run on Node 24. The other three came from the
+cache service, which answered 400 and "services aren't available". That
+was an outage, and the workflow cannot fix it.
+
+**`f32.min` stays a documented miss.** The fuzzer's counters already said
+why: `min` was given zeros of opposite sign 0 times, with generator
+revision 4 and with revision 5. Revision 3's find is described as luck, and
+no new generator was written.

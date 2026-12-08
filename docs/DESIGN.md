@@ -953,6 +953,13 @@ The engine is plain C++20 with no threads and no OS dependency below the
   and the page asked for a hash at that step with `--hash-every` instead;
   `tests/cli/fuel.py` now holds the session path to the plain path's stop,
   state and report.)
+- **The guests are pinned bytes.** A recording names the checksum of the
+  module it was made from, and the page's step counts, hashes and share
+  links describe one exact file. `web/guests/build.py` therefore drops the
+  custom sections that record the build host: wasi-sdk's DWARF paths and
+  clang's `producers` string. Those differed between the Windows and Linux
+  releases of wasi-sdk 34, and no instruction reads them. The Pages workflow
+  refuses to deploy a guest that differs from the committed or pinned one.
 
 ## 12. Known risks, written down now
 
@@ -1034,10 +1041,15 @@ With more time, or done again:
 - **The pre-decoded form is eager and 16 bytes per instruction.** Fine for the
   spec suite; for 30 MB modules it should become lazy per function (the
   validator API already validates one function at a time).
-- **The browser build's standard input cannot wait,** and its unit tests
-  fail 5 of 99 under Node on Windows (WASI directory tests, all with a bad
-  descriptor error from the pre-open; not diagnosed). Both are known,
-  neither is fixed.
+- **The browser build's standard input cannot wait.** A read with nothing
+  queued is end of file. Its unit tests, which failed 5 of 99 under Node on
+  Windows, now pass. The cause was Emscripten's `realpath()`, and fixing it
+  closed a sandbox hole (section 10).
+- **The sandbox resolves names, not handles.** On Windows, device names are
+  refused by name, and under Node the same rules have to be switched on
+  separately (`noderawfs.cpp`). Handle-relative opens (`openat`, `NtCreateFile`
+  relative to a directory handle) would remove both the check-then-use race
+  and the need for a name list.
 - **The instruction table drives the decoder and validator but the
   interpreter's `switch` is written by hand.** `-Wswitch` catches a missing
   case, not a wrong one; the spec suite is what checks the semantics.
