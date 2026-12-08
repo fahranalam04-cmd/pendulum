@@ -7,9 +7,10 @@
    "fuzz.json",
    "real_programs.fast.json",
    "timetravel.json",
+   "web-e2e.json",
    "web.json"
   ],
-  "reports_sha256": "d7cfa4e55c63af6bc1a6451de4269caab4d419a117cc85e80b733d5a61ffe756"
+  "reports_sha256": "ff3c274dc31c7e8d20434794031fa1c90528ac0b48dd441fd4c2fc839d6c2bef"
  },
  "facts": [
   {
@@ -59,6 +60,13 @@
    "unit": "/ 54",
    "what": "checks of this browser build under Node against the native tool: state hashes reached backwards, the debugger's answers, a recording replayed natively.",
    "source": "reports/web.json checks[\"demo.wasm\"]",
+   "tone": "zero"
+  },
+  {
+   "value": "50",
+   "unit": "/ 50",
+   "what": "checks of this page in headless Chromium against the native tool, over 3 programs: 55 state-hash comparisons (forward, after moves in shuffled order, natively), recordings exported by the page and replayed natively, who-wrote-this confirmed by a watchpoint, share links reopened.",
+   "source": "reports/web-e2e.json summary",
    "tone": "zero"
   }
  ]

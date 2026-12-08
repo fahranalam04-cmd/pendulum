@@ -97,11 +97,13 @@ def build() -> dict:
     if e2e_path.exists():
         e2e = report("web-e2e.json")
         s = e2e["summary"]
+        ok = s["checks"] - s["failed"]
         facts.append({
-            "value": f"{s['passed']}", "unit": f"/ {s['checks']}",
-            "what": f"checks of this page in a browser: {s['guests']} programs rewound to {n(s['hashes_compared'])} recorded states in shuffled order, "
-                    "each recording replayed by the native tool to the same final step and state hash.",
-            "source": "reports/web-e2e.json summary", "tone": "zero" if s["passed"] == s["checks"] else "caveat",
+            "value": n(ok), "unit": f"/ {n(s['checks'])}",
+            "what": f"checks of this page in headless Chromium against the native tool, over {s['guests']} programs: "
+                    f"{n(s['hashes_compared'])} state-hash comparisons (forward, after moves in shuffled order, natively), "
+                    "recordings exported by the page and replayed natively, who-wrote-this confirmed by a watchpoint, share links reopened.",
+            "source": "reports/web-e2e.json summary", "tone": "zero" if s["failed"] == 0 else "caveat",
         })
 
     digest = hashlib.sha256()

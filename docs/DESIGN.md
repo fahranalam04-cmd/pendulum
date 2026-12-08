@@ -853,6 +853,23 @@ The engine is plain C++20 with no threads and no OS dependency below the
 - **The host is not rewound.** As natively, going back changes the program's
   state, not the virtual file system or what was captured; output as of a
   step is answered from the capture.
+- **The page** (`web/index.html`, `web/app/`, guests in `web/guests/`) adds
+  nothing to the engine. Its game reads one byte of standard input per
+  frame, so every key press is an ordinary logged host answer; a breakpoint
+  on the game's `read_input` marks frame boundaries, and data addresses come
+  from symbols the guests export (`-Wl,--export=`). **Fork** (taking a
+  different path from a past step) is in the web layer only: it rebuilds the
+  program from the same bytes and options, gives it the input log truncated
+  to the entries before the current step, and replays to that step; host
+  state such as the clock restarts deterministically, so the result equals a
+  fresh run with that input (`web/test/node_check.mjs` and the browser check
+  `web/test/e2e.mjs` both compare it with the native tool). The driver keeps
+  one request to the Worker in flight, keeps only the newest seek while one
+  is running, and reads everything a view needs in one batched round trip.
+  A replay in the native tool runs until its recording runs out (`--fuel`
+  does not apply to a session), so for an unfinished game the page's
+  command asks for the state hash at the last recorded step with
+  `--hash-every`.
 
 ## 12. Known risks, written down now
 

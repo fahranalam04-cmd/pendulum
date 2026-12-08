@@ -21,6 +21,32 @@ running program can be stopped at any instruction, checkpointed, and stepped
 > programs (CPython, SQLite, QuickJS, Lua) correctly, forwards and backwards,
 > natively and in a browser. What it does not do is under Limitations.
 
+## Live demo
+
+**[fahranalam04-cmd.github.io/pendulum](https://fahranalam04-cmd.github.io/pendulum/)**
+(published by `.github/workflows/pages.yml` once the repository is public;
+until then, build it locally as under Quickstart). The engine, compiled to
+WebAssembly, runs in your browser with three programs: **Clapper**, a small
+game written for the page, which plays itself until you take the controls;
+a **quicksort** to watch; and the real **SQLite** shell. Drag the timeline
+backwards and the screen, memory, call stack and output un-run. Ask who
+wrote any pixel, bar, byte or variable, and the page goes to the
+instruction that did it. From any past step, take a different path. Share
+a link to a moment, or download the recording and replay it with the
+native tool. It is checked end to end in a browser against the native tool
+(see [In a browser](#in-a-browser)); how fast it runs in a browser is not
+measured.
+
+![The page with Clapper playing: the regulator, the game, the call stack and the timeline](docs/img/page-desktop-dark.jpg)
+
+| Mid-rewind | Who wrote this? |
+|---|---|
+| ![Dragging the timeline back: the game un-runs](docs/img/page-rewind.jpg) | ![The memory heat map, a page of bytes and the answer to who wrote the clapper's position](docs/img/page-memory.jpg) |
+| **Quicksort, light theme** | **Phone** |
+| ![Quicksort paused mid-run: the bars, the printed partitions, the recursion on the call stack](docs/img/page-desktop-light.jpg) | ![The page on a phone](docs/img/page-phone.jpg) |
+
+The pictures are taken by `web/test/screenshots.mjs`; `docs/img/page-tablet.jpg` shows SQLite at tablet width.
+
 ## Quickstart
 
 Requirements: a C++20 compiler (GCC 13+ or Clang 16+), CMake 3.20+, Ninja,
@@ -518,12 +544,13 @@ What shows that it is the same engine:
   reproduces the native reference engine's step count on 406 of 406 files.
 - **Against the native tool, through the browser API** [31]
   (`web/test/node_check.mjs`, also part of the CI job). On the debugger tests' program,
-  44 checks: state hashes at every 50th step, each reached by going
+  54 checks: state hashes at every 50th step, each reached by going
   *backwards* from the end, equal to the native tool's; watchpoints,
   breakpoints, `reverse-continue`, `last-write`, call stacks and locals give
-  the native debugger transcript's answers; and a recording exported from
+  the native debugger transcript's answers; a recording exported from
   the browser build replays in the native tool to the same step and state
-  hash. On SQLite (200,000 rows inserted and indexed), 2,230,661,879 steps,
+  hash; and `fork()` (a different path from a past step, used by the page)
+  gives the state a fresh run would have. On SQLite (200,000 rows inserted and indexed), 2,230,661,879 steps,
   the same as natively, and 224 state hashes, one every 10 million steps,
   each reached backwards, equal to the native tool's.
 - **The WASI side: a directory and standard input** [31]
@@ -538,9 +565,19 @@ What shows that it is the same engine:
   differs from what NTFS reports, which the deterministic host passes
   through rather than fixing. The memory differs by that answer and nothing
   else visible; the two failed checks are reported as such, 2 of 7.
-- **By hand, in a browser**: the demo page ran SQLite to its end and was
-  dragged back and forth through it. Nothing from that session is a
-  measured result.
+- **The page, in a real browser** [32] (`scripts/web-e2e.sh`, headless
+  Chromium, the site served under `/pendulum/` as on GitHub Pages): 50 of
+  50 checks over its three programs. For each, state hashes at 8 steps taken
+  going forward equal those after moving to the same steps in a shuffled
+  order (starting from the end), and those of a native run with the same
+  input; the native run also gives the same step count, final hash and
+  standard output, and the recording the page exports, replayed with the
+  command the page shows, ends at the same step and hash. For the game the
+  run includes 120 frames of seeded input, a fork back to frame 60 and 40
+  different frames. "Who wrote this?" lands on a step whose instruction
+  writes the address (a watchpoint set there fires on the next
+  instruction), a share link reopens the same step and state, and nothing
+  logs an error or fails to load. Nothing there is timed.
 
 How fast it runs: **not measured.** The harness for it exists
 (`scripts/bench.py --web DIR --web-tail DIR`: CoreMark under Node in each
@@ -638,6 +675,7 @@ command are in `engines.reference.meta`.
 29. `reports/fuzz_observability_rev5.json` and `reports/fuzz_observability_rev6.json`: `per_instruction.catch_all` and `.catch_all_ref` (`times_executed`, `times_observable`, `modules_where_observable`), `modules_counted`
 30. `reports/conformance.json`: `engines["wasm-node:<configuration>"]` for `reference`, `fast`, `fast-switch`, `fast-switch-plain`, `fast-goto`, `fast-goto-plain`, and `engines["wasm-node-tailcall:<configuration>"]` for `fast-tail`, `fast-tail-plain`: `.tiers.<tier>.totals` and `.step_comparison` (against the native reference engine's entry)
 31. `reports/web.json`: `checks["demo.wasm"]`, `checks["sqlite3.wasm :memory: ..."]` and `checks["sqlite3.wasm /work/db.sqlite"]` (`checks`, `failed`, `failed_checks`, `steps`, `state_hashes_compared`, `wasi`, `meta`)
+32. `reports/web-e2e.json`: `summary` (`checks`, `failed`, `guests`, `hashes_compared`), `guests[*]` (`steps`, `state_hash`, `native`, `hash_steps`, `shuffled_order`, `replay_command`, `who_wrote`, `mid_game`, `wasm_sha256`), `meta` (browser, commit, seed)
 
 How to read these numbers honestly:
 
