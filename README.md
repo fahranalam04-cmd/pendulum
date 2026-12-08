@@ -92,7 +92,7 @@ Speed has its own section and its own rules.
 
 ### Summary
 
-Every figure is explained, with its caveats, in the section after this one;
+Every figure is explained, with its caveats, in the sections that follow;
 the bracketed numbers are footnotes naming the report and key it comes from.
 
 | What | Result |

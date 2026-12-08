@@ -576,3 +576,14 @@ here.
 **A slip in the commit trailer.** Ten commits of this milestone (`57ed406`
 to `a52ff8f`) end in `Co-Authored-By: Claude Opus 5.5` rather than the
 `Co-Authored-By: Claude` the project uses. They were not rewritten.
+
+**The clean-clone check found a flaky exit code.** A fresh clone, built and
+tested by following the README with no data directory set, passed
+everything (8 of 8 `ctest` tests, 115,233 spec commands, 0 failures), and
+the browser build from the same clone passed its Node check, then printed a
+libuv assertion and exited with 127. On Windows, Node 24 sometimes aborts in
+`process.exit()` after the script is done: 3 of 8 runs with the system's
+Node 24.12, 7 of 8 with the SDK's 24.19. The check now sets
+`process.exitCode` and lets Node finish (0 of 10 on each), and a planted
+wrong expectation still exits 1. Earlier runs in this milestone were not
+affected in what they reported, only, at random, in their exit code.
