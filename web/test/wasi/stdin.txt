@@ -1,0 +1,5 @@
+.read /work/script.sql
+select count(*), sum(a) from t;
+select nope from t;
+create table copy as select * from t where a % 7 = 0;
+select count(*) from copy;
