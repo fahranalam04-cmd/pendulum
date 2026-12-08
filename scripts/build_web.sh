@@ -5,7 +5,7 @@
 #   scripts/build_web.sh [--tools] [--tail-call] [--build-dir DIR] [--jobs N]
 #
 # Needs an activated Emscripten SDK: emcmake and emcc on PATH (source
-# emsdk_env.sh first). Tested with Emscripten 4.0.x and 7.0.1; see
+# emsdk_env.sh first). Built and tested with Emscripten 7.0.1 only; see
 # docs/DESIGN.md section 11 for the flags and why.
 #
 # Output: web/dist/pendulum-web.mjs and pendulum-web.wasm, which
