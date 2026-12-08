@@ -1,0 +1,56 @@
+{
+ "meta": {
+  "date": "2026-12-08T05:01:27+00:00",
+  "machine": "AMD64",
+  "os": "Windows-10-10.0.19045-SP0",
+  "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+  "git_commit": "956a0364caa9f3d3c1b946fc301fbfa0a96591a5",
+  "git_dirty": false,
+  "command": "python scripts/fuzz_observability.py --pendulum-run build-fuzz/pendulum-fuzz-run --generator-revision 6 --report reports/fuzz_observability_rev6.json",
+  "generator_revision": 6
+ },
+ "seed_start": 300000,
+ "modules_generated": 1500,
+ "modules_counted": 1500,
+ "modules_stopped_before_the_counter_line": 0,
+ "timeouts": 0,
+ "what_observable_means": {
+  "i32.load16_s": "the loaded 16-bit value had its top bit set",
+  "min": "f32.min or f64.min was given zeros of opposite sign",
+  "br_table": "the index was out of range (and the table had a label besides the default)",
+  "catch_all": "an exception landed in a catch_all clause and its tag carries values (times_executed: exceptions caught by any clause)",
+  "catch_all_ref": "the same for a catch_all_ref clause, the case the fast engine reads back"
+ },
+ "per_instruction": {
+  "i32.load16_s": {
+   "times_executed": 0,
+   "times_observable": 0,
+   "modules_executing_it": 0,
+   "modules_where_observable": 0
+  },
+  "min": {
+   "times_executed": 0,
+   "times_observable": 0,
+   "modules_executing_it": 0,
+   "modules_where_observable": 0
+  },
+  "br_table": {
+   "times_executed": 0,
+   "times_observable": 0,
+   "modules_executing_it": 0,
+   "modules_where_observable": 0
+  },
+  "catch_all": {
+   "times_executed": 4026,
+   "times_observable": 1438,
+   "modules_executing_it": 874,
+   "modules_where_observable": 415
+  },
+  "catch_all_ref": {
+   "times_executed": 4026,
+   "times_observable": 1375,
+   "modules_executing_it": 874,
+   "modules_where_observable": 391
+  }
+ }
+}

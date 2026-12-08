@@ -2023,6 +2023,417 @@
     "memory_fill": "65536 pseudo-random bytes at address 0 of memory 0, as an appended active data segment",
     "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"
    }
+  },
+  "planted-rev6-fast:catch-all-receives-values": {
+   "seed_start": 2000000,
+   "seeds_tried": 24,
+   "outcomes": {
+    "DIVERGENCE": 2,
+    "agree": 22
+   },
+   "modules_executed_on_both_engines": 24,
+   "calls_compared": 339,
+   "pendulum_instructions_executed": 7354,
+   "how_calls_ended_on_pendulum": {
+    "returned": 241,
+    "trap null-reference": 3,
+    "trap uncaught-exception": 98
+   },
+   "incomparable_by_reason": {},
+   "divergences": [
+    {
+     "seed": 2000020,
+     "detail": "line 10: pendulum `call 1 0 trap null-reference` vs wasmtime `call 1 0 trap uncaught-exception`"
+    },
+    {
+     "seed": 2000023,
+     "detail": "line 12: pendulum `call 1 1 trap null-reference` vs wasmtime `call 1 1 ok i32:00000001`"
+    }
+   ],
+   "crashes_and_timeouts": [],
+   "cpu_seconds": 6.2,
+   "cpu_hours": 0.002,
+   "wall_seconds": 2.2,
+   "jobs": 3,
+   "planted_bug": "catch-all-receives-values",
+   "pendulum_engine": "fast",
+   "against_the_reference_engine": {
+    "what": "the whole transcript, including the step count of every call",
+    "modules_identical": 22,
+    "modules_different": 2,
+    "differences": [
+     {
+      "seed": 2000020,
+      "detail": "line 14: fast `call 1 0 trap null-reference` vs reference `call 1 0 trap uncaught-exception`"
+     },
+     {
+      "seed": 2000023,
+      "detail": "line 16: fast `# 105 steps` vs reference `# 127 steps`"
+     }
+    ]
+   },
+   "detected_by_the_wasmtime_comparison": true,
+   "detected_by_the_engine_comparison": true,
+   "detected": true,
+   "modules_until_detected": 21,
+   "meta": {
+    "date": "2026-12-08T05:01:31+00:00",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.14.2",
+    "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+    "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
+    "engine_under_test": "Pendulum, engine fast",
+    "git_commit": "956a0364caa9f3d3c1b946fc301fbfa0a96591a5",
+    "git_dirty": false,
+    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --engine fast --jobs 3 --generator-revision 6 --label planted-rev6-fast:catch-all-receives-values --plant catch-all-receives-values --stop-at-first-divergence --max-modules 20000 --seed-start 2000000",
+    "generator_revision": 6,
+    "generator": "scripts/exngen.py",
+    "smith_flags": null,
+    "memory_fill": "65536 pseudo-random bytes at address 0 of memory 0, as an appended active data segment",
+    "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"
+   }
+  },
+  "planted-rev5-fast:catch-all-receives-values": {
+   "seed_start": 2100000,
+   "seeds_tried": 48,
+   "outcomes": {
+    "DIVERGENCE": 1,
+    "agree": 44,
+    "incomparable": 3
+   },
+   "modules_executed_on_both_engines": 48,
+   "calls_compared": 657,
+   "pendulum_instructions_executed": 4213118,
+   "how_calls_ended_on_pendulum": {
+    "returned": 204,
+    "trap integer-overflow": 6,
+    "trap invalid-conversion-to-integer": 6,
+    "trap memory-out-of-bounds": 165,
+    "trap table-out-of-bounds": 6,
+    "trap uncaught-exception": 9,
+    "trap unreachable": 318
+   },
+   "incomparable_by_reason": {
+    "stack-exhausted": 3
+   },
+   "divergences": [
+    {
+     "seed": 2100043,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    }
+   ],
+   "crashes_and_timeouts": [],
+   "cpu_seconds": 7.2,
+   "cpu_hours": 0.002,
+   "wall_seconds": 2.6,
+   "jobs": 3,
+   "planted_bug": "catch-all-receives-values",
+   "pendulum_engine": "fast",
+   "against_the_reference_engine": {
+    "what": "the whole transcript, including the step count of every call",
+    "modules_identical": 48,
+    "modules_different": 0,
+    "differences": []
+   },
+   "detected_by_the_wasmtime_comparison": true,
+   "detected_by_the_engine_comparison": false,
+   "detected": true,
+   "modules_until_detected": 44,
+   "meta": {
+    "date": "2026-12-08T05:01:34+00:00",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.14.2",
+    "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+    "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
+    "engine_under_test": "Pendulum, engine fast",
+    "git_commit": "956a0364caa9f3d3c1b946fc301fbfa0a96591a5",
+    "git_dirty": false,
+    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --engine fast --jobs 3 --generator-revision 5 --label planted-rev5-fast:catch-all-receives-values --plant catch-all-receives-values --stop-at-first-divergence --max-modules 2000 --seed-start 2100000",
+    "generator_revision": 5,
+    "generator": "wasm-tools smith",
+    "smith_flags": [
+     "--ensure-termination",
+     "--canonicalize-nans",
+     "true",
+     "--max-imports",
+     "0",
+     "--export-everything",
+     "true",
+     "--min-types",
+     "4",
+     "--min-funcs",
+     "5",
+     "--min-exports",
+     "1",
+     "--min-memories",
+     "1",
+     "--min-tables",
+     "1",
+     "--min-globals",
+     "2",
+     "--max-memories",
+     "2",
+     "--max-memory32-bytes",
+     "1048576",
+     "--max-memory64-bytes",
+     "1048576",
+     "--max-table-elements",
+     "1000",
+     "--bulk-memory-enabled",
+     "true",
+     "--reference-types-enabled",
+     "true",
+     "--simd-enabled",
+     "true",
+     "--multi-value-enabled",
+     "true",
+     "--saturating-float-to-int-enabled",
+     "true",
+     "--sign-extension-ops-enabled",
+     "true",
+     "--tail-call-enabled",
+     "true",
+     "--extended-const-enabled",
+     "true",
+     "--memory64-enabled",
+     "true",
+     "--exceptions-enabled",
+     "true",
+     "--gc-enabled",
+     "false",
+     "--relaxed-simd-enabled",
+     "false",
+     "--threads-enabled",
+     "false",
+     "--shared-everything-threads-enabled",
+     "false",
+     "--custom-page-sizes-enabled",
+     "false",
+     "--wide-arithmetic-enabled",
+     "false",
+     "--disallow-traps",
+     "<true for odd seeds, false for even>",
+     "--memory-max-size-required",
+     "true",
+     "--table-max-size-required",
+     "true",
+     "--fuel",
+     "10000"
+    ],
+    "memory_fill": "65536 pseudo-random bytes at address 0 of memory 0, as an appended active data segment",
+    "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"
+   }
+  },
+  "campaign-6-rev6-exceptions": {
+   "seed_start": 1000000,
+   "seeds_tried": 3048,
+   "outcomes": {
+    "agree": 3048
+   },
+   "modules_executed_on_both_engines": 3048,
+   "calls_compared": 46263,
+   "pendulum_instructions_executed": 1057192,
+   "how_calls_ended_on_pendulum": {
+    "returned": 35351,
+    "trap uncaught-exception": 10912
+   },
+   "incomparable_by_reason": {},
+   "divergences": [],
+   "crashes_and_timeouts": [],
+   "cpu_seconds": 903.2,
+   "cpu_hours": 0.251,
+   "wall_seconds": 309.3,
+   "jobs": 3,
+   "planted_bug": null,
+   "pendulum_engine": "fast",
+   "against_the_reference_engine": {
+    "what": "the whole transcript, including the step count of every call",
+    "modules_identical": 3048,
+    "modules_different": 0,
+    "differences": []
+   },
+   "meta": {
+    "date": "2026-12-08T05:06:45+00:00",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.14.2",
+    "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+    "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
+    "engine_under_test": "Pendulum, engine fast",
+    "git_commit": "956a0364caa9f3d3c1b946fc301fbfa0a96591a5",
+    "git_dirty": false,
+    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --engine fast --jobs 3 --generator-revision 6 --label campaign-6-rev6-exceptions --cpu-hours 0.25 --seed-start 1000000",
+    "generator_revision": 6,
+    "generator": "scripts/exngen.py",
+    "smith_flags": null,
+    "memory_fill": "65536 pseudo-random bytes at address 0 of memory 0, as an appended active data segment",
+    "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"
+   }
+  },
+  "campaign-7-rev5-exceptions": {
+   "seed_start": 1100000,
+   "seeds_tried": 1056,
+   "outcomes": {
+    "DIVERGENCE": 8,
+    "agree": 1017,
+    "incomparable": 31
+   },
+   "modules_executed_on_both_engines": 1056,
+   "calls_compared": 15390,
+   "pendulum_instructions_executed": 107352998,
+   "how_calls_ended_on_pendulum": {
+    "returned": 3868,
+    "trap indirect-call-to-null": 6,
+    "trap integer-divide-by-zero": 9,
+    "trap integer-overflow": 177,
+    "trap invalid-conversion-to-integer": 72,
+    "trap memory-out-of-bounds": 1983,
+    "trap null-reference": 15,
+    "trap table-out-of-bounds": 113,
+    "trap uncaught-exception": 99,
+    "trap unreachable": 9432
+   },
+   "incomparable_by_reason": {
+    "stack-exhausted": 31
+   },
+   "divergences": [
+    {
+     "seed": 1100248,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100425,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100599,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100661,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100691,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100823,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1100925,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    },
+    {
+     "seed": 1101010,
+     "detail": "line 2: pendulum `instantiate trap uncaught-exception` vs wasmtime `instantiate link-error`"
+    }
+   ],
+   "crashes_and_timeouts": [],
+   "cpu_seconds": 363.2,
+   "cpu_hours": 0.101,
+   "wall_seconds": 128.2,
+   "jobs": 3,
+   "planted_bug": null,
+   "pendulum_engine": "fast",
+   "against_the_reference_engine": {
+    "what": "the whole transcript, including the step count of every call",
+    "modules_identical": 1056,
+    "modules_different": 0,
+    "differences": []
+   },
+   "meta": {
+    "date": "2026-12-08T05:08:56+00:00",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+    "os": "Windows-10-10.0.19045-SP0",
+    "python": "3.14.2",
+    "wasm_tools": "wasm-tools 1.263.0 (7a2fa422c 2026-10-30)",
+    "oracle": "wasmtime C API 51.0.0, Cranelift, NaN canonicalisation on",
+    "engine_under_test": "Pendulum, engine fast",
+    "git_commit": "956a0364caa9f3d3c1b946fc301fbfa0a96591a5",
+    "git_dirty": false,
+    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --engine fast --jobs 3 --generator-revision 5 --label campaign-7-rev5-exceptions --cpu-hours 0.1 --seed-start 1100000",
+    "generator_revision": 5,
+    "generator": "wasm-tools smith",
+    "smith_flags": [
+     "--ensure-termination",
+     "--canonicalize-nans",
+     "true",
+     "--max-imports",
+     "0",
+     "--export-everything",
+     "true",
+     "--min-types",
+     "4",
+     "--min-funcs",
+     "5",
+     "--min-exports",
+     "1",
+     "--min-memories",
+     "1",
+     "--min-tables",
+     "1",
+     "--min-globals",
+     "2",
+     "--max-memories",
+     "2",
+     "--max-memory32-bytes",
+     "1048576",
+     "--max-memory64-bytes",
+     "1048576",
+     "--max-table-elements",
+     "1000",
+     "--bulk-memory-enabled",
+     "true",
+     "--reference-types-enabled",
+     "true",
+     "--simd-enabled",
+     "true",
+     "--multi-value-enabled",
+     "true",
+     "--saturating-float-to-int-enabled",
+     "true",
+     "--sign-extension-ops-enabled",
+     "true",
+     "--tail-call-enabled",
+     "true",
+     "--extended-const-enabled",
+     "true",
+     "--memory64-enabled",
+     "true",
+     "--exceptions-enabled",
+     "true",
+     "--gc-enabled",
+     "false",
+     "--relaxed-simd-enabled",
+     "false",
+     "--threads-enabled",
+     "false",
+     "--shared-everything-threads-enabled",
+     "false",
+     "--custom-page-sizes-enabled",
+     "false",
+     "--wide-arithmetic-enabled",
+     "false",
+     "--disallow-traps",
+     "<true for odd seeds, false for even>",
+     "--memory-max-size-required",
+     "true",
+     "--table-max-size-required",
+     "true",
+     "--fuel",
+     "10000"
+    ],
+    "memory_fill": "65536 pseudo-random bytes at address 0 of memory 0, as an appended active data segment",
+    "smith_input_bytes": "1024, 4096, 16384 or 65536 pseudo-random bytes derived from the seed"
+   }
   }
  }
 }
