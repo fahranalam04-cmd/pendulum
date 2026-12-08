@@ -36,6 +36,9 @@ import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 MANIFEST = json.loads((REPO / "conformance" / "real_programs" / "invocations.json").read_text(encoding="utf-8"))
 FIXTURES = REPO / "conformance" / "real_programs" / "fixtures"
 TIMEOUT_S = 1800
@@ -270,7 +273,7 @@ def main() -> int:
                 "wasmtime": version_line([wasmtime, "--version"]),
                 "git_commit": commit,
                 "git_dirty": dirty,
-                "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+                "command": public_command(sys.argv),
                 "note": "Times are incidental wall-clock seconds for one run on a shared laptop, "
                         "not benchmarks.",
                 "pendulum_engine": args.engine,

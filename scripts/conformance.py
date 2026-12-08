@@ -42,6 +42,9 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 PINS = json.loads((REPO / "conformance" / "pins.json").read_text(encoding="utf-8"))
 
 # Which language level the runner applies to each tier. Tier A is judged by
@@ -476,8 +479,7 @@ def main() -> int:
             "runner": tool_version([*runner_command(args.runner), "--version"]),
             "git_commit": commit,
             "git_dirty": dirty,
-            "command": "python " + " ".join(
-                a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+            "command": public_command(sys.argv),
         }
         entry.setdefault("tiers", {}).update(results)
         report_path.parent.mkdir(parents=True, exist_ok=True)

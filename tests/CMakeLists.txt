@@ -61,3 +61,12 @@ if(PENDULUM_WASI_SDK)
     set_tests_properties(portability PROPERTIES TIMEOUT 1800)
   endif()
 endif()
+
+# No machine-specific paths, host names or e-mail addresses in tracked files
+# (scripts/public_paths.py; it checks that it can see a planted one first).
+find_package(Python3 COMPONENTS Interpreter QUIET)
+find_program(PENDULUM_GIT git)
+if(Python3_Interpreter_FOUND AND PENDULUM_GIT)
+  add_test(NAME public-paths COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/public_paths.py --check
+           WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
+endif()

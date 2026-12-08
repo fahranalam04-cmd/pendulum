@@ -29,6 +29,9 @@ import sys
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 PIN = json.loads((REPO / "conformance" / "pins.json").read_text(encoding="utf-8"))["wasi_testsuite"]
 
 P1_SUITES = {
@@ -185,7 +188,7 @@ def main() -> int:
                 "suite_commit": PIN["commit"],
                 "git_commit": commit,
                 "git_dirty": dirty,
-                "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+                "command": public_command(sys.argv),
                 "note": "All runtimes were run in this one session on this machine. Failures are "
                         "reported as failures whatever their cause; on Windows without Developer "
                         "Mode, creating a symbolic link is refused by the system for every runtime.",

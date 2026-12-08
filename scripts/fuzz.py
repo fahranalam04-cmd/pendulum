@@ -47,6 +47,9 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 
 # Restrict generation to what Pendulum implements, forbid imports (there is
 # nothing to link against), bound memory so both engines can always grow, make
@@ -555,7 +558,7 @@ def main() -> int:
             "engine_under_test": "Pendulum, engine " + args.engine,
             "git_commit": commit,
             "git_dirty": dirty,
-            "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+            "command": public_command(sys.argv),
             "generator_revision": args.generator_revision,
             "generator": "scripts/exngen.py" if args.generator_revision == 6 else "wasm-tools smith",
             "smith_flags": None if args.generator_revision == 6 else [f if not (args.generator_revision >= 5 and i > 0 and SMITH_FLAGS[i - 1] in REVISION_5_FLAGS)

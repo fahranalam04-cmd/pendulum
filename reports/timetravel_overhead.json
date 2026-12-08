@@ -10,7 +10,7 @@
   "ram_gb": 16,
   "git_commit": "b487fe0ad8b963fe10c19edc9c34e1d1eaa1a9e5",
   "git_dirty": false,
-  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --quiet-wait-hours 8 --if-never-quiet abort --status-file D:/tools/pendulum-data/tt-run/status.json",
+  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --quiet-wait-hours 8 --if-never-quiet abort --status-file $PENDULUM_DATA/tt-run/status.json",
   "ran_under_bench_lock": true,
   "runs_per_pair": 5,
   "engine_versions": {

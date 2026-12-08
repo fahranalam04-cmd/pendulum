@@ -10,7 +10,7 @@
   "ram_gb": 16,
   "git_commit": "e906147b0fbc693323ab7f64c202170e84ef22f1",
   "git_dirty": false,
-  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --only-workloads sqlite,brotli --report reports/timetravel_bound.json --quiet-wait-hours 6 --if-never-quiet abort --status-file D:/tools/pendulum-data/_m5/bound-status.json",
+  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --only-workloads sqlite,brotli --report reports/timetravel_bound.json --quiet-wait-hours 6 --if-never-quiet abort --status-file $PENDULUM_DATA/_m5/bound-status.json",
   "ran_under_bench_lock": true,
   "runs_per_pair": 5,
   "engine_versions": {

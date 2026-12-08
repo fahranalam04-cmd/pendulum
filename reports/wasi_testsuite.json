@@ -8,7 +8,7 @@
   "suite_commit": "de056c60895ff589996da758c91200cda41feebe",
   "git_commit": "d96e18ae73b9b9a30ef772d9a52053882ee8bb99",
   "git_dirty": false,
-  "command": "python scripts/wasi_testsuite.py --pendulum build/pendulum --iwasm D:/tools/wamr/build-fast/iwasm.exe --python D:/tools/wasi-venv/Scripts/python.exe",
+  "command": "python scripts/wasi_testsuite.py --pendulum build/pendulum --iwasm <local>/iwasm.exe --python <local>/python.exe",
   "note": "All runtimes were run in this one session on this machine. Failures are reported as failures whatever their cause; on Windows without Developer Mode, creating a symbolic link is refused by the system for every runtime."
  },
  "denominator": {

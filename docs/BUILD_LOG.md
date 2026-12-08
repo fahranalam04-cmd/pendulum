@@ -105,7 +105,7 @@ or LP64 problems, but it does catch Clang-only diagnostics before a push.
 **CPython would not start, and the cause was an error code.** SQLite, QuickJS
 and Lua ran on the first try; CPython died in `getpath` with `EINVAL`. A
 `--trace-wasi` option, added on the spot, showed it opening
-`D:/tools/realprog/pyvenv.cfg`: it had derived a directory from `argv[0]`,
+`<data directory>/realprog/pyvenv.cfg`: it had derived a directory from `argv[0]`,
 which Pendulum set to the host path of the module. Two fixes: `argv[0]` is the
 file's base name, as wasmtime does it, and a path component that the host
 would treat specially (here `D:`) now yields `ENOENT`, "there is no such

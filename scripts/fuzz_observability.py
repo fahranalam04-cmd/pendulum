@@ -32,6 +32,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import fuzz  # noqa: E402  (the generator settings must be the fuzzer's own)
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 LINE = re.compile(r"# observable load16_s (\d+)/(\d+) min (\d+)/(\d+) br_table (\d+)/(\d+)"
                   r"(?: catch_all (\d+) catch_all_ref (\d+) caught (\d+))?")
 
@@ -94,7 +97,7 @@ def main() -> int:
             "wasm_tools": fuzz.version_line(["wasm-tools", "--version"]),
             "git_commit": commit,
             "git_dirty": dirty,
-            "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+            "command": public_command(sys.argv),
             "generator_revision": args.generator_revision,
         },
         "seed_start": args.seed_start,

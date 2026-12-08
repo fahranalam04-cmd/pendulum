@@ -125,7 +125,7 @@
     "engine_under_test": "Pendulum reference interpreter",
     "git_commit": "374b478c56b8114df95ba539a2132a4449f624df",
     "git_dirty": false,
-    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --label campaign --cpu-hours 2.05 --jobs 3 --report D:/tools/pendulum-data/fuzz_campaign.json",
+    "command": "python scripts/fuzz.py --pendulum-run build-fuzz/pendulum-fuzz-run --wasmtime-run build-fuzz/wasmtime-fuzz-run --label campaign --cpu-hours 2.05 --jobs 3 --report $PENDULUM_DATA/fuzz_campaign.json",
     "smith_flags": [
      "--ensure-termination",
      "--canonicalize-nans",

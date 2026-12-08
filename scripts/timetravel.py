@@ -48,6 +48,9 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 sys.path.insert(0, str(REPO / "scripts"))
 import fuzz  # noqa: E402  (the generator, and the low-priority child helper)
 
@@ -79,7 +82,7 @@ def meta(argv) -> dict:
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "machine": platform.machine(), "os": platform.platform(), "python": platform.python_version(),
         "git_commit": commit, "git_dirty": dirty,
-        "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in argv),
+        "command": public_command(argv),
     }
 
 

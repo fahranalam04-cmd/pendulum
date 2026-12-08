@@ -10,7 +10,7 @@
   "ram_gb": 16,
   "git_commit": "9bde5f3388b819536d741fc2a162dc2ae892d11d",
   "git_dirty": false,
-  "command": "python scripts/bench.py --pendulum build/pendulum --status-file D:/tools/pendulum-data/g3-run/status.json --quiet-wait-hours 14 --if-never-quiet abort",
+  "command": "python scripts/bench.py --pendulum build/pendulum --status-file $PENDULUM_DATA/g3-run/status.json --quiet-wait-hours 14 --if-never-quiet abort",
   "ran_under_bench_lock": true,
   "runs_per_pair": 5,
   "engine_versions": {
