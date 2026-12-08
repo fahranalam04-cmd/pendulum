@@ -709,6 +709,86 @@ Known limitations, chosen deliberately:
   `wasi-testsuite` checks are enforced.
 - Creating symbolic links on Windows needs Developer Mode or administrator
   rights; without them the system refuses, for every runtime.
+- Under Node on Windows (the tools and unit tests compiled with Emscripten
+  and `NODERAWFS`), the POSIX backend's calls reach the Win32 API through
+  Node, so the Windows rules for path components apply there too
+  (`hostfs_names.cpp`, switched on by `src/wasi/noderawfs.cpp`). Before
+  that, those builds could not open a pre-open at all (Emscripten's
+  `realpath()` does not understand drive letters), which hid the hole; see
+  the build log.
+
+### 10.1 What a program can observe of the host, and what makes it repeatable
+
+Two mechanisms make a run repeatable, and they cover different needs.
+
+**A recording** (`--record`, the browser build's `exportRecording`) holds,
+for every host call, its results and every byte it wrote into guest memory
+(section 9.2). Replay applies those and consults nothing: no file system,
+no clock, no entropy, not even the `--deterministic` flag. So every row
+below is "logged" in the record column, and a recording made on one host
+replays on any other, natively or in the browser build. The recording
+format did not change for this section, and recordings made before it
+still replay.
+
+**Deterministic mode** (`--deterministic`, `deterministic: true` in the
+browser build) runs live, against the real files, but gives the program
+the same answers on every run and on every host, so that two live runs can
+be compared step for step (the two engines on real programs; the native
+tool against the browser build). It cannot fix what is genuinely input
+(the files' contents, standard input, arguments), and it does not try to
+fix outcomes that the host's file system itself decides; those are
+"passed through" and listed as residuals. Until this audit it passed a
+directory's size and link count, the order of a directory listing, the
+type of the standard streams and reused inode numbers through, so the
+browser build and the native tool disagreed on SQLite with a directory
+from step 75,000 on (build log, milestone 5).
+
+| Field (WASI call) | Record | Live, `--deterministic` | Why |
+|---|---|---|---|
+| realtime and monotonic clock (`clock_time_get`, the clock in `poll_oneoff`) | logged | normalised: starts at 2026-01-01T00:00:00Z (monotonic at 0) and advances 1 ms per read | the host's clock differs on every run |
+| clock resolution (`clock_res_get`) | logged | constant 1 µs on every host (never read from the host) | |
+| CPU-time clocks | logged | `ENOTSUP` everywhere | not provided |
+| sleeping (`poll_oneoff` with only clocks) | logged | normalised: advances the fixed clock, never waits | a real sleep would make the clock depend on the scheduler |
+| descriptor subscriptions (`poll_oneoff`) | logged | ready at once, on every host | never waits on the host |
+| entropy (`random_get`) | logged | normalised: a fixed splitmix64 stream | |
+| arguments, environment (`args_*`, `environ_*`) | logged | input, not normalised: `argv[0]` is the file name without its directory, the environment only what `--env` gives | they are what the run is asked to do; both builds take them from the caller |
+| pre-open names (`fd_prestat_*`) | logged | input (`--dir HOST::GUEST`) | the guest name is chosen by the caller, never the host path |
+| device (`filestat.dev`) | logged | normalised to 1 | volume serial numbers differ per machine |
+| inode numbers (`filestat.ino`, `dirent.d_ino`) | logged | normalised: numbered in the order the program first sees each file; the number is forgotten when the program removes the file's last name | ext4 reuses a freed number for the next file, NTFS and Emscripten's in-memory file system do not; SQLite keeps inode numbers in memory |
+| timestamps (`atim`, `mtim`, `ctim`) | logged | normalised to 2026-01-01, also after the program sets them | creation and copy times differ on every run |
+| a directory's size | logged | normalised to 4,096 | NTFS says 0, ext4 4,096 or more, Emscripten 4,096; SQLite stats its directory |
+| a directory's link count | logged | normalised to 1 | ext4 says 2 plus the number of subdirectories, NTFS and Emscripten 1; 1 is the value that means "not maintained", which `find` and its kind read correctly |
+| a regular file's size, a symbolic link's size, file types | logged | passed through | they are the files' contents, the same wherever the same tree is given |
+| a regular file's link count | logged | passed through | it reflects hard links in the tree given; Emscripten's in-memory file system cannot make hard links at all (a residual, below) |
+| order of a directory listing (`fd_readdir`) | logged | normalised: `.` and `..`, then the names in byte order | NTFS lists in its collation order, ext4 in hash order, Emscripten in creation order |
+| listing cookies | logged | follow from the order (an index into the listing) | |
+| standard streams: type and metadata (`fd_fdstat_get`, `fd_filestat_get` on 0 to 2) | logged | normalised: pipes (type unknown, size 0, one link) | a terminal, a redirected file and a pipe answer differently, and libc takes different paths (buffering, `isatty`) |
+| standard streams: seeking, positional I/O, the wrong direction | logged | normalised: `ESPIPE`; reading standard output or writing standard input is `EBADF` | as a pipe behaves, and as the browser build's streams always did |
+| bytes returned by one read of standard input | logged | passed through | a pipe returns what its writer has written so far; a harness that writes the whole input at once (as `node_check.mjs` does) gives the same reads everywhere. Not normalised because waiting for a full buffer would make an interactive run wait for end of file |
+| descriptor numbers, `fdstat` flags and rights of files and directories | logged | not host-derived | computed from the flags the program asked for and fixed rights masks |
+| `errno` of the same operation | logged | passed through | one mapping table on every backend, and the WASI test suite holds both backends to the same answers (section 10); the residuals are where the file system itself decides, below |
+
+Residuals of deterministic mode, all of them outcomes the host's file
+system decides rather than metadata it reports: names that differ only in
+case are the same file on NTFS and two files elsewhere; names with `:`,
+`\`, a trailing dot or a device name (`NUL`) name nothing on Windows and
+are ordinary names elsewhere; creating a symbolic link needs Developer
+Mode on Windows; Emscripten's in-memory file system cannot make hard links;
+a full disk. A program that depends on one of these is repeatable in
+deterministic mode on one kind of file system only; its recording is
+repeatable anywhere.
+
+The check is `web/test/node_check.mjs` with a pre-opened directory
+(`reports/web.json`): SQLite, and `web/test/wasi/probe.c`, a small program
+that asks every question in the table and prints the answers. Live in
+deterministic mode the native tool and the browser build must agree on the
+output and on the state hash at every sampled step; and a recording made on
+either side, against its own real host, must replay on the other with the
+recording side's hashes. CI runs the probe on Linux (ext4) against the
+browser build. Its negative control is a planted bug
+(`deterministic-dir-metadata-passthrough`) that passes a directory's size
+and link count through again, which the live comparison must report; the
+recorded legs have theirs in `host-writes-not-logged`.
 
 ## 10a. Differential fuzzing (M2)
 
@@ -840,16 +920,16 @@ The engine is plain C++20 with no threads and no OS dependency below the
   identified by the same checksum, so a recording made in a browser replays
   natively and the other way round (`web/test/node_check.mjs` checks the
   first direction).
-- **Determinism is per file system.** The deterministic host fixes clocks,
-  entropy, timestamps and file numbers, but passes a directory's size and
-  link count through. Emscripten's in-memory file system and NTFS answer
-  differently, so a program that stats a directory (SQLite does) takes the
-  same steps and writes the same output and files in both builds, but its
-  memory, and so the state hash, differs from there on
-  (`reports/web.json`, the SQLite entry with a directory). Fixing those two
-  fields in deterministic mode would close it; it was found at the very end
-  and not done, because it changes what every deterministic run so far has
-  seen.
+- **Determinism across file systems.** The deterministic host fixes
+  everything a program can observe of the host that is not its input
+  (section 10.1), including a directory's size and link count, listing
+  order and the standard streams, so a program given a directory takes the
+  same steps and reaches the same state hashes in the browser build
+  (Emscripten's in-memory file system) as natively on NTFS or ext4
+  (`reports/web.json`, the SQLite and probe entries with a directory).
+  Until the audit of section 10.1 it passed a directory's size and link
+  count through, and the state hashes of SQLite with a directory differed
+  from step 75,000 on; recordings were never affected.
 - **The host is not rewound.** As natively, going back changes the program's
   state, not the virtual file system or what was captured; output as of a
   step is answered from the capture.

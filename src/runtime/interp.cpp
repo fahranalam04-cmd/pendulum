@@ -32,6 +32,7 @@ bool dirty_page_not_tracked = false;
 bool host_writes_not_logged = false;
 bool thinning_drops_pages = false;
 bool catch_all_receives_values = false;
+bool deterministic_dir_metadata_passthrough = false;
 Observability observed;
 bool enable(const char* name) {
   const std::string_view n(name);
@@ -44,6 +45,7 @@ bool enable(const char* name) {
   if (n == "host-writes-not-logged") return host_writes_not_logged = true;
   if (n == "thinning-drops-pages") return thinning_drops_pages = true;
   if (n == "catch-all-receives-values") return catch_all_receives_values = true;
+  if (n == "deterministic-dir-metadata-passthrough") return deterministic_dir_metadata_passthrough = true;
   return false;
 }
 #else

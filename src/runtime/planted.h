@@ -63,6 +63,11 @@ extern bool thinning_drops_pages;
 // fuzz generator to find. The reference engine's own results stay right; the
 // stack is one payload higher than the validator's heights say.
 extern bool catch_all_receives_values;
+// The deterministic WASI host passes a directory's size and link count
+// through from the file system, as it did before they were fixed, so the
+// native tool and the browser build disagree on a program that stats a
+// directory (the cross-host check in web/test/node_check.mjs must see it).
+extern bool deterministic_dir_metadata_passthrough;
 #else
 inline constexpr bool min_ignores_zero_sign = false;
 inline constexpr bool load16_s_zero_extends = false;
@@ -73,6 +78,7 @@ inline constexpr bool dirty_page_not_tracked = false;
 inline constexpr bool host_writes_not_logged = false;
 inline constexpr bool thinning_drops_pages = false;
 inline constexpr bool catch_all_receives_values = false;
+inline constexpr bool deterministic_dir_metadata_passthrough = false;
 #endif
 
 // Switches a planted bug on by name. Returns false if the name is unknown or

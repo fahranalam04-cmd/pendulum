@@ -1,5 +1,7 @@
 #include "wasi/wasi.h"
 
+#include "runtime/planted.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -34,18 +36,37 @@ void WasiHost::random_bytes(u8* buf, std::size_t len) {
 }
 
 void DeterministicWasiHost::adjust_stat(hostfs::Stat& s) {
-  const auto [it, added] = file_numbers_.try_emplace({s.dev, s.ino}, file_numbers_.size() + 1);
-  (void)added;
+  const auto [it, added] = file_numbers_.try_emplace({s.dev, s.ino}, next_file_number_);
+  if (added) ++next_file_number_;
   s.dev = 1;
   s.ino = it->second;
   s.atim = s.mtim = s.ctim = kEpochNs;
-  // What the host reports for a pipe or a terminal (bytes waiting, link
-  // counts) depends on the moment and on who started the program.
   using hostfs::FileType;
-  if (s.type != FileType::Regular && s.type != FileType::Directory && s.type != FileType::Symlink) {
+  if (s.type == FileType::Directory) {
+    // A directory's size and link count are the file system's bookkeeping,
+    // not its contents: NTFS says 0 bytes and 1 link, ext4 4,096 bytes and
+    // 2 plus the number of subdirectories, Emscripten's in-memory file
+    // system 4,096 and 1.
+    if (!planted::deterministic_dir_metadata_passthrough) {
+      s.size = kDirectorySize;
+      s.nlink = kDirectoryLinks;
+    }
+  } else if (s.type != FileType::Regular && s.type != FileType::Symlink) {
+    // What the host reports for a pipe or a terminal (bytes waiting, link
+    // counts) depends on the moment and on who started the program.
     s.size = 0;
     s.nlink = 1;
   }
+}
+
+void DeterministicWasiHost::adjust_listing(std::vector<hostfs::DirEntry>& entries) {
+  // NTFS lists a directory in its own collation order, ext4 in hash order,
+  // Emscripten's in-memory file system in the order of creation.
+  std::sort(entries.begin(), entries.end(),
+            [](const hostfs::DirEntry& a, const hostfs::DirEntry& b) { return a.name < b.name; });
+  // The host's own numbers (POSIX readdir gives them) are replaced, as
+  // fd_readdir returns each entry, by the numbers adjust_stat gives.
+  for (hostfs::DirEntry& e : entries) e.ino = 0;
 }
 
 void DeterministicWasiHost::random_bytes(u8* buf, std::size_t len) {
@@ -149,6 +170,47 @@ bool read_iovecs(const GuestMemory& mem, u32 addr, u32 count, std::vector<Iovec>
 }
 
 u8 filetype_code(FileType t) { return static_cast<u8>(t); }
+
+// A standard stream as a pipe, whatever it is on the host (a terminal, a
+// file, a pipe): for a host that wants every run to see the same thing
+// (WasiHost::streams_as_pipes). Standard input can only be read and the
+// output streams only written, nothing can seek, and the metadata is that
+// of a pipe. The browser build's streams behave the same way
+// (web/src/pendulum_web.cpp).
+class PipeStream final : public File {
+ public:
+  PipeStream(std::unique_ptr<File> inner, bool input) : inner_(std::move(inner)), input_(input) {}
+  Errno read(u8* buf, std::size_t len, std::size_t& n) override {
+    n = 0;
+    return input_ ? inner_->read(buf, len, n) : kBadf;
+  }
+  Errno write(const u8* buf, std::size_t len, std::size_t& n) override {
+    n = 0;
+    return input_ ? kBadf : inner_->write(buf, len, n);
+  }
+  Errno pread(u8*, std::size_t, u64, std::size_t& n) override {
+    n = 0;
+    return kSpipe;
+  }
+  Errno pwrite(const u8*, std::size_t, u64, std::size_t& n) override {
+    n = 0;
+    return kSpipe;
+  }
+  Errno seek(i64, Whence, u64&) override { return kSpipe; }
+  Errno stat(Stat& out) override {
+    out = Stat{};
+    out.type = FileType::Unknown;  // WASI has no type for a pipe
+    return kSuccess;
+  }
+  Errno set_size(u64) override { return kSpipe; }
+  Errno set_times(const TimeUpdate&) override { return kSuccess; }
+  Errno sync() override { return kSuccess; }
+  bool is_terminal() override { return false; }
+
+ private:
+  std::unique_ptr<File> inner_;
+  bool input_;
+};
 
 }  // namespace
 
@@ -527,6 +589,7 @@ struct WasiCalls {
       // A fresh listing: "." and ".." first, then the host's entries.
       std::vector<DirEntry> entries;
       if (const Errno e = read_directory(f->host_path, entries); e != kSuccess) return e;
+      w.host_->adjust_listing(entries);
       f->listing.clear();
       f->listing.push_back(DirEntry{".", FileType::Directory, 0});
       f->listing.push_back(DirEntry{"..", FileType::Directory, 0});
@@ -675,7 +738,9 @@ struct WasiCalls {
     Stat s;
     if (const Errno e = stat(r.host, false, s); e != kSuccess) return e;
     if (s.type != FileType::Directory) return kNotdir;
-    return remove_directory(r.host);
+    const Errno e = remove_directory(r.host);
+    if (e == kSuccess) w.host_->file_removed(s);
+    return e;
   }
 
   Errno path_rename(u32 old_fd, u32 old_path, u32 old_len, u32 new_fd, u32 new_path, u32 new_len) const {
@@ -687,7 +752,15 @@ struct WasiCalls {
     if (const Errno e = stat(from.host, false, s); e != kSuccess) return e;
     // A trailing slash asserts "this is a directory".
     if ((from.trailing_slash || to.trailing_slash) && s.type != FileType::Directory) return kNotdir;
-    return rename(from.host, to.host);
+    Stat replaced;
+    const bool replaces = stat(to.host, false, replaced) == kSuccess;
+    const Errno e = rename(from.host, to.host);
+    // A file the rename replaced is gone (unless it was another name of the
+    // file being renamed, or has more names).
+    if (e == kSuccess && replaces && (replaced.dev != s.dev || replaced.ino != s.ino) &&
+        (replaced.nlink <= 1 || replaced.type == FileType::Directory))
+      w.host_->file_removed(replaced);
+    return e;
   }
 
   Errno path_symlink(u32 target_ptr, u32 target_len, u32 dirfd, u32 path, u32 len) const {
@@ -712,7 +785,9 @@ struct WasiCalls {
     if (const Errno e = stat(r.host, false, s); e != kSuccess) return e;
     if (s.type == FileType::Directory) return kIsdir;
     if (r.trailing_slash) return kNotdir;
-    return remove_file(r.host);
+    const Errno e = remove_file(r.host);
+    if (e == kSuccess && s.nlink <= 1) w.host_->file_removed(s);
+    return e;
   }
 
   // ---- polling ----
@@ -825,7 +900,7 @@ Wasi::Wasi(const WasiConfig& config, WasiHost* host, std::vector<std::string>* e
   for (int i = 0; i < 3; ++i) {
     WasiFd f;
     f.kind = WasiFd::Kind::Stream;
-    f.file = standard_stream(i);
+    f.file = host_->streams_as_pipes() ? std::make_unique<PipeStream>(standard_stream(i), i == 0) : standard_stream(i);
     f.rights_base = kRightsFile;
     f.rights_inheriting = 0;
     state_.fds.emplace_back(std::move(f));

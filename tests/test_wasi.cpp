@@ -350,3 +350,57 @@ TEST(deterministic_host_gives_the_same_answers_every_time) {
   CHECK_EQ(y.size, 0ull);   // a pipe or terminal has none
   CHECK_EQ(y.nlink, 1ull);
 }
+
+// What the file system decides rather than the program's files: a
+// directory's size and link count, the order of a listing, whether a freed
+// inode number comes back, what the standard streams are. The deterministic
+// host gives one answer for all of them (docs/DESIGN.md section 10.1).
+TEST(deterministic_host_hides_what_the_file_system_decides) {
+  DeterministicWasiHost h;
+  CHECK(h.streams_as_pipes());
+  hostfs::Stat ntfs_dir, ext4_dir;
+  ntfs_dir.type = ext4_dir.type = hostfs::FileType::Directory;
+  ntfs_dir.dev = 1234, ntfs_dir.ino = 5, ntfs_dir.size = 0, ntfs_dir.nlink = 1;
+  ext4_dir.dev = 2049, ext4_dir.ino = 6, ext4_dir.size = 12288, ext4_dir.nlink = 5;
+  h.adjust_stat(ntfs_dir);
+  h.adjust_stat(ext4_dir);
+  CHECK_EQ(ntfs_dir.size, DeterministicWasiHost::kDirectorySize);
+  CHECK_EQ(ext4_dir.size, DeterministicWasiHost::kDirectorySize);
+  CHECK_EQ(ntfs_dir.nlink, DeterministicWasiHost::kDirectoryLinks);
+  CHECK_EQ(ext4_dir.nlink, DeterministicWasiHost::kDirectoryLinks);
+
+  // A file removed, then a new one that a reusing file system gives the old
+  // host number: it must get a new number, as on a file system that never
+  // reuses them.
+  hostfs::Stat f, reused;
+  f.type = reused.type = hostfs::FileType::Regular;
+  f.dev = reused.dev = 2049;
+  f.ino = reused.ino = 77;
+  const hostfs::Stat f_raw = f;
+  h.adjust_stat(f);
+  CHECK_EQ(f.ino, 3ull);
+  h.file_removed(f_raw);
+  h.adjust_stat(reused);
+  CHECK_EQ(reused.ino, 4ull);
+
+  // Listings come in byte order of the names, without the host's numbers.
+  std::vector<hostfs::DirEntry> listing = {
+      {"b.txt", hostfs::FileType::Regular, 11}, {"_x", hostfs::FileType::Regular, 12},
+      {"A.txt", hostfs::FileType::Regular, 13}, {"Inner", hostfs::FileType::Directory, 14}};
+  h.adjust_listing(listing);
+  std::string names;
+  for (const hostfs::DirEntry& e : listing) {
+    names += e.name + " ";
+    CHECK_EQ(e.ino, 0ull);
+  }
+  CHECK(names == "A.txt Inner _x b.txt ");
+
+  // The default host passes all of it through.
+  WasiHost real;
+  CHECK(!real.streams_as_pipes());
+  hostfs::Stat d = ext4_dir;
+  d.size = 12288, d.nlink = 5;
+  real.adjust_stat(d);
+  CHECK_EQ(d.size, 12288ull);
+  CHECK_EQ(d.nlink, 5ull);
+}

@@ -17,8 +17,13 @@
 //     and (with --native) in the native tool.
 //
 //   node web/test/node_check.mjs [--native build/pendulum.exe] [--write-expected]
-//                                [--program file.wasm [--every N] [--dir HOST::GUEST]... [--stdin FILE]
-//                                 -- program arguments...]
+//                                [--program file.wasm [--every N] [--dir HOST::GUEST]... [--stdin FILE] [--cross]
+//                                 [--native-arg ARG]... [--expect-failures] [--label KEY] -- program arguments...]
+//
+// --native-arg passes ARG to every run of the native tool; with a planted
+// bug (--native-arg --plant --native-arg NAME, a build with planted bugs)
+// and --expect-failures it is a negative control, which passes when the
+// checks fail. --label names the report entry.
 //
 // --program runs the hash comparison only, on another program (SQLite, say),
 // and needs --native. With --dir and --stdin it also checks the WASI side of
@@ -53,6 +58,10 @@ const dirs = ownArgs.flatMap((a, i) => (a === '--dir' ? [ownArgs[i + 1].split(':
 const stdinPath = opt('--stdin');
 const dist = opt('--dist') ?? path.join(root, 'web', 'dist');
 const reportPath = opt('--report');
+// A negative control (--expect-failures) passes when the checks fail.
+const expectFailures = args.includes('--expect-failures');
+// Passed to every run of the native tool (for a negative control: --native-arg --plant --native-arg NAME).
+const nativeExtra = ownArgs.flatMap((a, i) => (a === '--native-arg' ? [ownArgs[i + 1]] : []));
 
 const { default: createPendulum } = await import(pathToFileURL(path.join(dist, 'pendulum-web.mjs')).href);
 const { PendulumEngine } = await import(pathToFileURL(path.join(root, 'web', 'engine.mjs')).href);
@@ -96,42 +105,64 @@ const memfsList = (d) => engine.fs.readdir(d).filter((n) => n !== '.' && n !== '
   .map((n) => [n, engine.fs.isDir(engine.fs.stat(`${d}/${n}`).mode)]);
 
 // The native tool's step count, final hash, hashes every `every` steps, and
-// (for --dir/--stdin) its output and the files it left.
-function nativeRun(wasmPath, every, programArguments) {
-  const hashes = path.join(tmp, 'hashes.txt');
-  const stats = path.join(tmp, 'stats.json');
+// (for --dir/--stdin) its output and the files it left. `mode` is
+// 'deterministic' (the default), 'record' (against the real host: real
+// clock, real entropy, real files; the recording is returned) or 'replay'
+// (from `recording`, with no directories and nothing on standard input:
+// the host is not consulted).
+let nativeRuns = 0;
+function nativeRun(wasmPath, every, programArguments, mode = 'deterministic', recording = null) {
+  const n = nativeRuns++;
+  const hashes = path.join(tmp, `hashes-${n}.txt`);
+  const stats = path.join(tmp, `stats-${n}.json`);
+  const rec = path.join(tmp, `native-${n}.plog`);
   const dirArgs = [];
-  dirs.forEach(([host, guest], i) => {
-    const copy = path.join(tmp, `native-dir-${i}`);
-    fs.cpSync(host, copy, { recursive: true });
-    dirArgs.push('--dir', `${copy}::${guest}`);
-  });
-  const r = spawnSync(native, ['run', '--deterministic', '--engine', 'fast', '--hashes', hashes, '--hash-every', String(every),
+  if (mode !== 'replay') {
+    dirs.forEach(([host, guest], i) => {
+      const copy = path.join(tmp, `native-${n}-dir-${i}`);
+      fs.cpSync(host, copy, { recursive: true });
+      dirArgs.push('--dir', `${copy}::${guest}`);
+    });
+  }
+  const modeArgs = mode === 'deterministic' ? ['--deterministic'] : mode === 'record' ? ['--record', rec] : ['--replay', rec];
+  if (mode === 'replay') fs.writeFileSync(rec, recording);
+  const r = spawnSync(native, ['run', ...nativeExtra, ...modeArgs, '--engine', 'fast', '--hashes', hashes, '--hash-every', String(every),
     '--stats', stats, ...dirArgs, wasmPath, ...programArguments],
-  { input: stdinPath ? fs.readFileSync(stdinPath) : Buffer.alloc(0), maxBuffer: 1 << 30 });
+  { input: stdinPath && mode !== 'replay' ? fs.readFileSync(stdinPath) : Buffer.alloc(0), maxBuffer: 1 << 30 });
   if (r.error) throw r.error;  // a nonzero exit code is the program's business
   const s = JSON.parse(fs.readFileSync(stats, 'utf8'));
   const lines = fs.readFileSync(hashes, 'utf8').trim().split(/\r?\n/).map((l) => l.split(' '));
   return {
     steps: s.steps, hash: s.state_hash, hashes: lines.map(([st, h]) => [Number(st), h]),
     stdout: r.stdout.toString('latin1'), stderr: r.stderr.toString('latin1'), exit: r.status,
-    files: dirs.map((_, i) => filesOf((f) => fs.readFileSync(f), hostList, path.join(tmp, `native-dir-${i}`))),
+    files: mode === 'replay' ? []
+      : dirs.map((_, i) => filesOf((f) => fs.readFileSync(f), hostList, path.join(tmp, `native-${n}-dir-${i}`))),
+    recording: mode === 'record' ? fs.readFileSync(rec) : null,
   };
 }
 
 // Hashes at the same steps, reached by running to the end and then going
 // backwards through them, newest first.
 // argv[0] as the native tool gives it: the file name without its directory.
-function wasmHashes(wasm, argv0, programArguments, every) {
-  const preopens = dirs.map(([host, guest], i) => {
-    const into = `/check/dir-${i}`;
+// `mode` as for nativeRun; for the browser build 'record' is a live run on
+// the host the browser build has (Emscripten's in-memory file system,
+// JavaScript's clock and entropy), and its recording is exported.
+let wasmRuns = 0;
+function wasmHashes(wasm, argv0, programArguments, every, mode = 'deterministic', recording = null) {
+  const n = wasmRuns++;
+  const preopens = mode === 'replay' ? [] : dirs.map(([host, guest], i) => {
+    const into = `/check/run-${n}/dir-${i}`;
     for (const [rel] of Object.entries(filesOf((f) => fs.readFileSync(f), hostList, host)))
       engine.writeFile(`${into}/${rel}`, fs.readFileSync(path.join(host, rel)));
     engine.fs.mkdirTree(into);
     return { host: into, guest };
   });
-  engine.load(wasm, { deterministic: true, args: [argv0, ...programArguments], checkpoint_interval: every * 4, preopens });
-  if (stdinPath) engine.pushStdin(new Uint8Array(fs.readFileSync(stdinPath)));
+  const options = {
+    deterministic: mode === 'deterministic', args: [argv0, ...programArguments], checkpoint_interval: every * 4, preopens,
+  };
+  if (mode === 'replay') engine.loadRecording(wasm, recording, options);
+  else engine.load(wasm, options);
+  if (stdinPath && mode !== 'replay') engine.pushStdin(new Uint8Array(fs.readFileSync(stdinPath)));
   let st;
   do st = engine.run(50_000_000); while (st.reason.stop === 'step');
   const end = st.step;
@@ -150,6 +181,7 @@ function wasmHashes(wasm, argv0, programArguments, every) {
     stdout: Buffer.from(engine.output(1)).toString('latin1'), stderr: Buffer.from(engine.output(2)).toString('latin1'),
     exit: st.end?.exit_code ?? 0,
     files: preopens.map(({ host }) => filesOf((f) => engine.readFile(f), memfsList, host)),
+    recording: mode === 'record' ? engine.exportRecording() : null,
   };
 }
 
@@ -177,6 +209,27 @@ if (program) {
   }
   Object.assign(facts, { steps: w.steps, native_steps: n.steps, hash_every: every, state_hashes_compared: n.hashes.length });
   console.log(`${path.basename(program)}: ${w.steps} steps, ${w.hashes.length} state hashes compared`);
+
+  // ---- across hosts: a recording made on one replays on the other ----
+  // Recorded against each side's real host (its own clock, entropy and file
+  // system), replayed on the other side with no directories and nothing on
+  // standard input; every state hash must be the recording side's.
+  if (dirs.length || stdinPath || args.includes('--cross')) {
+    const name = path.basename(program);
+    const nr = nativeRun(program, every, programArgs, 'record');
+    const wr = wasmHashes(wasm, name, programArgs, every, 'replay', nr.recording);
+    equal(`${name}: native recording replayed in the browser build, step count`, wr.steps, nr.steps);
+    equal(`${name}: native recording replayed in the browser build, ${nr.hashes.length} hashes`, wr.hashes, nr.hashes);
+    const ww = wasmHashes(wasm, name, programArgs, every, 'record');
+    const nw = nativeRun(program, every, programArgs, 'replay', ww.recording);
+    equal(`${name}: browser recording replayed natively, step count`, nw.steps, ww.steps);
+    equal(`${name}: browser recording replayed natively, ${ww.hashes.length} hashes`, nw.hashes, ww.hashes);
+    facts.across_hosts = {
+      native_recording_replayed_in_browser_build: { steps: nr.steps, state_hashes_compared: nr.hashes.length, log_bytes: nr.recording.length },
+      browser_recording_replayed_natively: { steps: ww.steps, state_hashes_compared: ww.hashes.length, log_bytes: ww.recording.length },
+    };
+    console.log(`${name}: across hosts, ${nr.hashes.length} + ${ww.hashes.length} state hashes compared`);
+  }
 } else {
   const demoPath = path.join(root, 'tests', 'debugger', 'demo.wasm');
   const demo = fs.readFileSync(demoPath);
@@ -312,7 +365,8 @@ console.log(`${checks} checks, ${failures} failed${native ? ' (against the nativ
 // Not process.exit(): on Windows, Node 24 sometimes aborts in libuv (src\win\async.c,
 // "!(handle->flags & UV_HANDLE_CLOSING)") when exiting that way, after the checks
 // have passed, which turned a pass into exit code 127.
-process.exitCode = failures ? 1 : 0;
+if (expectFailures) console.log(failures ? 'negative control: the checks failed, as they must' : 'negative control NOT detected');
+process.exitCode = (expectFailures ? !failures : failures) ? 1 : 0;
 
 // ---- the report ----
 function publicPath(p) {
@@ -345,7 +399,7 @@ function emscriptenVersion() {
   }
 }
 function writeReport() {
-  const key = program ? [path.basename(program), ...programArgs].join(' ') : 'demo.wasm';
+  const key = opt('--label') ?? (program ? [path.basename(program), ...programArgs].join(' ') : 'demo.wasm');
   const doc = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : {};
   doc.what = 'The browser build (web/dist/pendulum-web.mjs) checked under Node by web/test/node_check.mjs: '
     + 'step counts and state hashes reached by going backwards, compared with the native tool; for the demo '
@@ -354,6 +408,7 @@ function writeReport() {
   doc.checks = doc.checks ?? {};
   doc.checks[key] = {
     checks, failed: failures, failed_checks: failed,
+    ...(expectFailures ? { negative_control: nativeExtra.join(' '), detected: failures > 0 } : {}),
     compared_against: native ? 'the native tool, run live' : 'web/test/expected.json',
     ...facts,
     meta: {

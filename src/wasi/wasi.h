@@ -50,32 +50,59 @@ class WasiHost {
   virtual u64 monotonic_ns();
   virtual void random_bytes(u8* buf, std::size_t len);
   virtual void sleep_ns(u64 ns);
-  // The last word on what the program sees of a file's metadata. The
-  // default reports what the file system says.
+  // The last word on what the program sees of the host. The defaults pass
+  // the host through; DeterministicWasiHost overrides them (the audit of
+  // every field is in docs/DESIGN.md, section 10.1).
+  // A file's metadata, as filestat and readdir report it.
   virtual void adjust_stat(hostfs::Stat& s) { (void)s; }
+  // A fresh directory listing, before "." and ".." are put in front.
+  virtual void adjust_listing(std::vector<hostfs::DirEntry>& entries) { (void)entries; }
+  // The program removed the last name of the file `s` describes (as the
+  // host reported it, before adjust_stat).
+  virtual void file_removed(const hostfs::Stat& s) { (void)s; }
+  // Whether the standard streams are shown to the program as pipes,
+  // whatever they are on the host (a terminal, a file, a pipe).
+  virtual bool streams_as_pipes() const { return false; }
 };
 
 // A host with no outside inputs: the clocks start at a fixed instant and
 // advance by one millisecond every time they are read, sleeping only moves
 // them forward, the "random" bytes are a fixed pseudo-random stream, every
 // file carries the same timestamp, files are numbered in the order the
-// program first sees them instead of by the file system's own numbers, and
-// a pipe or a terminal has no size.
-// A program given the same arguments and files then takes exactly the same
-// steps on every run, which is what lets two engines be compared step for
-// step on programs that consult the clock, ask for entropy or stat files.
-// (Milestone 4 replaces this with a recorded input log.)
+// program first sees them instead of by the file system's own numbers (a
+// number is forgotten when its file is removed, so that a host that reuses
+// numbers and one that does not agree), a directory reports the same size
+// and link count on every file system, a directory listing is in byte
+// order of the names rather than the file system's order, and the
+// standard streams are pipes.
+// A program given the same arguments, files and standard input then takes
+// exactly the same steps on every run, on any file system, which is what
+// lets two engines (or the native and the browser build) be compared step
+// for step on programs that consult the clock, ask for entropy or stat
+// files. What it cannot fix is in docs/DESIGN.md, section 10.1; a
+// recording (--record) captures everything instead.
 class DeterministicWasiHost final : public WasiHost {
  public:
+  // What a directory reports as its size and link count: the size most
+  // Unix file systems give a small directory, and the link count that
+  // means "not maintained" (btrfs, NTFS), which tools such as find(1) read
+  // as "do not infer the number of subdirectories from it".
+  static constexpr u64 kDirectorySize = 4096;
+  static constexpr u64 kDirectoryLinks = 1;
+
   u64 realtime_ns() override { return kEpochNs + tick(); }
   u64 monotonic_ns() override { return tick(); }
   void random_bytes(u8* buf, std::size_t len) override;
   void sleep_ns(u64 ns) override { elapsed_ns_ += ns; }
   void adjust_stat(hostfs::Stat& s) override;
+  void adjust_listing(std::vector<hostfs::DirEntry>& entries) override;
+  void file_removed(const hostfs::Stat& s) override { file_numbers_.erase({s.dev, s.ino}); }
+  bool streams_as_pipes() const override { return true; }
 
  private:
   static constexpr u64 kEpochNs = 1'767'225'600'000'000'000ull;  // 2026-01-01T00:00:00Z
-  std::map<std::pair<u64, u64>, u64> file_numbers_;
+  std::map<std::pair<u64, u64>, u64> file_numbers_;  // the host's (dev, ino) -> the number shown
+  u64 next_file_number_ = 1;
   u64 tick() { return elapsed_ns_ += 1'000'000; }
   u64 elapsed_ns_ = 0;
   u64 random_state_ = 0x70656E64756C756Dull;  // "pendulum"

@@ -219,6 +219,14 @@ jobs:
         run: bash scripts/build_web.sh --jobs 4
       - name: Node check of the browser build
         run: node web/test/node_check.mjs --native build/pendulum
+      # Across hosts with a pre-opened directory: ext4 here, Emscripten's
+      # in-memory file system in the browser build. Live in deterministic
+      # mode, and as recordings made on one side and replayed on the other;
+      # state hashes and output must be equal (docs/DESIGN.md section 10.1).
+      - name: Node check across hosts, with a pre-opened directory
+        run: >
+          node web/test/node_check.mjs --native build/pendulum --program web/test/wasi/probe.wasm
+          --every 20000 --dir web/test/wasi/probe-dir::/work --stdin web/test/wasi/stdin.txt
       - name: WebAssembly build of the tools and unit tests
         if: github.event_name == 'workflow_dispatch'
         run: bash scripts/build_web.sh --tools --jobs 4
