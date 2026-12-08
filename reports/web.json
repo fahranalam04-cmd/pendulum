@@ -10,12 +10,12 @@
    "hash_every": 50,
    "state_hashes_compared": 19,
    "meta": {
-    "date": "2026-12-08T11:35:06.203Z",
+    "date": "2026-12-08T13:06:33.218Z",
     "node": "v24.12.0",
-    "emscripten_sdk": null,
+    "emscripten_sdk": "7.0.1",
     "platform": "win32 10.0.19045",
     "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
-    "git_commit": "5b60f9f7bf24e66c5ec03102f546c13a390381dd",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
     "git_dirty": false,
     "command": "node web/test/node_check.mjs --native build/pendulum.exe --report reports/web.json",
     "timing": "none: this is a correctness check, nothing in it is timed"
@@ -31,24 +31,21 @@
    "hash_every": 10000000,
    "state_hashes_compared": 224,
    "meta": {
-    "date": "2026-12-08T08:21:42.044Z",
-    "node": "v24.19.0",
+    "date": "2026-12-08T13:07:08.775Z",
+    "node": "v24.12.0",
     "emscripten_sdk": "7.0.1",
     "platform": "win32 10.0.19045",
     "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
-    "git_commit": "b7925898199305d0b5c77392732b63877807ba5f",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
     "git_dirty": false,
     "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json --program $PENDULUM_DATA/realprog/sqlite/sqlite3.wasm --every 10000000 -- :memory: pragma temp_store=memory; create table t(a,b); insert into t select value, value*7 % 1000 from generate_series(1,200000); create index i on t(b); select count(*), sum(a) from t where b < 100;",
     "timing": "none: this is a correctness check, nothing in it is timed"
    }
   },
   "sqlite3.wasm /work/db.sqlite": {
-   "checks": 7,
-   "failed": 2,
-   "failed_checks": [
-    "sqlite3.wasm: final state hash",
-    "sqlite3.wasm: 40 hashes, reached backwards"
-   ],
+   "checks": 11,
+   "failed": 0,
+   "failed_checks": [],
    "compared_against": "the native tool, run live",
    "wasi": {
     "directories": 1,
@@ -62,15 +59,162 @@
    "native_steps": 39532067,
    "hash_every": 1000000,
    "state_hashes_compared": 40,
+   "across_hosts": {
+    "native_recording_replayed_in_browser_build": {
+     "steps": 39532067,
+     "state_hashes_compared": 40,
+     "log_bytes": 17110
+    },
+    "browser_recording_replayed_natively": {
+     "steps": 39532067,
+     "state_hashes_compared": 40,
+     "log_bytes": 17110
+    }
+   },
    "meta": {
-    "date": "2026-12-08T08:21:43.166Z",
-    "node": "v24.19.0",
+    "date": "2026-12-08T13:06:34.778Z",
+    "node": "v24.12.0",
     "emscripten_sdk": "7.0.1",
     "platform": "win32 10.0.19045",
     "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
-    "git_commit": "b7925898199305d0b5c77392732b63877807ba5f",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
     "git_dirty": false,
     "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json --program $PENDULUM_DATA/realprog/sqlite/sqlite3.wasm --every 1000000 --dir web/test/wasi/dir::/work --stdin web/test/wasi/stdin.txt -- /work/db.sqlite",
+    "timing": "none: this is a correctness check, nothing in it is timed"
+   }
+  },
+  "probe.wasm": {
+   "checks": 11,
+   "failed": 0,
+   "failed_checks": [],
+   "compared_against": "the native tool, run live",
+   "wasi": {
+    "directories": 1,
+    "stdin_bytes": 156,
+    "stdout_bytes": 2290,
+    "stderr_bytes": 0,
+    "exit_code": 0,
+    "files_compared": 5
+   },
+   "steps": 276436,
+   "native_steps": 276436,
+   "hash_every": 20000,
+   "state_hashes_compared": 14,
+   "across_hosts": {
+    "native_recording_replayed_in_browser_build": {
+     "steps": 286476,
+     "state_hashes_compared": 15,
+     "log_bytes": 21564
+    },
+    "browser_recording_replayed_natively": {
+     "steps": 276942,
+     "state_hashes_compared": 14,
+     "log_bytes": 21564
+    }
+   },
+   "meta": {
+    "date": "2026-12-08T13:06:35.254Z",
+    "node": "v24.12.0",
+    "emscripten_sdk": "7.0.1",
+    "platform": "win32 10.0.19045",
+    "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
+    "git_dirty": false,
+    "command": "node web/test/node_check.mjs --native build/pendulum --report reports/web.json --program web/test/wasi/probe.wasm --every 20000 --dir web/test/wasi/probe-dir::/work --stdin web/test/wasi/stdin.txt",
+    "timing": "none: this is a correctness check, nothing in it is timed"
+   }
+  },
+  "control:deterministic-dir-metadata-passthrough": {
+   "checks": 11,
+   "failed": 4,
+   "failed_checks": [
+    "probe.wasm: step count",
+    "probe.wasm: final state hash",
+    "probe.wasm: 14 hashes, reached backwards",
+    "probe.wasm: standard output"
+   ],
+   "negative_control": "--plant deterministic-dir-metadata-passthrough",
+   "detected": true,
+   "compared_against": "the native tool, run live",
+   "wasi": {
+    "directories": 1,
+    "stdin_bytes": 156,
+    "stdout_bytes": 2272,
+    "stderr_bytes": 0,
+    "exit_code": 0,
+    "files_compared": 5
+   },
+   "steps": 276436,
+   "native_steps": 276430,
+   "hash_every": 20000,
+   "state_hashes_compared": 14,
+   "across_hosts": {
+    "native_recording_replayed_in_browser_build": {
+     "steps": 286600,
+     "state_hashes_compared": 15,
+     "log_bytes": 21564
+    },
+    "browser_recording_replayed_natively": {
+     "steps": 277004,
+     "state_hashes_compared": 14,
+     "log_bytes": 21564
+    }
+   },
+   "meta": {
+    "date": "2026-12-08T13:06:35.735Z",
+    "node": "v24.12.0",
+    "emscripten_sdk": "7.0.1",
+    "platform": "win32 10.0.19045",
+    "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
+    "git_dirty": false,
+    "command": "node web/test/node_check.mjs --native build-test/pendulum --report reports/web.json --program web/test/wasi/probe.wasm --every 20000 --dir web/test/wasi/probe-dir::/work --stdin web/test/wasi/stdin.txt --native-arg --plant --native-arg deterministic-dir-metadata-passthrough --expect-failures --label control:deterministic-dir-metadata-passthrough",
+    "timing": "none: this is a correctness check, nothing in it is timed"
+   }
+  },
+  "control:host-writes-not-logged": {
+   "checks": 11,
+   "failed": 2,
+   "failed_checks": [
+    "probe.wasm: native recording replayed in the browser build, step count",
+    "probe.wasm: native recording replayed in the browser build, 15 hashes"
+   ],
+   "negative_control": "--plant host-writes-not-logged",
+   "detected": true,
+   "compared_against": "the native tool, run live",
+   "wasi": {
+    "directories": 1,
+    "stdin_bytes": 156,
+    "stdout_bytes": 2290,
+    "stderr_bytes": 0,
+    "exit_code": 0,
+    "files_compared": 5
+   },
+   "steps": 276436,
+   "native_steps": 276436,
+   "hash_every": 20000,
+   "state_hashes_compared": 14,
+   "across_hosts": {
+    "native_recording_replayed_in_browser_build": {
+     "steps": 286476,
+     "state_hashes_compared": 15,
+     "log_bytes": 3072
+    },
+    "browser_recording_replayed_natively": {
+     "steps": 276942,
+     "state_hashes_compared": 14,
+     "log_bytes": 21564
+    }
+   },
+   "meta": {
+    "date": "2026-12-08T13:06:36.182Z",
+    "node": "v24.12.0",
+    "emscripten_sdk": "7.0.1",
+    "platform": "win32 10.0.19045",
+    "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "git_commit": "bde85b74002922ffd460a53850a1fb0f7f6160ac",
+    "git_dirty": false,
+    "command": "node web/test/node_check.mjs --native build-test/pendulum --report reports/web.json --program web/test/wasi/probe.wasm --every 20000 --dir web/test/wasi/probe-dir::/work --stdin web/test/wasi/stdin.txt --native-arg --plant --native-arg host-writes-not-logged --expect-failures --label control:host-writes-not-logged",
     "timing": "none: this is a correctness check, nothing in it is timed"
    }
   }
