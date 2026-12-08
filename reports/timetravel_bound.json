@@ -1,0 +1,381 @@
+{
+ "meta": {
+  "date": "2026-12-05T22:02:33+00:00",
+  "machine": "AMD64",
+  "processor": "Intel64 Family 6 Model 141 Stepping 1, GenuineIntel",
+  "os": "Windows-10-10.0.19045-SP0",
+  "logical_cpus": 16,
+  "python": "3.14.2",
+  "cpu_name": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "ram_gb": 16,
+  "git_commit": "e906147b0fbc693323ab7f64c202170e84ef22f1",
+  "git_dirty": false,
+  "command": "python scripts/bench.py --pendulum build/pendulum --timetravel --only-workloads sqlite,brotli --report reports/timetravel_bound.json --quiet-wait-hours 6 --if-never-quiet abort --status-file D:/tools/pendulum-data/_m5/bound-status.json",
+  "ran_under_bench_lock": true,
+  "runs_per_pair": 5,
+  "engine_versions": {
+   "pendulum:plain": "pendulum 0.2.0",
+   "pendulum:recording": "pendulum 0.2.0",
+   "pendulum:recording-unbounded": "pendulum 0.2.0"
+  },
+  "engine_settings": "defaults, except WAMR --stack-size=4194304 (its default overflows on CPython)",
+  "timeout_seconds": 600,
+  "run_order": "interleaved: for each workload, one run of every engine in turn, repeated",
+  "quiet_machine_check_before_starting": {
+   "threshold_percent": 15,
+   "waited_seconds": 212,
+   "samples": 2,
+   "last_samples_percent": [
+    18.2,
+    13.5
+   ],
+   "highest_sample_percent": 18.2,
+   "gave_up": false,
+   "measured_under_load": false,
+   "load_percent_once_the_lock_was_held": 13.0
+  },
+  "background_cpu_load_percent": {
+   "what": "CPU load of the whole machine sampled between rounds, while no benchmark process was running: work that is not this benchmark's",
+   "samples": 11,
+   "min": 6.0,
+   "median": 14.0,
+   "max": 23.0
+  },
+  "note": "Relative comparison on one shared laptop, not a capacity claim. Times are whole-process wall-clock seconds, lower is better; CoreMark is the program's own score, higher is better."
+ },
+ "procedure": {
+  "runs": 5,
+  "dropped_runs": 0,
+  "statistics": [
+   "median",
+   "min",
+   "max"
+  ],
+  "timeout_seconds": 600,
+  "timeout_rule": "a run still going after timeout_seconds is stopped; the pair is recorded as a timeout, its remaining runs are not attempted, and any ratio against it uses the timeout as that engine's time, which makes the ratio a lower bound and is flagged as one",
+  "lock": "the whole harness runs under with-bench-lock.sh",
+  "timing": "wall-clock time of the process, measured by the harness, except CoreMark, where the score the program prints is used",
+  "output_check": "every timed run's standard output must equal wasmtime's for the same workload, and wasmtime's must satisfy the workload's `expect` entry; a run that fails either is reported as wrong-output and not timed",
+  "run_order": "interleaved: for each workload, one run of every engine in turn, five times over",
+  "quiet_machine": {
+   "max_cpu_load_percent": 15,
+   "give_up_after_hours": 3,
+   "rule": "before starting, the machine's CPU load averaged over 30 seconds must be below the threshold; the harness samples every three minutes while it waits, looks again once it holds the lock, and goes back to waiting if the machine has become busy. When it gives up it either measures anyway, in which case the report's meta block says the numbers were taken under load, or stops without measuring (--if-never-quiet abort, which scripts/bench_when_quiet.sh uses)"
+  }
+ },
+ "results": {
+  "pendulum:plain": {
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 6.287234700052068,
+    "min": 6.208688399987295,
+    "max": 6.313606400042772,
+    "runs": [
+     6.233759599970654,
+     6.313606400042772,
+     6.287234700052068,
+     6.208688399987295,
+     6.290173199959099
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 1.8013494000770152,
+    "min": 1.7865318001713604,
+    "max": 1.8289887001737952,
+    "runs": [
+     1.8199082999490201,
+     1.8289887001737952,
+     1.8013494000770152,
+     1.7934053998906165,
+     1.7865318001713604
+    ]
+   }
+  },
+  "pendulum:recording": {
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 8.327669900143519,
+    "min": 8.269362800056115,
+    "max": 8.477041200036183,
+    "runs": [
+     8.274764500092715,
+     8.269362800056115,
+     8.477041200036183,
+     8.327669900143519,
+     8.428491400089115
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.2180197001434863,
+    "min": 2.179181999992579,
+    "max": 2.4007455999962986,
+    "runs": [
+     2.2180197001434863,
+     2.4007455999962986,
+     2.2745931001845747,
+     2.1862281002104282,
+     2.179181999992579
+    ]
+   }
+  },
+  "pendulum:recording-unbounded": {
+   "sqlite": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 7.218465500045568,
+    "min": 7.080815399996936,
+    "max": 7.334609700134024,
+    "runs": [
+     7.181981599889696,
+     7.080815399996936,
+     7.334609700134024,
+     7.234684600029141,
+     7.218465500045568
+    ]
+   },
+   "brotli": {
+    "status": "ok",
+    "unit": "seconds",
+    "median": 2.2157497999724,
+    "min": 2.2059543998911977,
+    "max": 2.2685190001502633,
+    "runs": [
+     2.2059543998911977,
+     2.2685190001502633,
+     2.2157497999724,
+     2.219553899951279,
+     2.2064700999762863
+    ]
+   }
+  }
+ },
+ "summary": {
+  "recording_slowdown": {
+   "what": "time of a recorded run divided by time of a plain run (for CoreMark, plain score divided by recorded score); 1.10 means recording costs 10%",
+   "per_workload": {
+    "sqlite": 1.3245,
+    "brotli": 1.2313
+   },
+   "geometric_mean": 1.2770727396339365
+  },
+  "recording_slowdown_without_the_memory_bound": {
+   "per_workload": {
+    "sqlite": 1.1481,
+    "brotli": 1.23
+   },
+   "geometric_mean": 1.188376310896287
+  },
+  "default_checkpoint_interval_steps": 4000000,
+  "per_workload_by_checkpoint_interval": {
+   "sqlite": {
+    "1000000": {
+     "steps": 8095086853,
+     "checkpoints": 8096,
+     "checkpoint_bytes": 2638901920,
+     "checkpoint_bytes_per_million_steps": 325988,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.4569,
+      "p99": 1.3442,
+      "max": 1.3817
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 2.1547,
+      "p99": 5.0139,
+      "max": 5.0586
+     }
+    },
+    "4000000": {
+     "steps": 8095086853,
+     "checkpoints": 2024,
+     "checkpoint_bytes": 1192200844,
+     "checkpoint_bytes_per_million_steps": 147275,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.3652,
+      "p99": 4.4342,
+      "max": 5.3921
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 2.7432,
+      "p99": 5.5207,
+      "max": 5.9487
+     }
+    },
+    "16000000": {
+     "steps": 8095086853,
+     "checkpoints": 506,
+     "checkpoint_bytes": 502451162,
+     "checkpoint_bytes_per_million_steps": 62069,
+     "host_calls_logged": 12,
+     "log_bytes": 2335,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 5.0811,
+      "p99": 17.5421,
+      "max": 19.1473
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 6.5127,
+      "p99": 17.9235,
+      "max": 19.851
+     }
+    }
+   },
+   "brotli": {
+    "1000000": {
+     "steps": 4043000068,
+     "checkpoints": 4044,
+     "checkpoint_bytes": 834911308,
+     "checkpoint_bytes_per_million_steps": 206508,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 0.4846,
+      "p99": 0.9437,
+      "max": 0.964
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 0.8206,
+      "p99": 1.758,
+      "max": 2.1675
+     }
+    },
+    "4000000": {
+     "steps": 4043000068,
+     "checkpoints": 1011,
+     "checkpoint_bytes": 268562663,
+     "checkpoint_bytes_per_million_steps": 66427,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 1.1933,
+      "p99": 2.5228,
+      "max": 3.2224
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 1.5947,
+      "p99": 3.8429,
+      "max": 4.1465
+     }
+    },
+    "16000000": {
+     "steps": 4043000068,
+     "checkpoints": 253,
+     "checkpoint_bytes": 85145197,
+     "checkpoint_bytes_per_million_steps": 21060,
+     "host_calls_logged": 20,
+     "log_bytes": 899416,
+     "checkpoint_budget_bytes": 0,
+     "checkpoints_thinned": 0,
+     "reverse_step_ms": {
+      "samples": 200,
+      "median": 3.9809,
+      "p99": 8.2896,
+      "max": 8.6768
+     },
+     "jump_ms": {
+      "samples": 200,
+      "median": 4.4372,
+      "p99": 9.3718,
+      "max": 9.5958
+     }
+    }
+   }
+  },
+  "per_workload_by_checkpoint_interval_note": "no bound on checkpoint memory (--checkpoint-budget 0)",
+  "per_workload_with_the_default_memory_bound": {
+   "sqlite": {
+    "steps": 8095086853,
+    "checkpoints": 119,
+    "checkpoint_bytes": 237021171,
+    "checkpoint_bytes_per_million_steps": 29280,
+    "host_calls_logged": 12,
+    "log_bytes": 2335,
+    "checkpoint_budget_bytes": 268435456,
+    "checkpoints_thinned": 2087,
+    "reverse_step_ms": {
+     "samples": 200,
+     "median": 1.4005,
+     "p99": 5.829,
+     "max": 8.823
+    },
+    "jump_ms": {
+     "samples": 200,
+     "median": 71.4612,
+     "p99": 578.4893,
+     "max": 583.0694
+    }
+   },
+   "brotli": {
+    "steps": 4043000068,
+    "checkpoints": 972,
+    "checkpoint_bytes": 234192132,
+    "checkpoint_bytes_per_million_steps": 57925,
+    "host_calls_logged": 20,
+    "log_bytes": 899416,
+    "checkpoint_budget_bytes": 268435456,
+    "checkpoints_thinned": 39,
+    "reverse_step_ms": {
+     "samples": 200,
+     "median": 1.1954,
+     "p99": 4.3957,
+     "max": 5.3859
+    },
+    "jump_ms": {
+     "samples": 200,
+     "median": 1.4934,
+     "p99": 5.0554,
+     "max": 6.6174
+    }
+   }
+  },
+  "jump_note": "jump_ms: the 200 moves from one random position to the next that precede the timed reverse steps. Where checkpoints have been thinned out a jump replays from an older checkpoint, and leaves a checkpoint near where it lands, which is why the reverse step that follows is short either way",
+  "reverse_step_note": "200 single reverse steps per workload, each from a random position of the finished run; the time is restoring the checkpoint before the position and replaying to one step short of it"
+ },
+ "configurations": {
+  "plain": [
+   "--engine",
+   "fast"
+  ],
+  "recording": [
+   "--engine",
+   "fast",
+   "--session"
+  ],
+  "recording-unbounded": [
+   "--engine",
+   "fast",
+   "--session",
+   "--checkpoint-budget",
+   "0"
+  ]
+ }
+}
