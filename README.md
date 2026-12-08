@@ -76,7 +76,10 @@ files as JavaScript; Python 3.14's `http.server`, used here, does.
 ```sh
 bash scripts/build_web.sh              # web/dist/pendulum-web.mjs and .wasm (the API is in web/API.md)
 node web/test/node_check.mjs           # check it under Node against web/test/expected.json
-python -m http.server -d web 8000      # then open http://localhost:8000/ (the page) or /lab/ (load any WASI program)
+WASI_SDK_PATH=<wasi-sdk 34> python web/guests/build.py --sqlite-only   # SQLite for the page (the other guests are committed)
+bash scripts/build_site.sh             # assemble the page into _site/, as GitHub Pages serves it
+python -m http.server -d _site 8000    # then open http://localhost:8000/ (the page) or /lab/ (load any WASI program)
+bash scripts/web-e2e.sh                # the page end to end in headless Chromium against build/pendulum (needs Playwright)
 bash scripts/build_web.sh --tools      # also the command-line tools as WebAssembly, for node:
 python scripts/conformance.py --runner build-web/pendulum-spectest.js --engine fast --label wasm-node:fast
 ```
@@ -825,7 +828,7 @@ The reasons for each choice, and the alternatives rejected, are in
 | `tools/ttcheck` | the reverse-execution property test |
 | `tools/spectest` | the spec-script runner used by the harness |
 | `tools/fuzz` | the two transcript programs of the differential fuzzer, and the libFuzzer entry point |
-| `web` | the browser build: the C interface (`src/pendulum_web.cpp`), the JavaScript API (`engine.mjs`), the Worker and its client, the demo page, the Node check; [web/API.md](web/API.md) |
+| `web` | the browser build: the C interface (`src/pendulum_web.cpp`), the JavaScript API (`engine.mjs`), the Worker and its client, the page (`index.html`, `app/`), its guest programs (`guests/`), the plain test page (`lab/`), the Node and browser checks (`test/`); [web/API.md](web/API.md) |
 | `scripts` | fetch scripts, the harnesses (`conformance.py`, `wasi_testsuite.py`, `real_programs.py`, `fuzz.py`, `bench.py`, `timetravel.py`), the exception generator (`exngen.py`), `build_web.sh`, and the check that keeps machine-specific paths out of the repository (`public_paths.py`) |
 | `bench` | the benchmark set, procedure and targets, fixed before the fast engine was written |
 | `conformance` | pins, the skip list, the WASI adapter, the real-program manifest and fixtures |

@@ -17,6 +17,25 @@ distributes a build carries these notices with it.
 | LLVM libc++, libc++abi and compiler-rt, as shipped with Emscripten | `pendulum-web.wasm` | Apache-2.0 WITH LLVM-exception |
 | dlmalloc (Doug Lea), Emscripten's default allocator | `pendulum-web.wasm` | public domain (CC0) |
 
+The page published with GitHub Pages (`web/index.html`, assembled by
+`scripts/build_site.sh`, deployed by `.github/workflows/pages.yml`)
+distributes, besides the engine build above:
+
+| What | In the site as | Licence |
+|---|---|---|
+| SQLite 3.54.1, the shell and library, compiled with wasi-sdk 34 | `guests/sqlite/sqlite3.wasm` | public domain |
+| wasi-libc and compiler-rt, as shipped with wasi-sdk 34, linked into each guest | `guests/*/*.wasm` | MIT and Apache-2.0 WITH LLVM-exception (wasi-libc, which includes musl code); Apache-2.0 WITH LLVM-exception (compiler-rt) |
+
+The two small guests (`web/guests/clapper`, `web/guests/quicksort`) are this
+project's own code. The page also asks Google Fonts for three typefaces at
+run time (Big Shoulders Display, Instrument Sans, JetBrains Mono, all SIL
+Open Font License 1.1); nothing of them is in the repository or the site, and
+the page falls back to system fonts when they do not load.
+
+Used to build and check the page, not distributed: wasi-sdk 34 (Apache-2.0
+WITH LLVM-exception) and Playwright with Chromium (Apache-2.0; Chromium under
+BSD-style and other licences), installed outside the repository.
+
 Used at test time, fetched by script at pinned versions (see `conformance/PINS.md`):
 
 | What | Used for | Licence |
