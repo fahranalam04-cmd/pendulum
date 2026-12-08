@@ -958,8 +958,11 @@ The engine is plain C++20 with no threads and no OS dependency below the
   links describe one exact file. `web/guests/build.py` therefore drops the
   custom sections that record the build host: wasi-sdk's DWARF paths and
   clang's `producers` string. Those differed between the Windows and Linux
-  releases of wasi-sdk 34, and no instruction reads them. The Pages workflow
-  refuses to deploy a guest that differs from the committed or pinned one.
+  releases of wasi-sdk 34, and no instruction reads them. It also compiles
+  SQLite from inside its source directory, because `shell.c`'s `assert()`s
+  store `__FILE__`, and an absolute path put the build machine's directory
+  into the data segment. The Pages workflow refuses to deploy a guest that
+  differs from the committed or pinned one.
 
 ## 12. Known risks, written down now
 

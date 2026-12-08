@@ -717,10 +717,25 @@ with six warning annotations and eleven compiler warnings in its log.
   same LLVM commit). `build.py` now drops every custom section except
   `name` and `target_features`. Step counts and state hashes stay the same
   on both engines for all three guests (checked against the old files).
-  The files themselves are smaller: SQLite is 1,775,797 bytes. A
-  difference is now an error that stops the deploy and prints the per-section
-  table. Whether the Linux build is now byte-identical is first known on
-  the next push.
+  The files themselves are smaller. A difference is now an error that
+  stops the deploy and prints the per-section table.
+
+  The next push failed there, which is what the hard failure is for. The
+  small guests were now identical, but SQLite was not: 1,775,813 bytes on
+  Linux against 1,775,797, with only the code and data sections different.
+  Data was 16 bytes longer. `shell.c` keeps its `assert()`s, each stores
+  `__FILE__`, and the file had been compiled from an absolute path. That
+  path is the data directory on Windows and the runner's workspace on Linux,
+  19 bytes longer, and every address after the string moved. To test that
+  cause, SQLite was rebuilt on Windows with the Linux path mapped in
+  (`-fmacro-prefix-map`) and the output named `sqlite3.wasm`, since the
+  module name also goes into the name section. The result was the Linux
+  file, SHA-256 for SHA-256. `build.py` now compiles SQLite from inside its
+  source directory with bare file names. It no longer copies the
+  real-program comparison's binary, and two builds from directories of
+  different lengths are identical. The page's SQLite has the same 981,121
+  steps and output as before but another state hash, so its end-to-end
+  report was run again.
 - **The wasi-sdk download was not pinned.** It is now checked against the
   SHA-256 that GitHub publishes for the release asset, which equals the
   digest the run printed.

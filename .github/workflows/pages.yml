@@ -62,7 +62,8 @@ jobs:
       # served as built here; either one differing from what the end-to-end
       # check ran against stops the deploy, because the page's step counts,
       # state hashes and share links describe those exact bytes. build.py
-      # removes the custom sections that name the build host, so a correct
+      # removes the custom sections that name the build host and compiles
+      # SQLite with bare file names (its asserts store __FILE__), so a correct
       # build is byte-identical on Linux and Windows; on a difference it
       # prints each section's size and hash to show which part moved.
       - name: Guests

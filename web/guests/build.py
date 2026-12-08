@@ -16,16 +16,15 @@ Needs wasi-sdk 34: WASI_SDK_PATH set to its root. The two small guests are
 committed (each a few kilobytes) so that the page works from a checkout; SQLite
 (1.8 MB) is built from the official amalgamation pinned by SHA-256 in
 conformance/real_programs/programs.json, with the same flags the real-program
-comparison uses, or copied from $PENDULUM_DATA/realprog/sqlite if
-scripts/fetch_real_programs.py already built it there. Every guest then loses
-the custom sections that name the build host (KEEP_CUSTOM below).
+comparison uses but from inside the source directory (build_sqlite says why).
+Every guest then loses the custom sections that name the build host
+(KEEP_CUSTOM below).
 """
 import argparse
 import filecmp
 import json
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -120,15 +119,17 @@ def build_guest(name: str, out_dir: pathlib.Path, cc: str) -> pathlib.Path:
 
 
 def build_sqlite(cc: str) -> pathlib.Path:
+    """Builds SQLite from the pinned amalgamation, always here, never copied:
+    clang is run inside the source directory and given the file names alone.
+    shell.c keeps its assert()s, and each one stores __FILE__, so a build
+    given an absolute path carries the build machine's directory in its data
+    segment. That made the Linux build differ from the Windows one in the
+    code and data sections (the strings move every address after them); with
+    relative names the two are byte for byte the same. The output's file name
+    also lands in the name section, so it is always sqlite3.wasm."""
     out = HERE / "sqlite" / "sqlite3.wasm"
     out.parent.mkdir(parents=True, exist_ok=True)
     data = pathlib.Path(os.environ.get("PENDULUM_DATA", REPO / ".data"))
-    prebuilt = data / "realprog" / "sqlite" / "sqlite3.wasm"
-    if prebuilt.exists():
-        shutil.copyfile(prebuilt, out)
-        strip_host_sections(out)
-        print(f"sqlite3.wasm: copied from {prebuilt.name} built by scripts/fetch_real_programs.py, host sections removed")
-        return out
     cache = data / "dl"
     cache.mkdir(parents=True, exist_ok=True)
     zipped = realprog.download("sqlite-amalgamation-3540100.zip", cache)
@@ -136,7 +137,12 @@ def build_sqlite(cc: str) -> pathlib.Path:
     with zipfile.ZipFile(zipped) as z:
         z.extractall(src)
     d = src / "sqlite-amalgamation-3540100"
-    realprog.build(out, [d / "shell.c", d / "sqlite3.c"], realprog.SPEC["builds"]["sqlite3.wasm"]["flags"], cc)
+    cmd = [cc, "--target=wasm32-wasip1", "shell.c", "sqlite3.c", *realprog.SPEC["builds"]["sqlite3.wasm"]["flags"],
+           "-o", str(out.resolve())]
+    print("building sqlite3.wasm ...", flush=True)
+    r = subprocess.run(cmd, cwd=d, capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit("build of sqlite3.wasm failed:\n" + r.stderr[-2000:])
     strip_host_sections(out)
     return out
 

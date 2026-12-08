@@ -9,7 +9,7 @@ how to start and show each one.
 |---|---|---|
 | `clapper` | `clapper/clapper.c`, written for this page | a small game: input recorded, rewound frame by frame, "who drew this pixel?", a different path taken from the past |
 | `quicksort` | `quicksort/quicksort.c` | recursion on the call stack; every swap visible in memory and reversible |
-| `sqlite` | SQLite 3.54.1 shell, the build used by the real-program comparison, without its debug sections | real software: a short SQL session, rewound past the `INSERT` |
+| `sqlite` | SQLite 3.54.1 shell, built from the same amalgamation and flags as the real-program comparison's | real software: a short SQL session, rewound past the `INSERT` |
 
 ## How the game talks to the page
 
@@ -54,7 +54,19 @@ of wasi-sdk 34 spell differently (`23.1.0-rc3` and `23.1.0-wasi-sdk`, the same
 LLVM commit). Until they were removed, every guest built on the Linux Pages
 runner differed from the one built on Windows. No instruction reads them, so
 step counts and state hashes do not change; the file's SHA-256 does, and a
-recording names the SHA-256 of the module it was made from. The SQLite the
-page serves is therefore the real-program comparison's build
-(`reports/real_programs.json`, SHA-256 `849aff24...`) with those sections
-removed.
+recording names the SHA-256 of the module it was made from.
+
+SQLite had one more difference, in its code and data. `shell.c` keeps its
+`assert()`s, each of which stores `__FILE__`, and a compiler given an
+absolute path stores the build machine's directory. The Linux path is 19
+bytes longer, which moves every address after it. Rebuilt on Windows with
+the Linux path mapped in (`-fmacro-prefix-map`), the binary came out with
+exactly the Linux runner's SHA-256 (`77ba2fdb...`). So `build.py` now always
+compiles SQLite itself, inside the source directory, with the file names
+alone, and `__FILE__` is `shell.c` everywhere. Builds from two directories
+of different lengths give the same file. That is not the
+`real_programs.json` binary (`849aff24...`, built from an absolute path),
+so the page's SQLite steps, output and state hashes come from its own
+end-to-end report. The steps (981,121) and output are the same as with
+that binary; the state hash is not, because the string sits at another
+length in memory.
