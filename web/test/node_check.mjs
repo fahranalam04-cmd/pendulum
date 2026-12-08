@@ -19,7 +19,10 @@
 //                                [--program file.wasm [--every N] -- program arguments...]
 //
 // --program runs the hash comparison only, on another program (SQLite, say),
-// and needs --native.
+// and needs --native. --report FILE adds this run's result to FILE (JSON,
+// one entry per program, keyed by program and arguments), with the commit,
+// Node version and machine; paths in it are made public as
+// scripts/public_paths.py does.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,6 +42,7 @@ const program = opt('--program');
 const dashdash = args.indexOf('--');
 const programArgs = dashdash >= 0 ? args.slice(dashdash + 1) : [];
 const dist = opt('--dist') ?? path.join(root, 'web', 'dist');
+const reportPath = opt('--report');
 
 const { default: createPendulum } = await import(pathToFileURL(path.join(dist, 'pendulum-web.mjs')).href);
 const { PendulumEngine } = await import(pathToFileURL(path.join(root, 'web', 'engine.mjs')).href);
@@ -46,10 +50,13 @@ const engine = await PendulumEngine.create(createPendulum);
 
 let checks = 0;
 let failures = 0;
+const failed = [];
+const facts = {};
 function check(what, ok, detail = '') {
   checks++;
   if (!ok) {
     failures++;
+    failed.push(what);
     console.log(`FAIL ${what}${detail ? ': ' + detail : ''}`);
   }
 }
@@ -106,6 +113,7 @@ if (program) {
   equal(`${path.basename(program)}: step count`, w.steps, n.steps);
   equal(`${path.basename(program)}: final state hash`, w.hash, n.hash);
   equal(`${path.basename(program)}: ${n.hashes.length} hashes, reached backwards`, w.hashes, n.hashes);
+  Object.assign(facts, { steps: w.steps, native_steps: n.steps, hash_every: every, state_hashes_compared: n.hashes.length });
   console.log(`${path.basename(program)}: ${w.steps} steps, ${w.hashes.length} state hashes compared`);
 } else {
   const demoPath = path.join(root, 'tests', 'debugger', 'demo.wasm');
@@ -124,6 +132,7 @@ if (program) {
   equal('demo: step count', w.steps, want.steps);
   equal('demo: final state hash', w.hash, want.hash);
   equal('demo: state hashes every 50 steps, reached backwards', w.hashes, want.hashes);
+  Object.assign(facts, { steps: w.steps, hash_every: 50, state_hashes_compared: want.hashes.length });
 
   // ---- the debugger's answers (tests/debugger/watch.expected) ----
   let st = engine.load(demo, { deterministic: true });
@@ -214,5 +223,53 @@ if (program) {
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
+if (reportPath) writeReport();
 console.log(`${checks} checks, ${failures} failed${native ? ' (against the native tool)' : ' (against web/test/expected.json)'}`);
 process.exit(failures ? 1 : 0);
+
+// ---- the report ----
+function publicPath(p) {
+  const norm = (x) => x.replace(/\\/g, '/').replace(/\/+$/, '');
+  const n = norm(p);
+  const roots = [[norm(root), '.']];
+  if (process.env.PENDULUM_DATA) roots.push([norm(path.resolve(process.env.PENDULUM_DATA)), '$PENDULUM_DATA']);
+  for (const [r, name] of roots) {
+    if (n.toLowerCase() === r.toLowerCase()) return name;
+    if (n.toLowerCase().startsWith(r.toLowerCase() + '/')) {
+      const rest = n.slice(r.length + 1);
+      return name === '.' ? rest : `${name}/${rest}`;
+    }
+  }
+  return path.isAbsolute(p) || /^[A-Za-z]:/.test(p) ? `<local>/${path.basename(n)}` : n;
+}
+function git(...a) {
+  try {
+    return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+function writeReport() {
+  const key = program ? [path.basename(program), ...programArgs].join(' ') : 'demo.wasm';
+  const doc = fs.existsSync(reportPath) ? JSON.parse(fs.readFileSync(reportPath, 'utf8')) : {};
+  doc.what = 'The browser build (web/dist/pendulum-web.mjs) checked under Node by web/test/node_check.mjs: '
+    + 'step counts and state hashes reached by going backwards, compared with the native tool; for the demo '
+    + 'program also the debugger answers of tests/debugger/watch.expected and a recording replayed natively.';
+  doc.checks = doc.checks ?? {};
+  doc.checks[key] = {
+    checks, failed: failures, failed_checks: failed,
+    compared_against: native ? 'the native tool, run live' : 'web/test/expected.json',
+    ...facts,
+    meta: {
+      date: new Date().toISOString(),
+      node: process.version,
+      platform: `${os.platform()} ${os.release()}`,
+      cpu_name: os.cpus()[0]?.model ?? null,
+      git_commit: git('rev-parse', 'HEAD'),
+      git_dirty: git('status', '--porcelain') ? true : false,
+      command: 'node ' + process.argv.slice(1).map((a) => (path.isAbsolute(a) || /^[A-Za-z]:[\\/]/.test(a) ? publicPath(a) : a)).join(' '),
+      timing: 'none: this is a correctness check, nothing in it is timed',
+    },
+  };
+  fs.writeFileSync(reportPath, JSON.stringify(doc, null, 1) + '\n');
+}
