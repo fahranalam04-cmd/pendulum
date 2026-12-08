@@ -15,6 +15,8 @@ machine is benchmarking at the same time.
 Usage:
   python scripts/bench.py --pendulum build/pendulum [--only-engines a,b] [--only-workloads x,y]
   python scripts/bench.py --pendulum build/pendulum --ablation   # the engine configurations
+  python scripts/bench.py --pendulum build/pendulum --web build-web [--web-tail build-web-tail]
+      # the WebAssembly build under Node against the native build (CoreMark)
 
 Baseline binaries are found through these options or environment variables:
   --wasm3 / WASM3, --iwasm-classic / IWASM_CLASSIC, --iwasm-fast / IWASM_FAST,
@@ -40,6 +42,9 @@ import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # also under python -I
+from public_paths import public_command  # noqa: E402
+
 SPEC = json.loads((REPO / "bench" / "benchmarks.json").read_text(encoding="utf-8"))
 RUNS = SPEC["procedure"]["runs"]
 TIMEOUT_S = SPEC["procedure"]["timeout_seconds"]
@@ -131,6 +136,14 @@ class Engine:
         return argv, cwd, stdin
 
 
+def node_tool(build_dir: str | None) -> str | None:
+    """The WebAssembly build of the command-line tool in `build_dir`."""
+    if not build_dir:
+        return None
+    js = pathlib.Path(build_dir) / "pendulum.js"
+    return str(js.resolve()) if js.exists() else None
+
+
 def engines(args) -> dict[str, Engine | None]:
     wt = find_exe(args.wasmtime)
     pend = find_exe(args.pendulum)
@@ -143,6 +156,18 @@ def engines(args) -> dict[str, Engine | None]:
     if args.timetravel:
         for name, flags in TIMETRAVEL.items():
             pendulum("pendulum:" + name, flags)
+    elif args.web:
+        # The same engine compiled by GCC and by Emscripten, the latter run by
+        # Node: what the browser build costs (docs/DESIGN.md section 11).
+        pendulum("native:fast", ["--engine", "fast"])
+        node = args.node
+        for name, build_dir, flags in (("wasm-node:fast", args.web, ["--engine", "fast"]),
+                                       ("wasm-node:fast-switch", args.web, ["--engine", "fast-switch"]),
+                                       ("wasm-node:fast-tail", args.web_tail, ["--engine", "fast-tail"])):
+            js = node_tool(build_dir)
+            out[name] = Engine(name, node, "map", prefix=[js, "run"] + flags,
+                               dir_flag=lambda d: ["--dir", d + "::/"],
+                               env_flag=lambda k, v: ["--env", f"{k}={v}"]) if js and node else None
     elif args.ablation:
         for name, flags in ABLATION.items():
             pendulum("pendulum:" + name, flags)
@@ -328,6 +353,9 @@ def main() -> int:
     ap.add_argument("--timetravel", action="store_true",
                     help="measure what recording costs instead: plain runs against recorded ones, then "
                          "checkpoint memory and reverse-step latency per workload")
+    ap.add_argument("--web", help="measure the WebAssembly build in this directory (pendulum.js) under Node instead")
+    ap.add_argument("--web-tail", help="... and the tail-call build in this directory")
+    ap.add_argument("--node", default=os.environ.get("NODE", "node"), help="the Node binary for --web")
     ap.add_argument("--only-engines")
     ap.add_argument("--only-workloads")
     ap.add_argument("--runs", type=int, default=RUNS, help="for trial runs only; the report requires the fixed number")
@@ -343,7 +371,8 @@ def main() -> int:
     ap.add_argument("--status-file", help="keep a small JSON file here saying what this run is doing")
     args = ap.parse_args()
 
-    status = Status(args.status_file, "timetravel" if args.timetravel else "ablation" if args.ablation else "benchmarks")
+    status = Status(args.status_file, "timetravel" if args.timetravel else "ablation" if args.ablation
+                    else "web" if args.web else "benchmarks")
     try_again = 75
     lock = find_on_path("with-bench-lock.sh")
     if not lock and not args.allow_unlocked:
@@ -391,6 +420,8 @@ def main() -> int:
                  if not args.only_workloads or k in args.only_workloads.split(",")}
     if args.ablation and not args.only_workloads:
         workloads = {k: SPEC["workloads"][k] for k in ("coremark", "sqlite")}
+    if args.web and not args.only_workloads:
+        workloads = {k: SPEC["workloads"][k] for k in ("coremark",)}
 
     # The expected output of every workload comes from wasmtime's JIT.
     oracle_exe = find_exe(args.wasmtime)
@@ -554,6 +585,13 @@ def main() -> int:
                                         "position of the finished run; the time is restoring the checkpoint before "
                                         "the position and replaying to one step short of it")
         print(f"recording slowdown, geometric mean: {summary['recording_slowdown']['geometric_mean']}")
+    elif args.web:
+        summary["wasm_node_relative_to_native"] = {
+            "what": "CoreMark score of each WebAssembly build under Node divided by the native build's",
+            **{n: speedup(n, "native:fast", "coremark") for n in names if n != "native:fast"}}
+        for k, v in summary["wasm_node_relative_to_native"].items():
+            if k != "what":
+                print(f"{k}: {v} of native")
     elif not args.ablation:
         me = "pendulum-fast"
         summary["pendulum_fast_versus"] = {b: geomean(me, b) for b in names if b != me}
@@ -582,7 +620,8 @@ def main() -> int:
     full = not args.only_engines and not args.only_workloads and args.runs == RUNS
     if args.report or full:
         path = pathlib.Path(args.report or REPO / "reports" / (
-            "timetravel_overhead.json" if args.timetravel else "ablation.json" if args.ablation else "benchmarks.json"))
+            "timetravel_overhead.json" if args.timetravel else "ablation.json" if args.ablation
+            else "web_bench.json" if args.web else "benchmarks.json"))
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
         dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)reports"], cwd=REPO,
                                     capture_output=True, text=True).stdout.strip())
@@ -590,13 +629,14 @@ def main() -> int:
         for ename in names:
             eng = all_engines[ename]
             if eng is not None:
-                versions[ename] = version_line([eng.exe, "--version"])
+                versions[ename] = version_line([eng.exe, *eng.prefix[:1], "--version"] if ename.startswith("wasm-node")
+                                               else [eng.exe, "--version"])
         report = {
             "meta": {
                 "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
                 **machine(),
                 "git_commit": commit, "git_dirty": dirty,
-                "command": "python " + " ".join(a.replace(str(REPO), ".").replace("\\", "/") for a in sys.argv),
+                "command": public_command(sys.argv),
                 "ran_under_bench_lock": locked,
                 "runs_per_pair": args.runs,
                 "engine_versions": versions,
@@ -620,6 +660,9 @@ def main() -> int:
             "results": results,
             "summary": summary,
         }
+        if args.web:
+            report["configurations"] = {n: (all_engines[n].prefix[1:] if all_engines[n] else None) for n in names}
+            report["node"] = version_line([args.node, "--version"])
         if args.timetravel:
             report["configurations"] = TIMETRAVEL
         elif args.ablation:
