@@ -1,7 +1,6 @@
 # Build log
 
-What actually happened while building, including the mistakes. This is the
-raw material for the interview notes written at the end of the project.
+What actually happened while building, including the mistakes.
 
 ## Milestone 1
 
@@ -779,11 +778,6 @@ found these, all fixed in one commit:
   traced to anything; CI's negative controls print 2, 4 and 61 on Tier A for
   both engines, the same as this log's first run, and the README now says
   that.
-- **The resume bullets** repeated verb roots and opened one bullet with a
-  word that implies hand-typed code. They were rewritten, and
-  `scripts/check_bullets.py` (in `ctest`, with a self-test that plants four
-  kinds of error) now fails if a bullet's number is missing from its
-  footnote or a cited report key is missing or holds another value.
 - **A sister project's path** was the default for Playwright in
   `web/test/pw.mjs`. The default is now `$PENDULUM_DATA/playwright`, and
   `scripts/public_paths.py` checks code and configuration files for

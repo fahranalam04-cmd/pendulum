@@ -18,8 +18,7 @@ running program can be stopped at any instruction, checkpointed, and stepped
 > before deterministic mode was fixed and the unit tests compiled to
 > WebAssembly on Windows, and a CI run's log, named by its id, for what CI
 > checked on Linux.
-> `scripts/check_bullets.py` (part of `ctest`) holds `RESUME_BULLETS.md` to
-> the reports, and `scripts/site_facts.py --check` does the same for the page.
+> `scripts/site_facts.py --check` holds the figures on the page to the reports.
 
 > **Status: complete (milestone 5 of 5).** The decoder, validator, linker, two
 > engines (a reference interpreter and a fast interpreter that is checked
@@ -973,7 +972,7 @@ The reasons for each choice, and the alternatives rejected, are in
 | `conformance` | pins, the skip list, the WASI adapter, the real-program manifest and fixtures |
 | `tests` | unit tests (`ctest`) |
 | `reports` | machine-written results |
-| `docs` | design, build log, interview notes |
+| `docs` | design, build log |
 
 ## Licence
 
